@@ -105,5 +105,18 @@ function payload(s,h,priorD){
   assert.equal(db.previewText(r.stage,0,'new',exact.length+1).text,'');
   db.cancel(r.stage);assert.throws(()=>db.previewText(r.stage,0,'new'),{code:'STALE_TRANSACTION'});
  }
+ // A03: forward/backward within one value, with nested empty containers,
+ // scalar booleans/numbers, keys and escaped Unicode at fragment boundaries.
+ const nested={empty:{},array:[],str:'',truth:true,no:false,n:null,a:[1,{['😀'+'x'.repeat(1023)]:'x'.repeat(4094)+'😀'+'\\\n'.repeat(8000)},[0,1,2]],z:'z'.repeat(9000)};
+ const bidir=await db.preparePatch(e.s,eh,[{op:'add',path:'/nested',value:nested}],opts),exact=JSON.stringify(nested),pages=[];
+ let at=0;
+ while(at!==null){const p=db.previewText(bidir.stage,0,'new',at);assert.equal(p.text,exact.slice(at,p.next??exact.length));pages.push(p);at=p.next;}
+ assert.ok(pages.length>5);
+ for(const p of pages.slice().reverse())assert.deepEqual(db.previewText(bidir.stage,0,'new',p.offset),p);
+ for(const p of pages)assert.deepEqual(db.previewText(bidir.stage,0,'new',p.offset),p);
+ for(const pos of [0,1024,4096,exact.length-5,17,exact.length,0]){
+  const p=db.previewText(bidir.stage,0,'new',pos);assert.equal(p.text,exact.slice(p.offset,p.next??exact.length));
+ }
+ db.cancel(bidir.stage);
  console.log('N49 STAGE/PREVIEW WITNESS PASS: six RFC operations, immutable P, ordered effects, Unicode paging, authenticated ciphertext, occupied, stale, resource and counter parity');
 })().catch(e=>{console.error(e);process.exitCode=1;});

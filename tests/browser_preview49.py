@@ -217,8 +217,10 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         page.locator('#tx-new-0').locator('..').locator('summary').click()
         timing=page.evaluate("""async()=>{const next=document.getElementById('tx-new-0-next');let pages=1,max=0,total=0;
           while(!next.disabled){let t=performance.now();next.click();let dt=performance.now()-t;max=Math.max(max,dt);total+=dt;pages++;if(pages%16===0)await new Promise(r=>setTimeout(r,0));}
-          return {pages,maxMs:max,totalMs:total,visibleChars:document.getElementById('tx-new-0').textContent.length};}""")
-        assert timing['pages']>500 and timing['visibleChars']<=4096
+          const prev=document.getElementById('tx-new-0-prev');let reversePages=0,reverseMaxMs=0,reverseMs=0;
+          while(!prev.disabled){let t=performance.now();prev.click();let dt=performance.now()-t;reverseMaxMs=Math.max(reverseMaxMs,dt);reverseMs+=dt;reversePages++;if(reversePages%16===0)await new Promise(r=>setTimeout(r,0));}
+          return {pages,maxMs:max,totalMs:total,reversePages,reverseMaxMs,reverseMs,visibleChars:document.getElementById('tx-new-0').textContent.length};}""")
+        assert timing['pages']>500 and timing['reversePages']>500 and timing['visibleChars']<=4096
         page.locator('#tx-cancel').click();expect_cancel(page,candidate,'Отменено')
         assert 'large-preview' not in value(page,'#value')
         print('N49 NATIVE PAGING',kind,json.dumps(timing),flush=True)
