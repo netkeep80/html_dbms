@@ -5,6 +5,8 @@
   "type": "module",
   "devDependencies": {
     "acorn": "8.19.0",
-    "esbuild": "0.25.5"
+    "esbuild": "0.25.5",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3"
   }
 }

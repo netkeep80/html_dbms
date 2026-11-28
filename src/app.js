@@ -5,19 +5,20 @@ const db=HTML_DBMS,$=id=>document.getElementById(id);
 const XHTML_NS='http://www.w3.org/1999/xhtml',XML_CONTAINER=/\b(?:xml|xhtml\+xml)\b/i.test(document.contentType||'');
 const makeElement=tag=>XML_CONTAINER?document.createElementNS(XHTML_NS,tag):document.createElement(tag);
 const SANDBOX_DOCUMENT='/* SANDBOX_DOCUMENT */';
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0;
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,pendingPreview=null;
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
 function err(e){notice((e.code?e.code+': ':'')+e.message,true);}
-function context(){return {store,head,epoch,rev:store?db.revision(store):null,field:$('head').value,hash:location.hash};}
-function current(c){return c.store===store&&c.epoch===epoch&&c.head===head&&c.rev===db.revision(store)&&c.field===$('head').value&&c.hash===location.hash;}
+function context(){return {store,head,epoch,session,rev:store?db.revision(store):null,field:$('head').value,hash:location.hash};}
+function current(c){return c.store===store&&c.epoch===epoch&&c.session===session&&c.head===head&&c.rev===db.revision(store)&&c.field===$('head').value&&c.hash===location.hash;}
 function guard(c){if(!current(c))throw Object.assign(Error('Контекст операции изменился'),{code:'STALE_TRANSACTION'});}
 async function run(fn){if(busy)return;busy=true;const startEpoch=epoch;try{await fn();}catch(e){if(e.code!=='STALE_TRANSACTION'||startEpoch===epoch)err(e);}finally{busy=false;}}
 function needHead(){if(!head||$('head').value!==head)throw Error('Откройте выбранный IDH');return head;}
 function report(v){$('validation-report').textContent=JSON.stringify(v,null,2);}
 function update(){const i=db.storeInfo(store);$('store-summary').textContent=i.count+' сообщений · '+i.bytes+' Б · '+(i.head?'опубликована':'не опубликована');$('current-root').textContent=head||'Не открыта';$('head').value=head||'';}
 function stopApp(){
+ abortPreview();
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
@@ -42,17 +43,98 @@ async function open(h){
  head=h;update();syncUrl();safeValue();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
+// Системный DOM, не iframe. Одновременно отображается одна операция;
+// каждый JSON-фрагмент читается из того же opaque stage, по 4096 UTF-16.
+function appendText(parent,tag,text,id){
+ const e=makeElement(tag);if(id)e.id=id;e.textContent=text;parent.appendChild(e);return e;
+}
+function jsonView(parent,label,read,id,collapse){
+ const details=makeElement('details');details.setAttribute('open','open');parent.appendChild(details);
+ appendText(details,'summary',label);
+ const pre=appendText(details,'pre','','tx-'+id);pre.className='diagnostic';
+ const row=makeElement('div');row.className='row';details.appendChild(row);
+ const status=appendText(row,'span','');status.className='meta';
+ const prev=appendText(row,'button','← Фрагмент','tx-'+id+'-prev'),next=appendText(row,'button','Фрагмент →','tx-'+id+'-next');
+ let offset=0,nextOffset=null,previousOffset=0;
+ function render(){
+  const v=read(offset);pre.textContent=v.present?v.text:'(значение отсутствует)';
+  offset=v.offset;nextOffset=v.next;previousOffset=v.previous;status.textContent=v.present?(v.offset||v.next!==null?'Ограниченный просмотр: позиция '+v.offset+'; '+(v.next!==null?'есть продолжение':'конец JSON'):'Полное JSON-значение'):'Отсутствует (не null)';
+  prev.disabled=offset===0;next.disabled=v.next===null;
+ }
+ prev.onclick=()=>{try{offset=previousOffset;render();}catch(e){abortPreview(e);}};
+ next.onclick=()=>{try{if(nextOffset!==null){offset=nextOffset;render();}}catch(e){abortPreview(e);}};
+ // Закрытое представление не означает пропущенные данные: первый фрагмент
+ // уже точен, а summary явно сообщает о доступных деталях.
+ render();if(nextOffset!==null){details.removeAttribute('open');details.firstChild.textContent=label+' (свёрнуто/сокращено; открыть детали)';}else if(collapse==='always')details.removeAttribute('open');
+ return details;
+}
+function abortPreview(e){if(pendingPreview)pendingPreview.finish(false,e);}
+function trustedPreview(stage,ctx){
+ guard(ctx);const info=db.previewInfo(stage);
+ // run/RPC удерживают busy до завершения edit; конкурентного preview нет.
+ return new Promise((resolve,reject)=>{
+  const box=makeElement('section');box.id='tx-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','tx-title');
+  const finish=(ok,e)=>{
+   // Отложенный обработчик старого окна не может закрыть новое окно.
+   if(pendingPreview?.stage!==stage)return;pendingPreview=null;box.remove();
+   if(!ok)db.cancel(stage);if(e)reject(e);else resolve(ok);
+  };
+  pendingPreview={stage,finish};
+  try{
+   appendText(box,'h2','Точный предпросмотр атомарной транзакции','tx-title');
+   appendText(box,'p','Исходный IDH: '+info.sourceHead,'tx-source');
+   appendText(box,'p','IDH кандидата: '+info.head,'tx-candidate');
+   appendText(box,'p','Физическое хранилище: '+info.beforeBytes+' → '+info.afterBytes+' Б (Δ '+(info.deltaBytes>=0?'+':'')+info.deltaBytes+' Б)','tx-size');
+   appendText(box,'p','Successor: '+info.slot+' — '+(info.occupied?'ЗАНЯТ; потребуется отдельное подтверждение перезаписи':'свободен'),'tx-occupied');
+   appendText(box,'p','Замена корня: '+(info.rootReplacement?'ДА':'нет')+'; entry затронут: '+(info.entryTouched?'ДА':'нет')+'; итоговое изменение entry: '+(info.entryChanged?'ДА':'нет')+'; удаление/замена прежних данных: '+(info.deletion?'ДА':'нет'),'tx-flags');
+   appendText(box,'p','Операции показаны в исходном порядке. old/new — значения по фактическому указателю до и после каждой фазы. У move сначала удаление, затем вставка; индексы массива относятся к данной фазе.');
+   const nav=makeElement('div');nav.className='row';box.appendChild(nav);
+   const prev=appendText(nav,'button','← Операция','tx-prev'),ordinal=appendText(nav,'span','','tx-ordinal'),next=appendText(nav,'button','Операция →','tx-next');
+   const jump=makeElement('input');jump.type='number';jump.min='1';jump.max=String(info.operations);jump.id='tx-jump';jump.setAttribute('aria-label','Номер операции');nav.appendChild(jump);
+   const go=appendText(nav,'button','Показать','tx-go'),body=makeElement('div');box.appendChild(body);
+   let i=0;
+   const view=(label,field,id,collapse=false,effect=0)=>jsonView(body,label,offset=>db.previewText(stage,i,field,offset,effect),id,collapse);
+   function draw(){
+    guard(ctx);const op=db.previewOperation(stage,i);body.replaceChildren();ordinal.textContent=(i+1)+' / '+info.operations;jump.value=String(i+1);prev.disabled=i===0;next.disabled=i===info.operations-1;
+    appendText(body,'h2',op.op,'tx-op');view('path (точный JSON Pointer)','path','path');
+    if(op.hasFrom)view('from (точный JSON Pointer)','from','from');
+    if(op.root)appendText(body,'p','Логические документы: весь корень');
+    else view('Логический документ назначения','document','document');
+    if(op.hasFrom){if(op.sourceRoot)appendText(body,'p','Источник: весь корень');else view('Логический документ источника','sourceDocument','source-document');}
+    for(let j=0;j<op.effects.length;j++){
+     const e=op.effects[j],a=e.array;
+     appendText(body,'p',(j+1)+'. '+e.role+' / '+e.kind+(a?' — индекс '+a.index+', длина массива '+a.before+' → '+a.after+(e.kind==='insert'?' (сдвиг вправо)':e.kind==='remove'?' (сдвиг влево)':''):''));
+     view('old','old','old-'+j,false,j);view('new','new','new-'+j,false,j);
+    }
+    view('Полная операция (включая дополнительные поля)','operation','operation','always');
+   }
+   const safeDraw=()=>{try{draw();}catch(e){finish(false,e);}};
+   prev.onclick=()=>{if(i>0){i--;safeDraw();}};next.onclick=()=>{if(i+1<info.operations){i++;safeDraw();}};
+   go.onclick=()=>{const n=Number(jump.value);if(Number.isSafeInteger(n)&&n>=1&&n<=info.operations){i=n-1;safeDraw();}};
+   draw();
+   const actions=makeElement('div');actions.className='row';box.appendChild(actions);
+   const yes=appendText(actions,'button','Подтвердить именно эту транзакцию','tx-confirm'),no=appendText(actions,'button','Отмена','tx-cancel');yes.className='primary';
+   yes.onclick=()=>{try{guard(ctx);db.previewInfo(stage);finish(true);}catch(e){finish(false,e);}};
+   no.onclick=()=>finish(false);
+   document.querySelector('main').insertBefore(box,$('status').nextSibling);box.scrollIntoView({block:'start'});no.focus();
+  }catch(e){finish(false,e);}
+ });
+}
 async function edit(ops,ctx=context()){
- needHead();guard(ctx);if(!confirm('Записать одну атомарную транзакцию в рабочую копию?'))throw Error('Отменено');
- const previousEntry=entryValue(),res=await db.preparePatch(store,head,ops);
- let committed=false;
+ needHead();guard(ctx);
+ const prepared=db.preparePatch(ctx.store,ctx.head,ops,{preview:true});ops=null;
+ const res=await prepared;
+ let committed=false,changed=false;
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
-  const overwrite=res.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+res.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
-  guard(ctx);head=db.commit(store,res.stage,{overwrite});committed=true;
+  const info=db.previewInfo(res.stage);changed=info.entryChanged;
+  if(!await trustedPreview(res.stage,ctx)){guard(ctx);throw Error('Отменено');}
+  guard(ctx);db.previewInfo(res.stage);
+  const overwrite=info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
+  guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  // Commit уже завершён. Ошибки отображения не изменяют результат RPC.
- let changed=false;try{changed=JSON.stringify(previousEntry)!==JSON.stringify(entryValue());update();syncUrl();notice('Записано. Сохраните контейнер.');safeValue();}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
+ try{update();syncUrl();notice('Записано. Сохраните контейнер.');safeValue();}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed};
 }
 async function create(){
@@ -63,7 +145,7 @@ async function create(){
  update();syncUrl();safeValue();renderEntry();notice('Genesis создан.');
 }
 function launch(entry){
- stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
+ epoch++;db.invalidate(store);stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
  const revoke=()=>{if(frame===f){epoch++;db.invalidate(store);stopApp();renderEntry();}};
  f.addEventListener('load',()=>{if(++loads>1)revoke();});
  listener=e=>{
@@ -162,9 +244,9 @@ $('json-file').onchange=()=>run(async()=>{
   if(f.size>db.LIMITS.recordBytes)throw Object.assign(Error('JSON file too large'),{code:'RESOURCE_LIMIT'});
   const value=db.parseJson(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer()));guard(c);
   const name=prompt('Точное имя логического документа (пустое имя допустимо)',f.name.replace(/\.json$/i,''));if(name===null)return;
-  const path='/'+db.escapePtr(name);let exists=true;try{db.readState(store,head,path);}catch(e){if(e.code==='INVALID_POINTER')exists=false;else throw e;}
-  if(exists&&!confirm('Заменить существующее поле '+JSON.stringify(name)+'?'))return;
-  const result=await edit([{op:exists?'replace':'add',path,value}],c);if(result.changed)renderEntry();
+  // RFC6902 add к полю объекта также заменяет существующее поле.
+  // Точный old/new показывает тот же stage, отдельного подтверждения импорта нет.
+  const result=await edit([{op:'add',path:'/'+db.escapePtr(name),value}],c);if(result.changed)renderEntry();
  }finally{$('json-file').value='';}
 });
 $('export-json').onclick=()=>run(()=>{

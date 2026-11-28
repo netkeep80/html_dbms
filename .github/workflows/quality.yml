@@ -26,7 +26,10 @@ jobs:
           export NODE_V8_COVERAGE="$RUNNER_TEMP/n3-v8"
           node tests/numeric47.test.cjs
           node tests/n3.test.cjs
+          node tests/preview49.test.cjs
           python3 tests/coverage_report.py "$NODE_V8_COVERAGE"
+      - name: Preview sequential paging and resource witness
+        run: node --expose-gc --max-old-space-size=768 tests/preview49-bench.cjs
       - name: Isolated production resource boundaries
         run: |
           for mode in bytes nodes codec; do node --max-old-space-size=512 tests/n3-resources.cjs "$mode"; done
@@ -58,6 +61,15 @@ jobs:
           (cd "$RUNNER_TEMP/cash-delivery" && sha256sum html_dbms_cash_demo_v5.html > SHA256SUMS)
       - name: Real native /5 HTML/XML, save/reopen, strict input, sandbox
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" .venv/bin/python tests/browser_n3.py
+      - name: Exact trusted preview in native HTML/XML
+        run: HDBMS_NATIVE_COVERAGE="$RUNNER_TEMP/native49-coverage" .venv/bin/python tests/browser_preview49.py
+      - name: Upload actual native V8 ranges
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native49-coverage
+          path: ${{ runner.temp }}/native49-coverage/
+          if-no-files-found: warn
       - name: Upload tested cash demo
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -65,3 +77,30 @@ jobs:
           path: ${{ runner.temp }}/cash-delivery/
           if-no-files-found: error
           retention-days: 90
+  structural-coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Install locked test-only coverage tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Coverage gate independent self-test
+        run: node tests/coverage-gate.test.cjs
+      - name: Prepare native Chromium for structural coverage
+        run: bash tools/ci-browser.sh
+      - name: Measure baseline and candidate, enforce changed code coverage
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash tests/coverage-structural.sh "$COVERAGE_BASE"
+      - name: Preserve exact coverage maps and gaps
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: structural-coverage
+          path: ${{ runner.temp }}/structural-coverage/
+          if-no-files-found: error

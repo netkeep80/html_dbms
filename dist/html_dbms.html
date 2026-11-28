@@ -77,7 +77,7 @@ details#recovery-section summary{cursor:pointer}
  <section id="entry-area" class="entry-area"></section>
 </main>
 <!--
-HTML DBMS/5 — автономная темпоральная JSON-БД. Кандидат N3.
+HTML DBMS/5 — автономная темпоральная JSON-БД. Принятая архитектура N3.1; доверенный preview #49.
 Один контейнер, одна БД, один корневой JSON object, одна криптографическая цепочка,
 один байтовый FIFO словарь 16384 Б. Поля корня являются обычными JSON-документами.
 Один непустой RFC 6902 Patch на транзакцию, глобальные RFC 6901 Pointer.
@@ -115,7 +115,11 @@ Patch charge: 32 за токен пути и его корень плюс UTF8 �
 N0: безопасные целые, допустимые нецелые binary64, запрет отрицательного нуля,
 overflow, ненулевого underflow и дроби, округлённой до целого. Оригинальные
 лексемы проверяются до JSON.parse; у Number происхождение уже неизвестно.
-Результат каждого события объект. Импорт и редактор используют обычный Patch.
+Результат каждого события объект. Импорт и будущий редактор используют обычный Patch.
+Единый системный preview из immutable stage: фактические old/new по фазам, точные
+операции, IDH, размер, occupied. Текстовый DOM вне iframe, ограниченные страницы;
+отмена при смене store/revision/IDH/epoch/session, commit того же stage.
+Локальный резерв ссылок COW и просмотра, без второй полной копии и повторного Patch.
 Изолированное приложение запускается явно, только read(pointer), patch(ops), getHead.
 Доступ по IDH ко всей БД и её истории; head публикация не ACL. Не авторство,
 не доверенное время, возможны угадывание содержимого, утечки длины и chosen-input.
@@ -449,13 +453,34 @@ function escapePtr(s){return scalar(s).replace(/~/g,'~0').replace(/\//g,'~1');}
 // размера затронутых поддеревьев и предков, а не от количества CPU-инструкций.
 // S неизменяемо внутри ядра: копируются только предки, новые значения уже отделены
 // от вызывающего кода; copy может безопасно разделять неизменяемое поддерево.
+// Preview — локальная, ненормативная часть stage. Ссылки ведут только на
+// неизменяемые значения COW; никакой второй копии S и повторного Patch.
+// Консервативно резервируем даже разделяемые поддеревья и рабочую страницу.
+const PREVIEW_PAGE=4096,PREVIEW_STRIDE=PREVIEW_PAGE-1,PREVIEW_VIEW_RESERVE=16*LIMITS.recordNodes+256*1024;
+function reservePreview(local,n){
+ resource(Number.isSafeInteger(n)&&n>=0,'Preview reservation');
+ // Preview существует только после установки local.retained в prepareInternal.
+ temporary(local.retained,n,PREVIEW_VIEW_RESERVE);
+ local.retained+=n;local.preview.reserved+=n;
+}
+function previewEffect(local,kind,role,tokens,oldValue,newValue,oldSize,newSize,array=null){
+ const tr=local.preview;if(!tr)return;
+ reservePreview(local,224+(oldSize?units(oldSize):0)+(newSize&&newValue!==oldValue?units(newSize):0));
+ spend(local,64);
+ tr.ops.at(-1).effects.push({kind,role,oldValue,newValue,array});
+ if(kind!=='test'&&kind!=='source'){
+  if(!tokens.length)tr.rootReplacement=true;
+  if(!tokens.length||tokens[0]==='entry')tr.entryTouched=true;
+  if(kind==='remove'||kind==='replace'||kind==='root')tr.deletion=true;
+ }
+}
 function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimit=LIMITS.patchWork){
  ensure(Array.isArray(ops)&&ops.length>=1&&ops.length<=MAX_PATCH,'INVALID_PATCH','Nonempty RFC6902 Patch required');
  let out=S,total={...initial},norm=0;
  const charge=n=>{norm+=n;resource(norm<=Math.min(LIMITS.patchWork,normLimit),'Normative Patch work');};
- function change(tokens,v,mm,kind){
+ function change(tokens,v,mm,kind,role='path'){
   const remove=kind==='remove',replace=kind==='replace';
-  if(!tokens.length){ensure(!remove,'INVALID_PATCH','Root remove unsupported');sizeCheck(mm);charge(units(total)+units(mm));out=v;total={...mm};return;}
+  if(!tokens.length){ensure(!remove,'INVALID_PATCH','Root remove unsupported');sizeCheck(mm);charge(units(total)+units(mm));previewEffect(local,'root',role,tokens,out,v,total,mm);out=v;total={...mm};return;}
   let p=out;const ancestors=[];
   for(const t of tokens.slice(0,-1)){
    ensure(Array.isArray(p)||plain(p),'INVALID_POINTER','Noncontainer parent');
@@ -466,11 +491,21 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
   const exists=own(p,idx);if(remove||replace)ensure(exists,'INVALID_POINTER','Missing target');
   const overwrite=exists&&(!array||replace||remove),count=array?p.length:Object.keys(p).length;
   let bytes=total.bytes,nodes=total.nodes;
-  if(overwrite){const prior=measureJson(p[idx],STATE,local);bytes-=prior.bytes;nodes-=prior.nodes;charge(units(prior));}
+  let priorSize=null;
+  if(overwrite){priorSize=measureJson(p[idx],STATE,local);bytes-=priorSize.bytes;nodes-=priorSize.nodes;charge(units(priorSize));}
   const keyCost=!array&&(remove||!overwrite)?quotedBytes(key,STATE.bytes,local)+1:0;charge(keyCost);
   if(remove)bytes-=Number(count>1)+keyCost;
   else{bytes+=mm.bytes;nodes+=mm.nodes;charge(units(mm));if(!overwrite)bytes+=Number(count>0)+keyCost;resource(tokens.length+mm.depth<=MAX_DEPTH,'JSON depth');}
   sizeCheck({bytes,nodes,depth:0});
+  if(local.preview){
+   // Для массива old/new — значения по фактическому индексу до/после
+   // данной фазы. Вставка сдвигает old, remove сдвигает следующего соседа.
+   const old=exists?p[idx]:undefined,after=remove?(array?p[idx+1]:undefined):v;
+   const oldSize=exists?(priorSize||measureJson(old,STATE,local)):null;
+   const afterSize=remove?(after===undefined?null:measureJson(after,STATE,local)):mm;
+   const effect=remove?'remove':array&&!replace?'insert':overwrite?'replace':'add';
+   previewEffect(local,effect,role,tokens,old,after,oldSize,afterSize,array?{index:idx,before:count,after:count+(remove?-1:replace?0:1)}:null);
+  }
   // Резервируем копии всех изменяемых предков до выделения. Размеры отражают
   // логические слоты, не скрытые аллокации движка. Ключи и неизменённые значения разделяются.
   const path=[...ancestors.map(x=>x[0]),p];let slots=0;
@@ -486,14 +521,17 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
  for(const op of ops){
   ensure(plain(op)&&typeof op.op==='string'&&typeof op.path==='string','INVALID_PATCH','Malformed operation');
   const dest=parts(op.path);charge(32*(dest.length+1)+textBytes(op.path,STATE.bytes));
-  if(op.op==='test'){ensure(own(op,'value'),'INVALID_PATCH','Missing value');const value=atPath(out,dest);charge(units(measureJson(value,STATE,local))+units(measureJson(op.value,STATE,local)));ensure(jsonEqual(value,op.value),'INVALID_PATCH','Test failed');continue;}
+  if(local.preview){reservePreview(local,256+2*op.path.length+(typeof op.from==='string'?2*op.from.length:0));local.preview.ops.push({op,document:dest[0],sourceDocument:undefined,effects:[]});}
+  if(op.op==='test'){ensure(own(op,'value'),'INVALID_PATCH','Missing value');const value=atPath(out,dest),vm=measureJson(value,STATE,local);charge(units(vm)+units(measureJson(op.value,STATE,local)));ensure(jsonEqual(value,op.value),'INVALID_PATCH','Test failed');previewEffect(local,'test','path',dest,value,value,vm,vm);continue;}
   if(op.op==='remove'){change(dest,null,null,'remove');continue;}
   let v,m;
   if(op.op==='add'||op.op==='replace'){ensure(own(op,'value'),'INVALID_PATCH','Missing value');v=op.value;m=measureJson(v,STATE,local);}
   else if(op.op==='copy'||op.op==='move'){
    ensure(typeof op.from==='string','INVALID_PATCH','Missing from');const src=parts(op.from);charge(32*(src.length+1)+textBytes(op.from,STATE.bytes));
    ensure(op.op!=='move'||src.length&&!(dest.length>src.length&&src.every((x,i)=>x===dest[i])),'INVALID_PATCH','Move from root/into descendant');
-   v=atPath(out,src);m=measureJson(v,STATE,local);if(op.op==='move')change(src,null,null,'remove');
+   v=atPath(out,src);m=measureJson(v,STATE,local);
+   if(local.preview)local.preview.ops.at(-1).sourceDocument=src[0];
+   if(op.op==='move')change(src,null,null,'remove','from');else previewEffect(local,'source','from',src,v,v,m,m);
   }else throw error('INVALID_PATCH','Unknown operation');
   change(dest,v,m,op.op==='replace'?'replace':'add');
  }
@@ -570,7 +608,7 @@ function readState(s,head,pointer=''){const p=currentProof(s,head);return clone(
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
 function readText(s,head,pointer='',full=false){const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
 async function debugDatabase(s,head,opts={}){return exclusive(async()=>{const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const v=await detached(s,head,{debug:true,guard:check});check();const out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
-async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false}={}){
+async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false,preview=false}={}){
  const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket),prior=head===null?null:currentProof(s,head),retained=proofReservation(prior);
  noStage();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
@@ -584,17 +622,138 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
  temporary(retained,2*B.length,4+B.length+Math.ceil(B.length/128),C.length+138,2*W,16*p.nodes);
  const M=message(prev,timestamp,A,C);
  local.retained=retained+3*B.length+C.buffer.byteLength+M.length+2*W+16*p.nodes;
+ const trace=prior&&preview===true?{ops:[],reserved:0,rootReplacement:false,entryTouched:false,deletion:false,entryChanged:false}:null;
+ // Учитываем также возможное удержание исходного Patch вызывающей оболочкой/RPC.
+ if(trace){local.preview=trace;reservePreview(local,3*B.length+32*p.nodes+512);}
  const next=eventApply(prior,D,{previous:prev,A,C},B,p,M.length,local);
- temporary(retained,proofReservation(next),2*B.length,C.buffer.byteLength,M.length,2*(M.length+16),2*Math.ceil((M.length+16)*4/3),2*W,16*p.nodes);
+ if(trace&&trace.entryTouched){
+  const a=own(prior.S,'entry')?prior.S.entry:undefined,b=own(next.S,'entry')?next.S.entry:undefined;
+  if(a!==b){
+   if(a!==undefined)measureJson(a,STATE,local);if(b!==undefined)measureJson(b,STATE,local);
+   temporary(local.retained,proofReservation(next),PREVIEW_VIEW_RESERVE);
+   trace.entryChanged=!jsonEqual(a,b);
+  }
+ }
+ temporary(retained,proofReservation(next),2*B.length,C.buffer.byteLength,M.length,2*(M.length+16),2*Math.ceil((M.length+16)*4/3),2*W,16*p.nodes,trace?trace.reserved+PREVIEW_VIEW_RESERVE:0);
  let publication,sizeStore;const sealed=await seal(M,prev,check,(id,len,newHead)=>{publication=publish||m.head===head&&head!==null?newHead:m.head;sizeStore=projected(m,id,len,publication);});check();
  const occupied=own(m.raw,sealed.id);
- const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,publication,sizeStore,occupied,closed:false});
+ if(trace){trace.resident=retained+proofReservation(next)+2*sealed.ct.length+trace.reserved;temporary(trace.resident,PREVIEW_VIEW_RESERVE);}
+ const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,publication,sizeStore,occupied,closed:false,preview:trace});
  m.activeStage=stage;stageLease=new WeakRef(stage);
  return {stage,head:sealed.head,occupied,slot:sealed.id,storeBytes:envelopeBytes(publication)+sizeStore.bytes+Math.max(0,sizeStore.count-1)};
 }
 async function prepare(s,head,payload,opts){return exclusive(()=>prepareInternal(s,head,payload,opts));}
 function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
+// Доступ к preview только через действующий opaque stage. Наружу не выдаём
+// ссылки на P, промежуточные S или candidate. Строковая страница ограничена.
+function previewStage(stage){
+ const t=stages.get(stage);
+ ensure(t&&!t.closed&&t.preview&&meta(t.s).activeStage===stage&&t.rev===revision(t.s)&&t.prior===meta(t.s).proof,'STALE_TRANSACTION','Preview stage no longer current');
+ return t;
+}
+function previewInfo(stage){
+ const t=previewStage(stage),m=meta(t.s),p=t.preview,beforeBytes=storeBytes(m),afterBytes=envelopeBytes(t.publication)+t.sizeStore.bytes+Math.max(0,t.sizeStore.count-1);
+ return {sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
+}
+function previewItem(t,index){ensure(Number.isSafeInteger(index)&&index>=0&&index<t.preview.ops.length,'INVALID_PREVIEW','Operation index');return t.preview.ops[index];}
+function previewOperation(stage,index){
+ const t=previewStage(stage),item=previewItem(t,index),op=item.op,hasFrom=op.op==='copy'||op.op==='move';
+ return {op:op.op,root:op.path==='',hasFrom,sourceRoot:hasFrom&&op.from==='',effects:item.effects.map(e=>({kind:e.kind,role:e.role,array:e.array?{...e.array}:null,oldPresent:e.oldValue!==undefined,newPresent:e.newValue!==undefined}))};
+}
+// Двунаправленный JSON-курсор. Стек только открытых предков; ключи
+// объектов в порядке JSON.stringify. Нет таблицы страниц или копии S.
+// При смене поля курсор заменяется, при отмене stage освобождается.
+const high=c=>(c&0xfc00)===0xd800,low=c=>(c&0xfc00)===0xdc00;
+function previewFrame(v,dir){
+ let keys=null,n=1;
+ if(typeof v==='string')n=2+Math.ceil(v.length/1024);
+ else if(Array.isArray(v))n=Math.max(2,2*v.length+1);
+ else if(v!==null&&typeof v==='object'){keys=Object.keys(v);n=Math.max(2,4*keys.length+1);}
+ return {v,keys,n,i:dir===1?0:n-1};
+}
+// Границы фиксированных фрагментов строки симметричны в обоих направлениях.
+function previewBoundary(v,k){
+ const end=Math.min(v.length,k*1024);
+ return end<v.length&&high(v.charCodeAt(end-1))?end-1:end;
+}
+function previewPart(f,dir){
+ const {v,keys,n,i}=f;
+ if(typeof v==='string'){
+  if(i===0||i===n-1)return '"';
+  return JSON.stringify(v.slice(previewBoundary(v,i-1),previewBoundary(v,i))).slice(1,-1);
+ }
+ if(Array.isArray(v)){
+  if(i===0)return '[';if(i===n-1)return ']';
+  if(i%2===0)return ',';
+  return previewFrame(v[(i-1)/2],dir);
+ }
+ if(keys){
+  if(i===0)return '{';if(i===n-1)return '}';
+  const k=keys[Math.floor((i-1)/4)],phase=(i-1)%4;
+  if(phase===0)return previewFrame(k,dir);
+  if(phase===1)return ':';
+  if(phase===2)return previewFrame(v[k],dir);
+  return ',';
+ }
+ return JSON.stringify(v);
+}
+function previewDescend(c,dir){
+ for(;;){const p=previewPart(c.stack.at(-1),dir);if(typeof p==='string')return p;c.stack.push(p);}
+}
+function previewStep(c,dir){
+ for(;;){
+  const f=c.stack.at(-1),i=f.i+dir;
+  if(i>=0&&i<f.n){f.i=i;return previewDescend(c,dir);}
+  if(c.stack.length===1)return null; // Сохраняем крайний фрагмент для обратного хода.
+  c.stack.pop();
+ }
+}
+function previewForward(c){
+ const p=previewStep(c,1);if(p===null)return false;
+ c.pos+=c.piece.length;c.piece=p;return true;
+}
+function previewText(stage,index,field,offset=0,effect=0){
+ const t=previewStage(stage),item=previewItem(t,index);let v;
+ ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=LIMITS.recordBytes,'INVALID_PREVIEW','Text offset');
+ if(field==='operation')v=item.op;
+ else if(field==='path')v=item.op.path;
+ else if(field==='from')v=item.op.op==='copy'||item.op.op==='move'?item.op.from:undefined;
+ else if(field==='document')v=item.document;
+ else if(field==='sourceDocument')v=item.sourceDocument;
+ else if(field==='old'||field==='new'){
+  ensure(Number.isSafeInteger(effect)&&effect>=0&&effect<item.effects.length,'INVALID_PREVIEW','Effect index');
+  v=field==='old'?item.effects[effect].oldValue:item.effects[effect].newValue;
+ }else throw error('INVALID_PREVIEW','Unknown field');
+ if(v===undefined)return {present:false,text:'',offset:0,next:null,previous:0};
+ temporary(t.preview.resident,PREVIEW_VIEW_RESERVE);
+ let c=t.preview.cursor;
+ if(!c||c.value!==v){
+  // Освободить старый стек до выделения ключей нового значения.
+  t.preview.cursor=null;c=null;
+  c={value:v,stack:[previewFrame(v,1)],pos:0};c.piece=previewDescend(c,1);t.preview.cursor=c;
+ }
+ // Для того же значения перемещаемся на расстояние между позициями, не от начала.
+ while(offset<c.pos){c.piece=previewStep(c,-1);c.pos-=c.piece.length;}
+ while(offset>=c.pos+c.piece.length){
+  if(!previewForward(c))return {present:true,text:'',offset,next:null,previous:Math.max(0,offset-PREVIEW_STRIDE)};
+ }
+ let text='',start=offset,from=offset-c.pos;
+ if(from>0&&low(c.piece.charCodeAt(from))){from--;start--;}
+ // Каноническая сетка 4095 UTF-16: граница сдвигается максимум на одну
+ // позицию влево, если попала между половинами surrogate. Поэтому любая
+ // страница <=4096, а предыдущая граница вычисляется без истории страниц.
+ const grid=Math.floor((start+Number(high(c.piece.charCodeAt(from))))/PREVIEW_STRIDE)*PREVIEW_STRIDE;
+ const limit=grid+PREVIEW_STRIDE,previous=Math.max(0,grid-PREVIEW_STRIDE);
+ for(;;){
+  const piece=c.piece;let end=Math.min(piece.length,from+limit-start-text.length);
+  if(end>from&&end<piece.length&&high(piece.charCodeAt(end-1)))end--;
+  text+=piece.slice(from,end);
+  if(end<piece.length)return {present:true,text,offset:start,next:c.pos+end,previous};
+  if(!previewForward(c))return {present:true,text,offset:start,next:null,previous};
+  from=0;
+ }
+}
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
 function commit(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
@@ -621,7 +780,7 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
 // Только доверенная оболочка. Физические примитивы, codec, proof и счётчики инструментирования не экспортируются.
-globalThis.HTML_DBMS=Object.freeze({VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
+globalThis.HTML_DBMS=Object.freeze({VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
 
 })();</script>
 <script id="app-source">/* Доверенная системная оболочка /5. Приложение никогда не получает store или proof. */
@@ -648,19 +807,20 @@ parent.postMessage({kind:'html-dbms-ready'},'*',[channel.port2]);})();<\/script>
 </body>
 </html>
 `;
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0;
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,pendingPreview=null;
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
 function err(e){notice((e.code?e.code+': ':'')+e.message,true);}
-function context(){return {store,head,epoch,rev:store?db.revision(store):null,field:$('head').value,hash:location.hash};}
-function current(c){return c.store===store&&c.epoch===epoch&&c.head===head&&c.rev===db.revision(store)&&c.field===$('head').value&&c.hash===location.hash;}
+function context(){return {store,head,epoch,session,rev:store?db.revision(store):null,field:$('head').value,hash:location.hash};}
+function current(c){return c.store===store&&c.epoch===epoch&&c.session===session&&c.head===head&&c.rev===db.revision(store)&&c.field===$('head').value&&c.hash===location.hash;}
 function guard(c){if(!current(c))throw Object.assign(Error('Контекст операции изменился'),{code:'STALE_TRANSACTION'});}
 async function run(fn){if(busy)return;busy=true;const startEpoch=epoch;try{await fn();}catch(e){if(e.code!=='STALE_TRANSACTION'||startEpoch===epoch)err(e);}finally{busy=false;}}
 function needHead(){if(!head||$('head').value!==head)throw Error('Откройте выбранный IDH');return head;}
 function report(v){$('validation-report').textContent=JSON.stringify(v,null,2);}
 function update(){const i=db.storeInfo(store);$('store-summary').textContent=i.count+' сообщений · '+i.bytes+' Б · '+(i.head?'опубликована':'не опубликована');$('current-root').textContent=head||'Не открыта';$('head').value=head||'';}
 function stopApp(){
+ abortPreview();
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
@@ -685,17 +845,98 @@ async function open(h){
  head=h;update();syncUrl();safeValue();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
+// Системный DOM, не iframe. Одновременно отображается одна операция;
+// каждый JSON-фрагмент читается из того же opaque stage, по 4096 UTF-16.
+function appendText(parent,tag,text,id){
+ const e=makeElement(tag);if(id)e.id=id;e.textContent=text;parent.appendChild(e);return e;
+}
+function jsonView(parent,label,read,id,collapse){
+ const details=makeElement('details');details.setAttribute('open','open');parent.appendChild(details);
+ appendText(details,'summary',label);
+ const pre=appendText(details,'pre','','tx-'+id);pre.className='diagnostic';
+ const row=makeElement('div');row.className='row';details.appendChild(row);
+ const status=appendText(row,'span','');status.className='meta';
+ const prev=appendText(row,'button','← Фрагмент','tx-'+id+'-prev'),next=appendText(row,'button','Фрагмент →','tx-'+id+'-next');
+ let offset=0,nextOffset=null,previousOffset=0;
+ function render(){
+  const v=read(offset);pre.textContent=v.present?v.text:'(значение отсутствует)';
+  offset=v.offset;nextOffset=v.next;previousOffset=v.previous;status.textContent=v.present?(v.offset||v.next!==null?'Ограниченный просмотр: позиция '+v.offset+'; '+(v.next!==null?'есть продолжение':'конец JSON'):'Полное JSON-значение'):'Отсутствует (не null)';
+  prev.disabled=offset===0;next.disabled=v.next===null;
+ }
+ prev.onclick=()=>{try{offset=previousOffset;render();}catch(e){abortPreview(e);}};
+ next.onclick=()=>{try{if(nextOffset!==null){offset=nextOffset;render();}}catch(e){abortPreview(e);}};
+ // Закрытое представление не означает пропущенные данные: первый фрагмент
+ // уже точен, а summary явно сообщает о доступных деталях.
+ render();if(nextOffset!==null){details.removeAttribute('open');details.firstChild.textContent=label+' (свёрнуто/сокращено; открыть детали)';}else if(collapse==='always')details.removeAttribute('open');
+ return details;
+}
+function abortPreview(e){if(pendingPreview)pendingPreview.finish(false,e);}
+function trustedPreview(stage,ctx){
+ guard(ctx);const info=db.previewInfo(stage);
+ // run/RPC удерживают busy до завершения edit; конкурентного preview нет.
+ return new Promise((resolve,reject)=>{
+  const box=makeElement('section');box.id='tx-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','tx-title');
+  const finish=(ok,e)=>{
+   // Отложенный обработчик старого окна не может закрыть новое окно.
+   if(pendingPreview?.stage!==stage)return;pendingPreview=null;box.remove();
+   if(!ok)db.cancel(stage);if(e)reject(e);else resolve(ok);
+  };
+  pendingPreview={stage,finish};
+  try{
+   appendText(box,'h2','Точный предпросмотр атомарной транзакции','tx-title');
+   appendText(box,'p','Исходный IDH: '+info.sourceHead,'tx-source');
+   appendText(box,'p','IDH кандидата: '+info.head,'tx-candidate');
+   appendText(box,'p','Физическое хранилище: '+info.beforeBytes+' → '+info.afterBytes+' Б (Δ '+(info.deltaBytes>=0?'+':'')+info.deltaBytes+' Б)','tx-size');
+   appendText(box,'p','Successor: '+info.slot+' — '+(info.occupied?'ЗАНЯТ; потребуется отдельное подтверждение перезаписи':'свободен'),'tx-occupied');
+   appendText(box,'p','Замена корня: '+(info.rootReplacement?'ДА':'нет')+'; entry затронут: '+(info.entryTouched?'ДА':'нет')+'; итоговое изменение entry: '+(info.entryChanged?'ДА':'нет')+'; удаление/замена прежних данных: '+(info.deletion?'ДА':'нет'),'tx-flags');
+   appendText(box,'p','Операции показаны в исходном порядке. old/new — значения по фактическому указателю до и после каждой фазы. У move сначала удаление, затем вставка; индексы массива относятся к данной фазе.');
+   const nav=makeElement('div');nav.className='row';box.appendChild(nav);
+   const prev=appendText(nav,'button','← Операция','tx-prev'),ordinal=appendText(nav,'span','','tx-ordinal'),next=appendText(nav,'button','Операция →','tx-next');
+   const jump=makeElement('input');jump.type='number';jump.min='1';jump.max=String(info.operations);jump.id='tx-jump';jump.setAttribute('aria-label','Номер операции');nav.appendChild(jump);
+   const go=appendText(nav,'button','Показать','tx-go'),body=makeElement('div');box.appendChild(body);
+   let i=0;
+   const view=(label,field,id,collapse=false,effect=0)=>jsonView(body,label,offset=>db.previewText(stage,i,field,offset,effect),id,collapse);
+   function draw(){
+    guard(ctx);const op=db.previewOperation(stage,i);body.replaceChildren();ordinal.textContent=(i+1)+' / '+info.operations;jump.value=String(i+1);prev.disabled=i===0;next.disabled=i===info.operations-1;
+    appendText(body,'h2',op.op,'tx-op');view('path (точный JSON Pointer)','path','path');
+    if(op.hasFrom)view('from (точный JSON Pointer)','from','from');
+    if(op.root)appendText(body,'p','Логические документы: весь корень');
+    else view('Логический документ назначения','document','document');
+    if(op.hasFrom){if(op.sourceRoot)appendText(body,'p','Источник: весь корень');else view('Логический документ источника','sourceDocument','source-document');}
+    for(let j=0;j<op.effects.length;j++){
+     const e=op.effects[j],a=e.array;
+     appendText(body,'p',(j+1)+'. '+e.role+' / '+e.kind+(a?' — индекс '+a.index+', длина массива '+a.before+' → '+a.after+(e.kind==='insert'?' (сдвиг вправо)':e.kind==='remove'?' (сдвиг влево)':''):''));
+     view('old','old','old-'+j,false,j);view('new','new','new-'+j,false,j);
+    }
+    view('Полная операция (включая дополнительные поля)','operation','operation','always');
+   }
+   const safeDraw=()=>{try{draw();}catch(e){finish(false,e);}};
+   prev.onclick=()=>{if(i>0){i--;safeDraw();}};next.onclick=()=>{if(i+1<info.operations){i++;safeDraw();}};
+   go.onclick=()=>{const n=Number(jump.value);if(Number.isSafeInteger(n)&&n>=1&&n<=info.operations){i=n-1;safeDraw();}};
+   draw();
+   const actions=makeElement('div');actions.className='row';box.appendChild(actions);
+   const yes=appendText(actions,'button','Подтвердить именно эту транзакцию','tx-confirm'),no=appendText(actions,'button','Отмена','tx-cancel');yes.className='primary';
+   yes.onclick=()=>{try{guard(ctx);db.previewInfo(stage);finish(true);}catch(e){finish(false,e);}};
+   no.onclick=()=>finish(false);
+   document.querySelector('main').insertBefore(box,$('status').nextSibling);box.scrollIntoView({block:'start'});no.focus();
+  }catch(e){finish(false,e);}
+ });
+}
 async function edit(ops,ctx=context()){
- needHead();guard(ctx);if(!confirm('Записать одну атомарную транзакцию в рабочую копию?'))throw Error('Отменено');
- const previousEntry=entryValue(),res=await db.preparePatch(store,head,ops);
- let committed=false;
+ needHead();guard(ctx);
+ const prepared=db.preparePatch(ctx.store,ctx.head,ops,{preview:true});ops=null;
+ const res=await prepared;
+ let committed=false,changed=false;
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
-  const overwrite=res.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+res.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
-  guard(ctx);head=db.commit(store,res.stage,{overwrite});committed=true;
+  const info=db.previewInfo(res.stage);changed=info.entryChanged;
+  if(!await trustedPreview(res.stage,ctx)){guard(ctx);throw Error('Отменено');}
+  guard(ctx);db.previewInfo(res.stage);
+  const overwrite=info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
+  guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  // Commit уже завершён. Ошибки отображения не изменяют результат RPC.
- let changed=false;try{changed=JSON.stringify(previousEntry)!==JSON.stringify(entryValue());update();syncUrl();notice('Записано. Сохраните контейнер.');safeValue();}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
+ try{update();syncUrl();notice('Записано. Сохраните контейнер.');safeValue();}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed};
 }
 async function create(){
@@ -706,7 +947,7 @@ async function create(){
  update();syncUrl();safeValue();renderEntry();notice('Genesis создан.');
 }
 function launch(entry){
- stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
+ epoch++;db.invalidate(store);stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
  const revoke=()=>{if(frame===f){epoch++;db.invalidate(store);stopApp();renderEntry();}};
  f.addEventListener('load',()=>{if(++loads>1)revoke();});
  listener=e=>{
@@ -805,9 +1046,9 @@ $('json-file').onchange=()=>run(async()=>{
   if(f.size>db.LIMITS.recordBytes)throw Object.assign(Error('JSON file too large'),{code:'RESOURCE_LIMIT'});
   const value=db.parseJson(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer()));guard(c);
   const name=prompt('Точное имя логического документа (пустое имя допустимо)',f.name.replace(/\.json$/i,''));if(name===null)return;
-  const path='/'+db.escapePtr(name);let exists=true;try{db.readState(store,head,path);}catch(e){if(e.code==='INVALID_POINTER')exists=false;else throw e;}
-  if(exists&&!confirm('Заменить существующее поле '+JSON.stringify(name)+'?'))return;
-  const result=await edit([{op:exists?'replace':'add',path,value}],c);if(result.changed)renderEntry();
+  // RFC6902 add к полю объекта также заменяет существующее поле.
+  // Точный old/new показывает тот же stage, отдельного подтверждения импорта нет.
+  const result=await edit([{op:'add',path:'/'+db.escapePtr(name),value}],c);if(result.changed)renderEntry();
  }finally{$('json-file').value='';}
 });
 $('export-json').onclick=()=>run(()=>{
