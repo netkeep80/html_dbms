@@ -1,0 +1,24 @@
+format: repo-guard/requirement-v1
+id: HDBMS-21
+normative: |
+  ### HDBMS-21 — Точное доверенное подтверждение транзакции #49
+  Global Patch, RPC patch и импорт JSON используют один pipeline: проверенный immutable stage, доверенный preview, явное подтверждение, commit того же stage; будущий #60 использует тот же путь. Preview только из подготовленного stage, операции в исходном порядке, точные path/from и old/new каждой фазы, включая массивы, root, entry, удаление, IDH источника/кандидата, физический размер и occupied successor. Большие значения явно сокращены с доступом к точным фрагментам, безопасный текст в системном DOM, не iframe. Подтверждение связано со store/revision/IDH/epoch/RPC session; отмена/смена контекста освобождает stage, stale и RESOURCE_LIMIT сохраняют records/publication/S/D/proof/revision. Отдельное подтверждение occupied successor. Без повторной подготовки/сжатия/шифрования, без полной копии БД, локальные резервы preview, один stage lease и heavy job; штатные 2 SHA, 1 encrypt, 0 decrypt, 1 IDH decode, 0 store scans. Wire и нормативные счётчики неизменны.
+relations:
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/core.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/browser-core.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/app.js'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/preview49.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_preview49.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_n3.py'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/SRS.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'README.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'src/architecture.txt'}

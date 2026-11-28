@@ -294,13 +294,33 @@ function escapePtr(s){return scalar(s).replace(/~/g,'~0').replace(/\//g,'~1');}
 // размера затронутых поддеревьев и предков, а не от количества CPU-инструкций.
 // S неизменяемо внутри ядра: копируются только предки, новые значения уже отделены
 // от вызывающего кода; copy может безопасно разделять неизменяемое поддерево.
+// Preview — локальная, ненормативная часть stage. Ссылки ведут только на
+// неизменяемые значения COW; никакой второй копии S и повторного Patch.
+// Консервативно резервируем даже разделяемые поддеревья и рабочую страницу.
+const PREVIEW_PAGE=4096,PREVIEW_VIEW_RESERVE=16*LIMITS.recordNodes+256*1024;
+function reservePreview(local,n){
+ resource(Number.isSafeInteger(n)&&n>=0,'Preview reservation');
+ temporary(local.retained||0,n,PREVIEW_VIEW_RESERVE);
+ local.retained=(local.retained||0)+n;local.preview.reserved+=n;
+}
+function previewEffect(local,kind,role,tokens,oldValue,newValue,oldSize,newSize,array=null){
+ const tr=local.preview;if(!tr)return;
+ reservePreview(local,224+(oldSize?units(oldSize):0)+(newSize&&newValue!==oldValue?units(newSize):0));
+ spend(local,64);
+ tr.ops.at(-1).effects.push({kind,role,oldValue,newValue,array});
+ if(kind!=='test'&&kind!=='source'){
+  if(!tokens.length)tr.rootReplacement=true;
+  if(!tokens.length||tokens[0]==='entry')tr.entryTouched=true;
+  if(kind==='remove'||kind==='replace'||kind==='root')tr.deletion=true;
+ }
+}
 function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimit=LIMITS.patchWork){
  ensure(Array.isArray(ops)&&ops.length>=1&&ops.length<=MAX_PATCH,'INVALID_PATCH','Nonempty RFC6902 Patch required');
  let out=S,total={...initial},norm=0;
  const charge=n=>{norm+=n;resource(norm<=Math.min(LIMITS.patchWork,normLimit),'Normative Patch work');};
- function change(tokens,v,mm,kind){
+ function change(tokens,v,mm,kind,role='path'){
   const remove=kind==='remove',replace=kind==='replace';
-  if(!tokens.length){ensure(!remove,'INVALID_PATCH','Root remove unsupported');sizeCheck(mm);charge(units(total)+units(mm));out=v;total={...mm};return;}
+  if(!tokens.length){ensure(!remove,'INVALID_PATCH','Root remove unsupported');sizeCheck(mm);charge(units(total)+units(mm));previewEffect(local,'root',role,tokens,out,v,total,mm);out=v;total={...mm};return;}
   let p=out;const ancestors=[];
   for(const t of tokens.slice(0,-1)){
    ensure(Array.isArray(p)||plain(p),'INVALID_POINTER','Noncontainer parent');
@@ -311,11 +331,21 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
   const exists=own(p,idx);if(remove||replace)ensure(exists,'INVALID_POINTER','Missing target');
   const overwrite=exists&&(!array||replace||remove),count=array?p.length:Object.keys(p).length;
   let bytes=total.bytes,nodes=total.nodes;
-  if(overwrite){const prior=measureJson(p[idx],STATE,local);bytes-=prior.bytes;nodes-=prior.nodes;charge(units(prior));}
+  let priorSize=null;
+  if(overwrite){priorSize=measureJson(p[idx],STATE,local);bytes-=priorSize.bytes;nodes-=priorSize.nodes;charge(units(priorSize));}
   const keyCost=!array&&(remove||!overwrite)?quotedBytes(key,STATE.bytes,local)+1:0;charge(keyCost);
   if(remove)bytes-=Number(count>1)+keyCost;
   else{bytes+=mm.bytes;nodes+=mm.nodes;charge(units(mm));if(!overwrite)bytes+=Number(count>0)+keyCost;resource(tokens.length+mm.depth<=MAX_DEPTH,'JSON depth');}
   sizeCheck({bytes,nodes,depth:0});
+  if(local.preview){
+   // Для массива old/new — значения по фактическому индексу до/после
+   // данной фазы. Вставка сдвигает old, remove сдвигает следующего соседа.
+   const old=exists?p[idx]:undefined,after=remove?(array?p[idx+1]:undefined):v;
+   const oldSize=exists?(priorSize||measureJson(old,STATE,local)):null;
+   const afterSize=remove?(after===undefined?null:measureJson(after,STATE,local)):mm;
+   const effect=remove?'remove':array&&!replace?'insert':overwrite?'replace':'add';
+   previewEffect(local,effect,role,tokens,old,after,oldSize,afterSize,array?{index:idx,before:count,after:count+(remove?-1:replace?0:1)}:null);
+  }
   // Резервируем копии всех изменяемых предков до выделения. Размеры отражают
   // логические слоты, не скрытые аллокации движка. Ключи и неизменённые значения разделяются.
   const path=[...ancestors.map(x=>x[0]),p];let slots=0;
@@ -331,14 +361,17 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
  for(const op of ops){
   ensure(plain(op)&&typeof op.op==='string'&&typeof op.path==='string','INVALID_PATCH','Malformed operation');
   const dest=parts(op.path);charge(32*(dest.length+1)+textBytes(op.path,STATE.bytes));
-  if(op.op==='test'){ensure(own(op,'value'),'INVALID_PATCH','Missing value');const value=atPath(out,dest);charge(units(measureJson(value,STATE,local))+units(measureJson(op.value,STATE,local)));ensure(jsonEqual(value,op.value),'INVALID_PATCH','Test failed');continue;}
+  if(local.preview){reservePreview(local,256+2*op.path.length+(typeof op.from==='string'?2*op.from.length:0));local.preview.ops.push({op,document:dest[0],sourceDocument:undefined,effects:[]});}
+  if(op.op==='test'){ensure(own(op,'value'),'INVALID_PATCH','Missing value');const value=atPath(out,dest),vm=measureJson(value,STATE,local);charge(units(vm)+units(measureJson(op.value,STATE,local)));ensure(jsonEqual(value,op.value),'INVALID_PATCH','Test failed');previewEffect(local,'test','path',dest,value,value,vm,vm);continue;}
   if(op.op==='remove'){change(dest,null,null,'remove');continue;}
   let v,m;
   if(op.op==='add'||op.op==='replace'){ensure(own(op,'value'),'INVALID_PATCH','Missing value');v=op.value;m=measureJson(v,STATE,local);}
   else if(op.op==='copy'||op.op==='move'){
    ensure(typeof op.from==='string','INVALID_PATCH','Missing from');const src=parts(op.from);charge(32*(src.length+1)+textBytes(op.from,STATE.bytes));
    ensure(op.op!=='move'||src.length&&!(dest.length>src.length&&src.every((x,i)=>x===dest[i])),'INVALID_PATCH','Move from root/into descendant');
-   v=atPath(out,src);m=measureJson(v,STATE,local);if(op.op==='move')change(src,null,null,'remove');
+   v=atPath(out,src);m=measureJson(v,STATE,local);
+   if(local.preview)local.preview.ops.at(-1).sourceDocument=src[0];
+   if(op.op==='move')change(src,null,null,'remove','from');else previewEffect(local,'source','from',src,v,v,m,m);
   }else throw error('INVALID_PATCH','Unknown operation');
   change(dest,v,m,op.op==='replace'?'replace':'add');
  }
@@ -415,7 +448,7 @@ function readState(s,head,pointer=''){const p=currentProof(s,head);return clone(
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
 function readText(s,head,pointer='',full=false){const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
 async function debugDatabase(s,head,opts={}){return exclusive(async()=>{const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const v=await detached(s,head,{debug:true,guard:check});check();const out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
-async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false}={}){
+async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false,preview=false}={}){
  const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket),prior=head===null?null:currentProof(s,head),retained=proofReservation(prior);
  noStage();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
@@ -429,17 +462,85 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
  temporary(retained,2*B.length,4+B.length+Math.ceil(B.length/128),C.length+138,2*W,16*p.nodes);
  const M=message(prev,timestamp,A,C);
  local.retained=retained+3*B.length+C.buffer.byteLength+M.length+2*W+16*p.nodes;
+ const trace=prior&&preview===true?{ops:[],reserved:0,rootReplacement:false,entryTouched:false,deletion:false,entryChanged:false}:null;
+ // Учитываем также возможное удержание исходного Patch вызывающей оболочкой/RPC.
+ if(trace){local.preview=trace;reservePreview(local,3*B.length+32*p.nodes+512);}
  const next=eventApply(prior,D,{previous:prev,A,C},B,p,M.length,local);
- temporary(retained,proofReservation(next),2*B.length,C.buffer.byteLength,M.length,2*(M.length+16),2*Math.ceil((M.length+16)*4/3),2*W,16*p.nodes);
+ if(trace&&trace.entryTouched){
+  const a=own(prior.S,'entry')?prior.S.entry:undefined,b=own(next.S,'entry')?next.S.entry:undefined;
+  if(a!==b){
+   if(a!==undefined)measureJson(a,STATE,local);if(b!==undefined)measureJson(b,STATE,local);
+   temporary(local.retained,proofReservation(next),PREVIEW_VIEW_RESERVE);
+   trace.entryChanged=!jsonEqual(a,b);
+  }
+ }
+ temporary(retained,proofReservation(next),2*B.length,C.buffer.byteLength,M.length,2*(M.length+16),2*Math.ceil((M.length+16)*4/3),2*W,16*p.nodes,trace?trace.reserved+PREVIEW_VIEW_RESERVE:0);
  let publication,sizeStore;const sealed=await seal(M,prev,check,(id,len,newHead)=>{publication=publish||m.head===head&&head!==null?newHead:m.head;sizeStore=projected(m,id,len,publication);});check();
  const occupied=own(m.raw,sealed.id);
- const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,publication,sizeStore,occupied,closed:false});
+ if(trace){trace.resident=retained+proofReservation(next)+2*sealed.ct.length+trace.reserved;temporary(trace.resident,PREVIEW_VIEW_RESERVE);}
+ const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,publication,sizeStore,occupied,closed:false,preview:trace});
  m.activeStage=stage;stageLease=new WeakRef(stage);
  return {stage,head:sealed.head,occupied,slot:sealed.id,storeBytes:envelopeBytes(publication)+sizeStore.bytes+Math.max(0,sizeStore.count-1)};
 }
 async function prepare(s,head,payload,opts){return exclusive(()=>prepareInternal(s,head,payload,opts));}
 function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
+// Доступ к preview только через действующий opaque stage. Наружу не выдаём
+// ссылки на P, промежуточные S или candidate. Строковая страница ограничена.
+function previewStage(stage){
+ const t=stages.get(stage);
+ ensure(t&&!t.closed&&t.preview&&meta(t.s).activeStage===stage&&t.rev===revision(t.s)&&t.prior===meta(t.s).proof,'STALE_TRANSACTION','Preview stage no longer current');
+ return t;
+}
+function previewInfo(stage){
+ const t=previewStage(stage),m=meta(t.s),p=t.preview,beforeBytes=storeBytes(m),afterBytes=envelopeBytes(t.publication)+t.sizeStore.bytes+Math.max(0,t.sizeStore.count-1);
+ return {sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
+}
+function previewItem(t,index){ensure(Number.isSafeInteger(index)&&index>=0&&index<t.preview.ops.length,'INVALID_PREVIEW','Operation index');return t.preview.ops[index];}
+function previewOperation(stage,index){
+ const t=previewStage(stage),item=previewItem(t,index),op=item.op,hasFrom=op.op==='copy'||op.op==='move';
+ return {op:op.op,root:op.path==='',hasFrom,sourceRoot:hasFrom&&op.from==='',effects:item.effects.map(e=>({kind:e.kind,role:e.role,array:e.array?{...e.array}:null,oldPresent:e.oldValue!==undefined,newPresent:e.newValue!==undefined}))};
+}
+// JSON.stringify по ограниченным фрагментам, с порядком собственных ключей
+// JS и без разрыва пары surrogate. Строка целиком не сериализуется.
+function* previewPieces(v){
+ if(typeof v==='string'){
+  yield '"';
+  for(let i=0;i<v.length;){let end=Math.min(v.length,i+1024);if(end<v.length&&v.charCodeAt(end-1)>=0xd800&&v.charCodeAt(end-1)<=0xdbff)end--;yield JSON.stringify(v.slice(i,end)).slice(1,-1);i=end;}
+  yield '"';return;
+ }
+ if(v===null||typeof v!=='object'){yield JSON.stringify(v);return;}
+ const array=Array.isArray(v);yield array?'[':'{';let comma=false;
+ for(const k of Object.keys(v)){if(comma)yield ',';comma=true;if(!array){yield* previewPieces(k);yield ':';}yield* previewPieces(v[k]);}
+ yield array?']':'}';
+}
+function previewText(stage,index,field,offset=0,effect=0){
+ const t=previewStage(stage),item=previewItem(t,index);let v;
+ ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=LIMITS.recordBytes,'INVALID_PREVIEW','Text offset');
+ if(field==='operation')v=item.op;
+ else if(field==='path')v=item.op.path;
+ else if(field==='from')v=item.op.op==='copy'||item.op.op==='move'?item.op.from:undefined;
+ else if(field==='document')v=item.document;
+ else if(field==='sourceDocument')v=item.sourceDocument;
+ else if(field==='old'||field==='new'){
+  ensure(Number.isSafeInteger(effect)&&effect>=0&&effect<item.effects.length,'INVALID_PREVIEW','Effect index');
+  v=field==='old'?item.effects[effect].oldValue:item.effects[effect].newValue;
+ }else throw error('INVALID_PREVIEW','Unknown field');
+ if(v===undefined)return {present:false,text:'',offset:0,next:null};
+ temporary(t.preview.resident,PREVIEW_VIEW_RESERVE);
+ let pos=0,text='',start=offset;
+ for(const piece of previewPieces(v)){
+  if(pos+piece.length<=offset){pos+=piece.length;continue;}
+  let from=Math.max(0,offset-pos);
+  if(!text&&from>0&&piece.charCodeAt(from)>=0xdc00&&piece.charCodeAt(from)<=0xdfff){from--;start--;}
+  let end=Math.min(piece.length,from+PREVIEW_PAGE-text.length);
+  if(end>from&&end<piece.length&&piece.charCodeAt(end-1)>=0xd800&&piece.charCodeAt(end-1)<=0xdbff)end--;
+  text+=piece.slice(from,end);
+  if(end<piece.length)return {present:true,text,offset:start,next:pos+end};
+  pos+=piece.length;
+ }
+ return {present:true,text,offset:start,next:null};
+}
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
 function commit(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
@@ -465,4 +566,4 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
-export {VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+export {VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

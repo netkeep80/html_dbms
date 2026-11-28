@@ -17,13 +17,18 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             probe_frames.append(route.request.frame)
             route.fulfill(content_type='text/html',body='<script>const c=new MessageChannel();parent.postMessage({kind:"html-dbms-ready"},"*",[c.port2]);parent.postMessage({kind:"html-dbms-rpc",id:901,method:"patch",payload:{operations:[{op:"add",path:"/FORGED",value:true}]}},"*");</script>')
         page.route(probe_url,probe)
+        def accept_preview():
+            expect(page.locator('#tx-preview')).to_be_visible()
+            assert page.locator('#tx-preview').get_attribute('role')=='dialog'
+            page.locator('#tx-confirm').click()
+            expect(page.locator('#tx-preview')).to_have_count(0)
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri());page.wait_for_function('!!globalThis.HTML_DBMS')
         assert page.evaluate('isSecureContext && !!crypto.subtle && HTML_DBMS.VERSION==="HTML_DBMS/5"')
         page.locator('#patch-text').fill('{"a":[1],"b":{"":null},"entry":null}')
         page.locator('#new-db').click();page.wait_for_function("document.getElementById('head').value.length===64")
         g=page.locator('#head').evaluate('e=>e.value')
         page.locator('#patch-text').fill('[{"op":"add","path":"/a/-","value":2},{"op":"replace","path":"/b/","value":true}]')
-        page.locator('#apply-patch').click();page.wait_for_function('g=>document.getElementById("head").value!==g && document.getElementById("head").value.length===64',arg=g)
+        page.locator('#apply-patch').click();accept_preview();page.wait_for_function('g=>document.getElementById("head").value!==g && document.getElementById("head").value.length===64',arg=g)
         h=page.locator('#head').evaluate('e=>e.value');assert json.loads(page.locator('#value').inner_text())=={'a':[1,2],'b':{'':True},'entry':None}
         page.locator('#patch-text').fill('[{"op":"add","path":"/bad","value":9007199254740993}]')
         page.locator('#apply-patch').click();page.wait_for_function("document.getElementById('status').textContent.includes('INVALID_NUMBER')")
@@ -40,7 +45,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         # Native whole-DB sandbox, only three methods, denied direct access and explicit launch.
         code="export async function main(db,mount){let blocked=false;try{void parent.document}catch(e){blocked=true}let v=await db.read('/a');let r=await db.patch([{op:'add',path:'/a/-',value:3}]);mount.textContent=JSON.stringify({keys:Object.keys(db).sort(),blocked,v,head:r.head})}"
         page.locator('#patch-text').fill(json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':code}}]))
-        page.locator('#apply-patch').click();page.locator('#launch-entry').wait_for();assert page.locator('iframe').count()==0
+        page.locator('#apply-patch').click();accept_preview();page.locator('#launch-entry').wait_for();assert page.locator('iframe').count()==0
         page.locator('#launch-entry').click();page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
         for _ in range(200):
             children=[f for f in page.frames if f!=page.main_frame and not f.is_detached()]
@@ -48,6 +53,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             page.wait_for_timeout(50)
         assert len(children)==1,[(f.url,f.name) for f in page.frames]
         f=children[0]
+        accept_preview()
         expect(f.locator('#app')).to_contain_text('blocked',timeout=20000)
         v=json.loads(f.locator('#app').inner_text());assert v['keys']==['getHead','patch','read'] and v['blocked'] and v['v']==[1,2]
         assert json.loads(page.locator('#value').inner_text())['a']==[1,2,3]
@@ -59,7 +65,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         # Delay actual Web Crypto during a write, then navigate that very iframe.
         def install_entry(code):
             page.locator('#patch-text').fill(json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':code}}]))
-            page.locator('#apply-patch').click()
+            page.locator('#apply-patch').click();accept_preview()
             expect(page.locator('#launch-entry')).to_be_visible()
             page.locator('#launch-entry').click()
             page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
@@ -97,7 +103,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         page.evaluate("""()=>{window.successHead=null;addEventListener('message',e=>{if(e.data?.kind==='n31-success')window.successHead=e.data.head;});}""")
         # Explicitly launch the replacement after applying it in the host.
         page.locator('#patch-text').fill(json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':"export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{const r=await db.patch([{op:'replace',path:'/entry',value:null}]);parent.postMessage({kind:'n31-success',head:r.head},'*')}}" }}]))
-        page.locator('#apply-patch').click()
+        page.locator('#apply-patch').click();accept_preview()
         page.wait_for_function("h=>document.getElementById('head').value!==h",arg=before)
         page.locator('#launch-entry').click()
         page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
@@ -106,7 +112,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             if len(children)==1:break
             page.wait_for_timeout(50)
         expect(children[0].locator('#app')).to_have_text('ready')
-        children[0].locator('#app').click()
+        children[0].locator('#app').click();accept_preview()
         page.wait_for_function('window.successHead!==null')
         expect(page.locator('#entry-area iframe')).to_have_count(0)
         before=page.locator('#head').evaluate('e=>e.value')
@@ -128,7 +134,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             dl.value.save_as(path)
         # Atomic resource refusal, followed by an ordinary successful write.
         page.locator('#patch-text').fill(json.dumps([{'op':'add','path':'/large','value':'x'*(1024*1024)}]))
-        page.locator('#apply-patch').click()
+        page.locator('#apply-patch').click();accept_preview()
         page.wait_for_function("h=>document.getElementById('head').value!==h",arg=before)
         before=page.locator('#head').evaluate('e=>e.value')
         page.locator('#patch-text').fill(json.dumps([{'op':'copy','from':'/large','path':'/amplify'+str(i)} for i in range(40)]))
@@ -136,7 +142,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(page.locator('#status')).to_contain_text('RESOURCE_LIMIT')
         assert page.locator('#head').evaluate('e=>e.value')==before
         page.locator('#patch-text').fill('[{"op":"remove","path":"/large"},{"op":"add","path":"/secret","value":"N3_PRIVATE_SENTINEL_728193"}]')
-        page.locator('#apply-patch').click()
+        page.locator('#apply-patch').click();accept_preview()
         page.wait_for_function("document.getElementById('value').textContent.includes('N3_PRIVATE_SENTINEL_728193')")
         owner=Path(tmp)/f'owner.{kind}';site=Path(tmp)/f'private-{kind}.html';again=Path(tmp)/f'owner-again.{kind}'
         page.locator('#info-toggle').click();expect(page.locator('#publish-site')).to_be_visible()
@@ -230,24 +236,24 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         cf.get_by_role('button',name='+ Транзакция',exact=True).click()
         cf.locator('input[name="amount"]').fill('12.34')
         cf.locator('textarea').fill('N3_CASH_CRUD_728193')
-        cf.get_by_role('button',name='Записать транзакцию').click()
+        cf.get_by_role('button',name='Записать транзакцию').click();accept_preview()
         expect(cf.locator('#cash-msg')).to_contain_text('Транзакция добавлена')
         expect(cf.locator('#cash-count')).to_contain_text('721')
         cf.get_by_role('button',name='Справочники',exact=True).click()
         cf.get_by_role('button',name='+ Запись',exact=True).click()
         cf.locator('input[name="name"]').fill('N3_CASH_FUND_728193')
-        cf.get_by_role('button',name='Добавить запись',exact=True).click()
+        cf.get_by_role('button',name='Добавить запись',exact=True).click();accept_preview()
         expect(cf.locator('#cash-msg')).to_contain_text('Добавлена запись')
         row=cf.locator('tr',has_text='N3_CASH_FUND_728193')
         row.get_by_role('button',name='Изменить').click()
         cf.locator('input[name="name"]').fill('N3_CASH_FUND_UPDATED_728193')
-        cf.get_by_role('button',name='Сохранить изменения').click()
+        cf.get_by_role('button',name='Сохранить изменения').click();accept_preview()
         expect(cf.locator('#cash-msg')).to_contain_text('Изменена запись')
         expect(cf.locator('tr',has_text='N3_CASH_FUND_UPDATED_728193')).to_have_count(1)
         # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
         page.locator('#patch-text').fill('[{"op":"remove","path":"/transactions/rows/720"}]')
         old=page.locator('#head').evaluate('e=>e.value')
-        page.locator('#apply-patch').click();page.wait_for_function("h=>document.getElementById('head').value!==h",arg=old)
+        page.locator('#apply-patch').click();accept_preview();page.wait_for_function("h=>document.getElementById('head').value!==h",arg=old)
         assert len(json.loads(page.locator('#value').inner_text())['transactions']['rows'])==720
         assert not errors,errors
         print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
