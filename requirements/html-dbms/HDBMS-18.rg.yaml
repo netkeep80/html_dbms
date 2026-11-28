@@ -1,27 +1,21 @@
 format: repo-guard/requirement-v1
 id: HDBMS-18
 normative: |
-  ### HDBMS-18 — N1 проект единого HTML_DBMS/5 (#47/#59)
-  Нормативный проект docs/protocol-5-design.md включает утверждённый N0 Z/F, прежнюю формулу B=UTF8(JSON.stringify(record)), H=SHA256(B), AES-256-GCM(B), прежние ID/IV/tag/HEAD64 и детерминированность для одинакового B и predecessor; строгий UTF-8/Unicode/JSON, запрет повторяющихся декодированных ключей, root/refs, ресурсные инварианты #46 и неразрушительную диагностику. /5 без обязательного или опционального сжатия, дополнительных физических форматов, legacy, fallback или миграторов. #57 закрыта not_planned. Production не изменяется до отдельного утверждения; HDBMS-01 /4 сохраняет силу до единого перехода. Обязательны внешние strict JSON/root witnesses, baseline authenticated defects, независимые fixed-byte crypto witnesses, существующие numeric oracle и native HTML/XML/crypto/resource regression gates. N1 не является реализацией. #47/#59 остаются open, никакого merge или #58/#60 implementation до отдельной приёмки.
+  ### HDBMS-18 — N2 проект единой темпоральной JSON-БД (#47/#59/#63)
+  Нормативный кандидат docs/protocol-5-design.md: один root object, одна цепочка, одно событие на атомарную глобальную RFC6902 транзакцию, N0 Z/F, strict UTF8/Unicode/decoded keys; стандартный RFC6901, whole-DB IDH, historical pair S/D, два прохода, explicit overwrite, private proof и атомарность, #46 limits/diagnostics. Удаление multi-chain/catalog/alias/parent/resolve и отдельного child proof, никакого legacy/fallback/migration. HDBMS-19 задаёт codec candidate. Production /4 и HDBMS-01..16 остаются действующими, N2 не implementation acceptance. Обязательны внешние root/strict JSON, scoped Patch witnesses, two-pass/atomic/authentication and synthetic size experiments; полный independent RFC oracle и production resource parity отдельный gate. Не merge/close #47/#59/#62/#63, #58/#60/#49 не реализовывать.
 relations:
   - predicates: [documents]
     target: {kind: artifact, path: 'docs/protocol-5-design.md'}
   - predicates: [documents]
-    target: {kind: artifact, path: 'docs/numeric-policy-47.md'}
+    target: {kind: artifact, path: 'docs/SRS.md'}
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'tests/protocol5-json-prototype.cjs'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'tests/n2-replay.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/protocol5.test.cjs'}
   - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/numeric47-oracle.py'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/numeric47.test.cjs'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/browser_numeric47.py'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/core-equivalence.test.cjs'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/browser_native_crypto.py'}
+    target: {kind: artifact, path: 'tests/n2.test.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/resource-amplification.test.cjs'}
   - predicates: [verified_by]

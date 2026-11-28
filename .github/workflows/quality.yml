@@ -29,8 +29,10 @@ jobs:
         run: |
           git diff --exit-code 6cc2c401e1fe6262cf811ff40e54a4e02b36c733 -- src dist examples build.py package.json package-lock.json LICENSE
           node tests/numeric47.test.cjs
-      - name: N1 external strict JSON, root and fixed-byte crypto witnesses
+      - name: N2 external strict JSON, root and baseline crypto witnesses
         run: node tests/protocol5.test.cjs
+      - name: N2 external codec, two-pass replay, independent oracle and synthetic comparisons
+        run: node tests/n2.test.cjs
       - run: node tests/core.test.cjs
       - run: node tests/core-equivalence.test.cjs
       - run: node tests/stability.test.cjs

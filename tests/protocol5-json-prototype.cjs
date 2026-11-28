@@ -1,5 +1,5 @@
 'use strict';
-// N1 isolated lexical witness. Not production preflight; final grammar is native JSON.parse.
+// N2 isolated lexical witness. Not production preflight; final grammar is native JSON.parse.
 const {classify,validNumber}=require('./numeric47-prototype.cjs');
 const fail=(code,reason)=>{throw Object.assign(Error(reason||code),{code,...(reason?{reason}:{})});};
 const white=c=>c===' '||c==='\t'||c==='\r'||c==='\n';
@@ -48,17 +48,5 @@ function parseBytes(bytes,limits){
 }
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null);
-const name=s=>typeof s==='string'&&scalar(s)&&s.trim().length>0;
-const alias=s=>name(s)&&!s.includes('/');
-function root(x){
- if(!plain(x)||!own(x,'name')||!name(x.name)||!own(x,'entry')||!own(x,'$refs')||!plain(x.$refs))fail('INVALID_ROOT');
- for(const [k,v] of Object.entries(x.$refs))if(!alias(k)||typeof v!=='string'||!/^[A-Za-z0-9_-]{64}$/.test(v))fail('INVALID_ROOT');
- return x;
-}
-function ref(s){
- if(typeof s!=='string')fail('INVALID_REF');let a=null,p=s;
- if(!s.startsWith('/')){const i=s.indexOf('/');if(i<=0||!alias(s.slice(0,i)))fail('INVALID_REF');a=s.slice(0,i);p=s.slice(i);if(p==='/')p='';}
- if(/~(?![01])/.test(p))fail('INVALID_POINTER');
- return {alias:a,pointer:p};
-}
-module.exports={parse,parseBytes,root,ref,scalar,validNumber};
+function root(x){if(!plain(x))fail('INVALID_ROOT');return x;}
+module.exports={parse,parseBytes,root,scalar,validNumber};

@@ -1,5 +1,5 @@
 'use strict';
-// Normative N1 witnesses against unchanged /4; not a /5 implementation.
+// Normative N2 witnesses against unchanged /4; not a /5 implementation.
 const assert=require('node:assert/strict'),crypto=require('node:crypto');
 const db=require('../src/core-node.cjs'),j=require('./protocol5-json-prototype.cjs');
 function checkJson(){
@@ -11,19 +11,13 @@ function checkJson(){
  assert.equal(j.parseBytes(Buffer.from('"😀"')),'😀');
  assert.deepEqual(j.parse('{"a":[1]}',{maxDepth:2,maxNodes:3,maxKeys:1}),{a:[1]});
  for(const opts of [{maxDepth:1},{maxNodes:2},{maxKeys:0},{maxBytes:5}])assert.throws(()=>j.parse('{"a":[1]}',opts),{code:'RESOURCE_LIMIT'});
- const h='A'.repeat(64);
- for(const x of [null,1,[],{}, {name:'n',entry:null}, {name:'n',entry:null,$refs:[]},{name:' ',entry:null,$refs:{}},{name:'n',entry:null,$refs:{'a/b':h}},{name:'n',entry:null,$refs:{x:'bad'}}])assert.throws(()=>j.root(x),{code:'INVALID_ROOT'});
- const valid=j.parse('{"name":"n","entry":null,"$refs":{"__proto__":"'+h+'","~":"'+h+'"},"extra":1}');
- assert.equal(j.root(valid),valid);
- for(const [s,want] of [['/',{alias:null,pointer:'/'}],['/a~1b',{alias:null,pointer:'/a~1b'}],['a/',{alias:'a',pointer:''}],['a//',{alias:'a',pointer:'//'}],['~/x',{alias:'~',pointer:'/x'}]])assert.deepEqual(j.ref(s),want);
- for(const s of ['', 'a','a/~2','/~'])assert.throws(()=>j.ref(s));
- // Root role applies after each committed event, not to generic child values.
- const validRoot={name:'n',entry:null,$refs:{}};
- const transient=db.patch(validRoot,[{op:'remove',path:'/name'},{op:'add',path:'/name',value:'renamed'}]);assert.equal(j.root(transient).name,'renamed');
+ for(const x of [null,1,[],true,'x'])assert.throws(()=>j.root(x),{code:'INVALID_ROOT'});
+ for(const x of [{},{entry:null},{name:1,$refs:null,parent:[]},j.parse('{"":1,"a/b":2,"~":3,"__proto__":4}')])assert.equal(j.root(x),x);
+ const validRoot={a:1};
  const invalid=db.patch(validRoot,[{op:'replace',path:'',value:null}]);assert.throws(()=>j.root(invalid),{code:'INVALID_ROOT'});
  assert.deepEqual(j.root(db.patch(invalid,[{op:'replace',path:'',value:validRoot}])),validRoot);
  for(const v of [null,[],{},1,'string',true])assert.deepEqual(j.parse(JSON.stringify(v)),v);
- console.log('N1 STRICT JSON AND ROOT PROTOTYPE PASS: decoded duplicates, scalar Unicode, BOM/UTF8, N0, bounded nodes/depth/keys, reserved fields and refs (not production)');
+ console.log('N2 STRICT JSON AND ROOT PROTOTYPE PASS');
 }
 async function baseline(){
  const s=db.newStore(),g=await db.createDatabase(s,'P0');db.commit(s,g.store);
@@ -35,7 +29,7 @@ async function baseline(){
  const raw=db.newStore(),head=db.packHead(id,h);
  db.writePhysical(raw,id.toString('base64url'),Buffer.concat([aes.update(B),aes.final(),aes.getAuthTag()]).toString('base64url'));
  const opened=await db.openDatabase(raw,head);assert.equal(opened.report.status,'complete');assert.equal(opened.chain.state.x,2);
- console.log('N1 BASELINE DEFECT PASS: root null verified complete then TypeError; authenticated decoded duplicate last-wins');
+ console.log('N2 BASELINE DEFECT PASS: root null verified complete then TypeError; authenticated decoded duplicate last-wins');
 }
 
 // Independently construct exact plaintext-byte crypto with Node crypto,
@@ -76,7 +70,7 @@ async function fixedBytes(){
  assert.deepEqual(await db.readRecord(raw,x.head),JSON.parse(text));
  assert.equal((await db.verifyDatabase(raw,x.head)).status,'complete');
  assert.deepEqual(db.snapshot(raw),before);assert.equal(db.revision(raw),revision);
- console.log('N1 FIXED-B CRYPTO PASS: independent Node crypto vs actual baseline Web Crypto; deterministic genesis and patch, fixed successor ID, noncanonical admitted bytes, unchanged physical history');
+ console.log('N2 BASELINE FIXED-B CRYPTO PASS: independent Node crypto vs actual baseline Web Crypto; deterministic genesis and patch, fixed successor ID, noncanonical admitted bytes, unchanged physical history');
 }
 (async()=>{
  assert.equal(db.VERSION,'HTML_DBMS/4');
