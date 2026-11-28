@@ -3,8 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),cp=require('node:child_process'),assert=require('node:assert/strict');
 if(require.main!==module){
  const dir=process.env.HDBMS_COVERAGE_NODE;
- if(dir)process.on('exit',()=>{if(globalThis.__coverage__)fs.writeFileSync(path.join(dir,'node-'+process.pid+'.json'),JSON.stringify(globalThis.__coverage__));});
- return;
+ if(dir){process.on('exit',()=>{if(globalThis.__coverage__)fs.writeFileSync(path.join(dir,'node-'+process.pid+'.json'),JSON.stringify(globalThis.__coverage__));});return;}
 }
 const {createInstrumenter}=require('istanbul-lib-instrument'),{createFileCoverage}=require('istanbul-lib-coverage');
 const files=['src/core.js','src/browser-core.js','src/app.js','src/sandbox.js'];
@@ -77,12 +76,22 @@ function hunks(base,head,file,oldLines,newLines){
  while(o<=oldLines&&n<=newLines)mapping.set(o++,n++);
  return {changed,mapping};
 }
+const validLoc=loc=>Number.isInteger(loc?.start?.line)&&Number.isInteger(loc?.end?.line)&&Number.isInteger(loc?.start?.column)&&Number.isInteger(loc?.end?.column);
 function elements(data){
  const result={statements:[],lines:[],functions:[],branches:[]};
  const add=(kind,id,loc,count,group=loc,label='')=>result[kind].push({id,loc,group,label,hit:count>0});
  for(const [k,v] of Object.entries(data.statementMap))add('statements',k,v,data.s[k]);
  for(const [k,v] of Object.entries(data.fnMap))add('functions',k,v.loc,data.f[k],v.loc,/^\(anonymous_\d+\)$/.test(v.name)?'anonymous':v.name);
- for(const [k,v] of Object.entries(data.branchMap))for(let i=0;i<v.locations.length;i++)add('branches',k+':'+i,v.locations[i],data.b[k][i],v.loc||v.locations[i],v.type+':'+i);
+ // Неявный else не имеет собственных координат, но имеет родителя и ordinal.
+ for(const [k,v] of Object.entries(data.branchMap)){
+  assert.ok(validLoc(v.loc),'missing branch parent '+k);
+  assert.equal(v.locations.length,data.b[k].length,'branch arity');
+  for(let i=0;i<v.locations.length;i++){
+   const loc=v.locations[i],implicit=!validLoc(loc);
+   if(implicit)assert.ok(loc&&Object.keys(loc.start||{}).length===0&&Object.keys(loc.end||{}).length===0,'invalid branch coordinates');
+   add('branches',k+':'+i,implicit?v.loc:loc,data.b[k][i],v.loc,v.type+':'+i+(implicit?':implicit':''));
+  }
+ }
  for(const [k,v] of Object.entries(createFileCoverage(data).getLineCoverage())){const loc={start:{line:Number(k),column:0},end:{line:Number(k),column:0}};add('lines',k,loc,v);}
  return result;
 }
@@ -94,6 +103,7 @@ function translate(loc,map){
  return {start:{...loc.start,line:a},end:{...loc.end,line:b}};
 }
 const sig=(loc,group,label)=>JSON.stringify([loc,group,label]);
+function elementKey(kind,x,loc=x.loc,group=x.group){return kind==='branches'?JSON.stringify([group,x.label]):sig(loc,group,x.label);}
 function report(baseDir,headDir,output){
  const base=load(baseDir),head=load(headDir),result={base:base.ref,head:head.ref,method:'Istanbul instrumented test-only original JS locations; exact production artifacts verified separately',scope:files,modules:{},pass:true};
  // Refuse silently omitted new or modified production JS modules. Broader
@@ -111,10 +121,10 @@ function report(baseDir,headDir,output){
    const oldCount=count(a[kind]),newCount=count(b[kind]),changedCount=count(selected);
    item.metrics[kind]={base:oldCount,head:newCount,changed:changedCount};
    for(const x of selected.filter(x=>!x.hit))item.uncoveredChanged.push({kind,...x});
-   const index=new Map(b[kind].map(x=>[sig(x.loc,x.group,x.label),x]));
+   const index=new Map();for(const x of b[kind]){const key=elementKey(kind,x);if(kind==='branches')assert.ok(!index.has(key),'ambiguous branch identity '+key);index.set(key,x);}
    for(const x of a[kind].filter(x=>x.hit)){
-    const loc=translate(x.loc,mapping),group=translate(x.group,mapping);if(!loc||!group)continue;
-    const match=index.get(sig(loc,group,x.label));
+    const loc=translate(x.loc,mapping),group=translate(x.group,mapping);if(!group||kind!=='branches'&&!loc)continue;
+    const match=index.get(elementKey(kind,x,loc,group));
     if(!match||!match.hit)item.regressions.push({kind,old:x,expected:{loc,group},reason:match?'not hit':'no matching unchanged element'});
    }
    if(newCount.covered*oldCount.total<oldCount.covered*newCount.total)item.regressions.push({kind,reason:'module coverage ratio decreased',base:oldCount,head:newCount});
@@ -127,5 +137,6 @@ function report(baseDir,headDir,output){
  console.log('STRUCTURAL CHANGED CODE GATE',result.pass?'PASS':'FAIL');
  if(!result.pass)process.exitCode=1;
 }
-const [mode,...args]=process.argv.slice(2);
-if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else throw Error('coverage mode');
+if(require.main===module){const [mode,...args]=process.argv.slice(2);
+ if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else throw Error('coverage mode');
+}else module.exports={elements,hunks,report,elementKey,translate};

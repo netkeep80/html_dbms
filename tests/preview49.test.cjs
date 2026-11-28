@@ -84,5 +84,26 @@ function payload(s,h,priorD){
  const big=await make({v:'a'.repeat(1024*1024)}),prior=snapshot(big.s,big.h);
  await assert.rejects(db.preparePatch(big.s,big.h,Array.from({length:40},(_,i)=>({op:'copy',from:'/v',path:'/a'+i})),opts),{code:'RESOURCE_LIMIT'});
  assert.deepEqual(snapshot(big.s,big.h),prior);
+ // N49-A01: actual missing/added/deleted entry and invalid operation.
+ const e=await make({a:[]});
+ await assert.rejects(db.preparePatch(e.s,e.h,[{op:'unknown',path:'/a'}],opts),{code:'INVALID_PATCH'});
+ const add=await db.preparePatch(e.s,e.h,[{op:'add',path:'/entry',value:{x:1}}],opts);
+ assert.equal(db.previewInfo(add.stage).entryChanged,true);assert.equal(text(add.stage,0,'old'),undefined);
+ const eh=db.commit(e.s,add.stage);
+ const remove=await db.preparePatch(e.s,eh,[{op:'remove',path:'/entry'}],opts);
+ assert.equal(db.previewInfo(remove.stage).entryChanged,true);assert.deepEqual(text(remove.stage,0,'old'),{x:1});assert.equal(text(remove.stage,0,'new'),undefined);db.cancel(remove.stage);
+ // Escaped Unicode scalar on BOTH internal chunk and public page boundaries.
+ for(const v of ['x'.repeat(1023)+'😀'+'z'.repeat(9000),'x'.repeat(4094)+'😀'+'z'.repeat(9000)]){
+  const r=await db.preparePatch(e.s,eh,[{op:'add',path:'/unicode',value:v}],opts);
+  const exact=JSON.stringify(v),at=exact.indexOf('😀')+1;
+  assert.equal(text(r.stage,0,'new'),v);
+  const p=db.previewText(r.stage,0,'new',at);
+  assert.equal(p.offset,at-1);assert.equal(p.text,exact.slice(p.offset,p.next??exact.length));
+  const first=db.previewText(r.stage,0,'new',0);assert.equal(first.text,exact.slice(0,first.next));
+  assert.equal(text(r.stage,0,'path'),'/unicode');
+  const second=db.previewText(r.stage,0,'new',first.next);assert.equal(second.text,exact.slice(first.next,second.next??exact.length));
+  assert.equal(db.previewText(r.stage,0,'new',exact.length+1).text,'');
+  db.cancel(r.stage);assert.throws(()=>db.previewText(r.stage,0,'new'),{code:'STALE_TRANSACTION'});
+ }
  console.log('N49 STAGE/PREVIEW WITNESS PASS: six RFC operations, immutable P, ordered effects, Unicode paging, authenticated ciphertext, occupied, stale, resource and counter parity');
 })().catch(e=>{console.error(e);process.exitCode=1;});

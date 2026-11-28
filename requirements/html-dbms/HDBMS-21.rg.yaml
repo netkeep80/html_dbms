@@ -22,3 +22,5 @@ relations:
     target: {kind: artifact, path: 'README.md'}
   - predicates: [documents]
     target: {kind: artifact, path: 'src/architecture.txt'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/preview49-bench.cjs'}

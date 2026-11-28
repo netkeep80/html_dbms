@@ -38,6 +38,19 @@ def child_frame(page):
         page.wait_for_timeout(50)
     raise AssertionError('Expected one live sandbox frame')
 
+def inject_text_fault(page, target):
+    # One real DOM write fails. Restore the native setter before throwing.
+    page.evaluate("""id=>{const d=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
+      Object.defineProperty(Node.prototype,'textContent',{...d,set(v){
+        if(this.id===id){Object.defineProperty(Node.prototype,'textContent',d);throw Error('N49 controlled DOM fault '+id);}
+        d.set.call(this,v);
+      }});}""",target)
+
+def expect_cancel(page, old, message):
+    expect(page.locator('#tx-preview')).to_have_count(0)
+    expect(page.locator('#status')).to_contain_text(message)
+    assert head(page)==old
+
 def open_at(page,h):
     page.locator('#head').fill(h)
     page.locator('#open-head').click()
@@ -50,11 +63,20 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) else None)
     block_service_workers(ctx,network)
     for kind in ('html','xml'):
-        page=ctx.new_page();errors=[];prompts=[];overwrite=[False]
+        # Invalid initial store: no proof/store exists, explicit open must refuse.
+        invalid=Path(tmp)/('invalid-'+kind+'.'+kind)
+        raw=(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8')
+        invalid.write_text(raw.replace('{"format":"HTML_DBMS/5","head":null,"records":{}}','{}',1),encoding='utf8')
+        bad=ctx.new_page();bad.goto(invalid.as_uri())
+        expect(bad.locator('#status')).to_have_class(re.compile('error'))
+        bad.locator('#head').fill('A'*64);bad.locator('#open-head').click()
+        expect(bad.locator('#status')).to_have_class(re.compile('error'))
+        assert bad.locator('#tx-preview').count()==0;bad.close()
+        page=ctx.new_page();errors=[];prompts=[];overwrite=[False];import_name=['импорт/~']
         page.on('pageerror',lambda e:errors.append(str(e)))
         def dialog(d):
             prompts.append(d.message)
-            if d.type=='prompt':d.accept('импорт/~')
+            if d.type=='prompt':d.accept(import_name[0])
             elif 'физическую перезапись' in d.message and not overwrite[0]:d.dismiss()
             else:d.accept()
         page.on('dialog',dialog)
@@ -72,6 +94,12 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         ops=[{'op':'test','path':'/x/','value':None},{'op':'add','path':'/a/1','value':8},{'op':'replace','path':'/a/2','value':9},{'op':'move','from':'/a/0','path':'/a/2'},{'op':'copy','from':'/x/a~1b','path':'/x/~0'},{'op':'remove','path':'/a/1'}]
         prepare(page,ops);expect(page.locator('#tx-source')).to_contain_text(g)
         expect(page.locator('#tx-ordinal')).to_have_text('1 / 6')
+        # Disabled controls remain harmless even if a queued DOM event is delivered.
+        page.locator('#tx-prev').evaluate("e=>e.dispatchEvent(new Event('click'))")
+        page.locator('#tx-new-0-next').evaluate("e=>e.dispatchEvent(new Event('click'))")
+        for invalid_jump in ['0','1.5','7']:
+            page.locator('#tx-jump').fill(invalid_jump);page.locator('#tx-go').click()
+            expect(page.locator('#tx-ordinal')).to_have_text('1 / 6')
         stage_field(page,'#tx-path','/x/');stage_field(page,'#tx-old-0',None);stage_field(page,'#tx-new-0',None)
         page.locator('#tx-next').click();stage_field(page,'#tx-old-0',2);stage_field(page,'#tx-new-0',8)
         page.locator('#tx-next').click();stage_field(page,'#tx-old-0',2);stage_field(page,'#tx-new-0',9)
@@ -79,11 +107,16 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         stage_field(page,'#tx-old-0',1);stage_field(page,'#tx-new-0',8);stage_field(page,'#tx-old-1',3);stage_field(page,'#tx-new-1',1)
         page.locator('#tx-next').click();stage_field(page,'#tx-old-1',5);stage_field(page,'#tx-new-1',4)
         page.locator('#tx-next').click();stage_field(page,'#tx-old-0',9);stage_field(page,'#tx-new-0',1)
+        page.locator('#tx-next').evaluate("e=>e.dispatchEvent(new Event('click'))")
+        expect(page.locator('#tx-ordinal')).to_have_text('6 / 6')
         page.locator('#tx-prev').click();expect(page.locator('#tx-ordinal')).to_have_text('5 / 6')
         page.locator('#tx-jump').fill('1');page.locator('#tx-go').click();expect(page.locator('#tx-ordinal')).to_have_text('1 / 6')
+        page.locator('#tx-cancel').evaluate("e=>window.oldCancel=e.onclick")
         page.locator('#tx-cancel').click();expect(page.locator('#tx-preview')).to_have_count(0);expect(page.locator('#status')).to_contain_text('Отменено')
         assert head(page)==g and value(page,'#value')==initial
         prepare(page,ops)
+        page.evaluate("window.oldCancel();delete window.oldCancel")
+        expect(page.locator('#tx-preview')).to_be_visible()
         # Editing the source textarea after staging cannot alter the encrypted candidate.
         page.locator('#patch-text').fill('[{"op":"add","path":"/FORGED","value":true}]')
         h=confirm_preview(page);wait_head(page,h)
@@ -103,6 +136,32 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         page.locator('#tx-new-0-prev').click()
         assert page.locator('#tx-preview img').count()==0
         page.locator('#tx-cancel').click();expect(page.locator('#status')).to_contain_text('Отменено')
+        # Copy root exposes the whole-source marker, not a fabricated document name.
+        prepare(page,[{'op':'copy','from':'','path':'/whole'}])
+        expect(page.locator('#tx-preview')).to_contain_text('Источник: весь корень')
+        page.locator('#tx-cancel').click();expect_cancel(page,h,'Отменено')
+        # Faults in initial rendering, navigation, confirmation, and both page controls.
+        for target,action in [('tx-source','initial'),('tx-op','operation'),('tx-new-0','next'),('tx-new-0','prev')]:
+            if action=='initial':
+                inject_text_fault(page,target)
+                page.locator('#patch-text').fill('[{"op":"add","path":"/fault","value":1}]')
+                page.locator('#apply-patch').click()
+            elif action=='operation':
+                prepare(page,[{'op':'add','path':'/fault','value':1},{'op':'remove','path':'/fault'}])
+                inject_text_fault(page,target);page.locator('#tx-next').click()
+            else:
+                prepare(page,[{'op':'add','path':'/fault','value':'x'*10000}])
+                page.locator('#tx-new-0').locator('..').locator('summary').click()
+                if action=='prev':page.locator('#tx-new-0-next').click()
+                inject_text_fault(page,target);page.locator('#tx-new-0-'+action).click()
+            expect_cancel(page,h,'N49 controlled DOM fault')
+            assert 'fault' not in value(page,'#value')
+        prepare(page,[{'op':'add','path':'/stale','value':True}])
+        page.evaluate("document.getElementById('head').value='A'.repeat(64)")
+        page.locator('#tx-confirm').click()
+        expect(page.locator('#tx-preview')).to_have_count(0);expect(page.locator('#status')).to_contain_text('STALE_TRANSACTION')
+        page.evaluate("h=>document.getElementById('head').value=h",h)
+        assert 'stale' not in value(page,'#value')
         # Head switch closes preview, cancels lease, prevents obsolete confirmation.
         prepare(page,[{'op':'add','path':'/obsolete','value':True}])
         page.locator('#head').fill(g);expect(page.locator('#tx-preview')).to_have_count(0)
@@ -141,6 +200,28 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
             h4=confirm_preview(page);wait_head(page,h4)
             page.wait_for_function("document.getElementById('json-file').files.length===0")
         assert value(page,'#value')['импорт/~']=={'n':2}
+        # Import of entry goes through the same stage and revokes the old iframe.
+        import_name[0]='entry'
+        page.locator('#json-file').evaluate("""e=>{const dt=new DataTransfer();dt.items.add(new File(['null'],'entry.json',{type:'application/json'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""")
+        expect(page.locator('#tx-preview')).to_be_visible()
+        stage_field(page,'#tx-path','/entry');h4=confirm_preview(page);wait_head(page,h4)
+        expect(page.locator('#entry-area iframe')).to_have_count(0)
+        assert value(page,'#value')['entry'] is None
+        # A post-commit DOM fault cannot undo the authorized ciphertext.
+        prepare(page,[{'op':'add','path':'/committed','value':True}])
+        inject_text_fault(page,'store-summary');candidate=confirm_preview(page)
+        expect(page.locator('#status')).to_contain_text('Записано; ошибка отображения')
+        open_at(page,candidate);assert value(page,'#value')['committed'] is True
+        # Resource/latency witness on real UI, no write during sequential paging.
+        prepare(page,[{'op':'add','path':'/large-preview','value':('x'*1020+'😀\\\n')*2048}])
+        page.locator('#tx-new-0').locator('..').locator('summary').click()
+        timing=page.evaluate("""async()=>{const next=document.getElementById('tx-new-0-next');let pages=1,max=0,total=0;
+          while(!next.disabled){let t=performance.now();next.click();let dt=performance.now()-t;max=Math.max(max,dt);total+=dt;pages++;if(pages%16===0)await new Promise(r=>setTimeout(r,0));}
+          return {pages,maxMs:max,totalMs:total,visibleChars:document.getElementById('tx-new-0').textContent.length};}""")
+        assert timing['pages']>500 and timing['visibleChars']<=4096
+        page.locator('#tx-cancel').click();expect_cancel(page,candidate,'Отменено')
+        assert 'large-preview' not in value(page,'#value')
+        print('N49 NATIVE PAGING',kind,json.dumps(timing),flush=True)
         # Test-only report of actual script execution. Exact source hash/ranges,
         # not a claim of statements/branches coverage or full sandbox target coverage.
         raw=cdp.send('Profiler.takePreciseCoverage')['result']

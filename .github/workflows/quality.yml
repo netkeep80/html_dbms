@@ -28,6 +28,8 @@ jobs:
           node tests/n3.test.cjs
           node tests/preview49.test.cjs
           python3 tests/coverage_report.py "$NODE_V8_COVERAGE"
+      - name: Preview sequential paging and resource witness
+        run: node --expose-gc --max-old-space-size=768 tests/preview49-bench.cjs
       - name: Isolated production resource boundaries
         run: |
           for mode in bytes nodes codec; do node --max-old-space-size=512 tests/n3-resources.cjs "$mode"; done
@@ -87,6 +89,8 @@ jobs:
           node-version: '24'
       - name: Install locked test-only coverage tools
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Coverage gate independent self-test
+        run: node tests/coverage-gate.test.cjs
       - name: Prepare native Chromium for structural coverage
         run: bash tools/ci-browser.sh
       - name: Measure baseline and candidate, enforce changed code coverage

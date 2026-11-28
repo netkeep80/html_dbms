@@ -48,7 +48,7 @@ async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}c
 function appendText(parent,tag,text,id){
  const e=makeElement(tag);if(id)e.id=id;e.textContent=text;parent.appendChild(e);return e;
 }
-function jsonView(parent,label,read,id,collapse=false){
+function jsonView(parent,label,read,id,collapse){
  const details=makeElement('details');details.setAttribute('open','open');parent.appendChild(details);
  appendText(details,'summary',label);
  const pre=appendText(details,'pre','','tx-'+id);pre.className='diagnostic';
@@ -71,12 +71,12 @@ function jsonView(parent,label,read,id,collapse=false){
 function abortPreview(e){if(pendingPreview)pendingPreview.finish(false,e);}
 function trustedPreview(stage,ctx){
  guard(ctx);const info=db.previewInfo(stage);
- if(pendingPreview)throw Object.assign(Error('Другой preview активен'),{code:'STALE_TRANSACTION'});
+ // run/RPC удерживают busy до завершения edit; конкурентного preview нет.
  return new Promise((resolve,reject)=>{
   const box=makeElement('section');box.id='tx-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','tx-title');
-  let closed=false;
   const finish=(ok,e)=>{
-   if(closed)return;closed=true;pendingPreview=null;box.remove();
+   // Отложенный обработчик старого окна не может закрыть новое окно.
+   if(pendingPreview?.stage!==stage)return;pendingPreview=null;box.remove();
    if(!ok)db.cancel(stage);if(e)reject(e);else resolve(ok);
   };
   pendingPreview={stage,finish};

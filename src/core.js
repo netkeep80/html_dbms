@@ -300,8 +300,9 @@ function escapePtr(s){return scalar(s).replace(/~/g,'~0').replace(/\//g,'~1');}
 const PREVIEW_PAGE=4096,PREVIEW_VIEW_RESERVE=16*LIMITS.recordNodes+256*1024;
 function reservePreview(local,n){
  resource(Number.isSafeInteger(n)&&n>=0,'Preview reservation');
- temporary(local.retained||0,n,PREVIEW_VIEW_RESERVE);
- local.retained=(local.retained||0)+n;local.preview.reserved+=n;
+ // Preview существует только после установки local.retained в prepareInternal.
+ temporary(local.retained,n,PREVIEW_VIEW_RESERVE);
+ local.retained+=n;local.preview.reserved+=n;
 }
 function previewEffect(local,kind,role,tokens,oldValue,newValue,oldSize,newSize,array=null){
  const tr=local.preview;if(!tr)return;
@@ -501,18 +502,29 @@ function previewOperation(stage,index){
  const t=previewStage(stage),item=previewItem(t,index),op=item.op,hasFrom=op.op==='copy'||op.op==='move';
  return {op:op.op,root:op.path==='',hasFrom,sourceRoot:hasFrom&&op.from==='',effects:item.effects.map(e=>({kind:e.kind,role:e.role,array:e.array?{...e.array}:null,oldPresent:e.oldValue!==undefined,newPresent:e.newValue!==undefined}))};
 }
-// JSON.stringify по ограниченным фрагментам, с порядком собственных ключей
-// JS и без разрыва пары surrogate. Строка целиком не сериализуется.
+// Один локальный курсор на stage: последовательный просмотр не перечитывает
+// префикс. При смене значения/позиции прежний курсор освобождается.
+// Object.keys только для объектов, один массив ключей на открытый предок;
+// массивы перечисляются непосредственно. Резерв ограничивает их совокупность.
+const high=c=>(c&0xfc00)===0xd800,low=c=>(c&0xfc00)===0xdc00;
 function* previewPieces(v){
  if(typeof v==='string'){
   yield '"';
-  for(let i=0;i<v.length;){let end=Math.min(v.length,i+1024);if(end<v.length&&v.charCodeAt(end-1)>=0xd800&&v.charCodeAt(end-1)<=0xdbff)end--;yield JSON.stringify(v.slice(i,end)).slice(1,-1);i=end;}
+  for(let i=0;i<v.length;){
+   let end=Math.min(v.length,i+1024);
+   if(end<v.length&&high(v.charCodeAt(end-1)))end--;
+   yield JSON.stringify(v.slice(i,end)).slice(1,-1);i=end;
+  }
   yield '"';return;
  }
  if(v===null||typeof v!=='object'){yield JSON.stringify(v);return;}
- const array=Array.isArray(v);yield array?'[':'{';let comma=false;
- for(const k of Object.keys(v)){if(comma)yield ',';comma=true;if(!array){yield* previewPieces(k);yield ':';}yield* previewPieces(v[k]);}
- yield array?']':'}';
+ if(Array.isArray(v)){
+  yield '[';for(let i=0;i<v.length;i++){if(i)yield ',';yield* previewPieces(v[i]);}yield ']';
+ }else{
+  yield '{';let comma=false;
+  for(const k of Object.keys(v)){if(comma)yield ',';comma=true;yield* previewPieces(k);yield ':';yield* previewPieces(v[k]);}
+  yield '}';
+ }
 }
 function previewText(stage,index,field,offset=0,effect=0){
  const t=previewStage(stage),item=previewItem(t,index);let v;
@@ -528,18 +540,33 @@ function previewText(stage,index,field,offset=0,effect=0){
  }else throw error('INVALID_PREVIEW','Unknown field');
  if(v===undefined)return {present:false,text:'',offset:0,next:null};
  temporary(t.preview.resident,PREVIEW_VIEW_RESERVE);
- let pos=0,text='',start=offset;
- for(const piece of previewPieces(v)){
-  if(pos+piece.length<=offset){pos+=piece.length;continue;}
-  let from=Math.max(0,offset-pos);
-  if(!text&&from>0&&piece.charCodeAt(from)>=0xdc00&&piece.charCodeAt(from)<=0xdfff){from--;start--;}
-  let end=Math.min(piece.length,from+PREVIEW_PAGE-text.length);
-  if(end>from&&end<piece.length&&piece.charCodeAt(end-1)>=0xd800&&piece.charCodeAt(end-1)<=0xdbff)end--;
-  text+=piece.slice(from,end);
-  if(end<piece.length)return {present:true,text,offset:start,next:pos+end};
-  pos+=piece.length;
+ let c=t.preview.cursor;
+ if(!c||c.value!==v||c.next!==offset){
+  // Сначала убрать старый iterator, затем выделять новый.
+  t.preview.cursor=null;
+  c={value:v,iterator:previewPieces(v),piece:null,pos:0,next:offset};
+  t.preview.cursor=c;
  }
- return {present:true,text,offset:start,next:null};
+ let text='',start=offset;
+ for(;;){
+  if(c.piece===null){
+   const step=c.iterator.next();
+   if(step.done){t.preview.cursor=null;return {present:true,text,offset:start,next:null};}
+   c.piece=step.value;
+  }
+  const piece=c.piece;
+  if(c.pos+piece.length>offset){
+   let from=Math.max(0,offset-c.pos);
+   // Только произвольный offset может попасть внутрь scalar; возвращаем
+   // фактическое начало страницы, не теряя ни одной половины пары.
+   if(from>0&&low(piece.charCodeAt(from))){from--;start--;}
+   let end=Math.min(piece.length,from+PREVIEW_PAGE-text.length);
+   if(end>from&&end<piece.length&&high(piece.charCodeAt(end-1)))end--;
+   text+=piece.slice(from,end);
+   if(end<piece.length){c.next=c.pos+end;return {present:true,text,offset:start,next:c.next};}
+  }
+  c.pos+=piece.length;c.piece=null;
+ }
 }
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
 function commit(s,stage,{overwrite=false}={}){
