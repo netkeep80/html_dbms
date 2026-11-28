@@ -15,13 +15,13 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert page.evaluate('isSecureContext && !!crypto.subtle && HTML_DBMS.VERSION==="HTML_DBMS/5"')
         page.locator('#patch-text').fill('{"a":[1],"b":{"":null},"entry":null}')
         page.locator('#new-db').click();page.wait_for_function("document.getElementById('head').value.length===64")
-        g=page.locator('#head').input_value()
+        g=page.locator('#head').evaluate('e=>e.value')
         page.locator('#patch-text').fill('[{"op":"add","path":"/a/-","value":2},{"op":"replace","path":"/b/","value":true}]')
         page.locator('#apply-patch').click();page.wait_for_function('g=>document.getElementById("head").value!==g && document.getElementById("head").value.length===64',arg=g)
-        h=page.locator('#head').input_value();assert json.loads(page.locator('#value').inner_text())=={'a':[1,2],'b':{'':True},'entry':None}
+        h=page.locator('#head').evaluate('e=>e.value');assert json.loads(page.locator('#value').inner_text())=={'a':[1,2],'b':{'':True},'entry':None}
         page.locator('#patch-text').fill('[{"op":"add","path":"/bad","value":9007199254740993}]')
         page.locator('#apply-patch').click();page.wait_for_function("document.getElementById('status').textContent.includes('INVALID_NUMBER')")
-        assert page.locator('#head').input_value()==h
+        assert page.locator('#head').evaluate('e=>e.value')==h
         page.locator('#debug-toggle').click();page.wait_for_function("document.getElementById('debug-raw').textContent.includes('dictionaryPatch')")
         with page.expect_download() as dl:page.locator('#save').click()
         saved=Path(tmp)/f'saved.{kind}';dl.value.save_as(saved)

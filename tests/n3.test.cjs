@@ -41,6 +41,18 @@ function pointers(){
  for(const c of v){const before=JSON.stringify(c.S);if(c.ok){assert.deepEqual(db.patch(c.S,c.P),c.expected);ok++;}else assert.throws(()=>db.patch(c.S,c.P));assert.equal(JSON.stringify(c.S),before);}
  console.log('N3 RFC ORACLE PASS',JSON.stringify({cases:v.length,accepted:ok,rejected:v.length-ok}));
 }
+async function dictionaryHistory(){
+ const [s,g]=await make({x:''});let h=g,D=new Uint8Array(),checkpoints=[];
+ D=db.applyDelta(D,db.header(unseal(s,g)).A);
+ for(let i=0;i<300;i++){
+  const salt=i.toString(16).padStart(8,'0'),P=[{op:'replace',path:'/x',value:('S'+salt+'abcdefghijklmnop').repeat(10)}];
+  h=await append(s,h,P);const A=db.header(unseal(s,h)).A;D=db.applyDelta(D,A);
+  assert.equal(db.proofInfo(s,h).dictionary,b64(D));if([0,100,256,299].includes(i))checkpoints.push({h,D:hex(D),S:db.readState(s,h),counters:db.proofInfo(s,h).counters});
+ }
+ const final=db.proofInfo(s,h);assert.equal(raw(final.dictionary).length,16384,'FIFO history reaches full W');
+ for(const x of checkpoints){const d=db.adoptStore(db.snapshot(s));assert.equal((await db.openDatabase(d,x.h)).status,'complete');assert.equal(hex(raw(db.proofInfo(d,x.h).dictionary)),x.D);assert.deepEqual(db.proofInfo(d,x.h).counters,x.counters);assert.deepEqual(db.readState(d,x.h),x.S);}
+ console.log('N3 FIFO HISTORY PASS',JSON.stringify({events:301,bytes:raw(final.dictionary).length,checkpoints:checkpoints.length}));
+}
 async function negative(){
  for(const [text,code] of [['{"a":1,"\\u0061":2}','INVALID_JSON'],['{"x":9007199254740993}','INVALID_NUMBER'],['{"x":1.00000000000000001}','INVALID_NUMBER'],['{"x":-0}','INVALID_NUMBER'],['{"x":1e-400}','INVALID_NUMBER'],['{"x":1e309}','INVALID_NUMBER'],['{"x":"\\ud800"}','INVALID_JSON'],['\ufeff{}','INVALID_JSON'],['null','INVALID_ROOT']]){
   const s=db.newStore(),h=place(s,seal(rawMessage(Buffer.from(text))));const v=await db.verifyDatabase(s,h);assert.equal(v.status,'invalid-content',text);assert.equal(v.code,code,text);
@@ -72,15 +84,15 @@ async function atomic(){
  // Values returned to trusted callers are detached, not proof aliases.
  const value=db.readState(s,h);value.a.push(9);assert.equal(db.readState(s,h,'/a').length,2);
  const stage=await db.preparePatch(s,h,[{op:'add',path:'/v',value:2}],{timestamp:stamp});db.unpublish(s);assert.throws(()=>db.commit(s,stage.stage),{code:'STALE_TRANSACTION'});db.cancel(stage.stage);
- const old=h;assert.equal((await db.openDatabase(s,g)).status,'complete');assert.equal(db.proofInfo(s,g).dictionary,info.dictionary);
+ const old=h,oldTail=await append(s,h,[{op:'add',path:'/tail',value:3}]);assert.equal((await db.openDatabase(s,g)).status,'complete');assert.equal(db.proofInfo(s,g).dictionary,info.dictionary);
  const branch=await db.preparePatch(s,g,[{op:'add',path:'/new',value:true}],{timestamp:stamp});assert.ok(branch.occupied);const snap=db.snapshot(s);assert.throws(()=>db.commit(s,branch.stage),{code:'SUCCESSOR_OCCUPIED'});assert.deepEqual(db.snapshot(s),snap);
  h=db.commit(s,branch.stage,{overwrite:true});assert.equal((await db.verifyDatabase(s,old)).status,'broken');assert.equal((await db.verifyDatabase(s,h)).status,'complete');
  // Known independently verified adjacent recovery is required, not caller's fabricated report.
- await assert.rejects(db.recover(s,old,g,{confirm:false}),{code:'RECOVERY_DENIED'});const z=await db.recover(s,old,g,{confirm:true});assert.equal(z.head,g);assert.equal((await db.verifyDatabase(s,g)).status,'complete');
+ await assert.rejects(db.recover(s,oldTail,g,{confirm:false}),{code:'RECOVERY_DENIED'});await assert.rejects(db.recover(s,old,g,{confirm:true}),{code:'RECOVERY_DENIED'});const z=await db.recover(s,oldTail,g,{confirm:true});assert.equal(z.head,g);assert.equal(z.keptInvalidSlot,db.physicalId(h));assert.deepEqual(z.deleted,[db.physicalId(oldTail)]);assert.equal((await db.verifyDatabase(s,g)).status,'complete');assert.equal((await db.verifyDatabase(s,h)).status,'complete');
  // Intermediate amplification before final remove must fail, even if result small.
  const [big,bh]=await make({a:'x'.repeat(1024*1024)});const prior=db.snapshot(big),proof=db.proofInfo(big,bh);
  const ops=Array.from({length:40},(_,i)=>({op:'copy',from:'/a',path:'/x'+i}));ops.push(...Array.from({length:40},(_,i)=>({op:'remove',path:'/x'+i})));
  await assert.rejects(db.preparePatch(big,bh,ops),{code:'RESOURCE_LIMIT'});assert.deepEqual(db.snapshot(big),prior);assert.deepEqual(db.proofInfo(big,bh),proof);
  console.log('N3 ATOMIC COUNTER PARITY, OVERWRITE, RECOVERY AND METRICS PASS');
 }
-(async()=>{await golden();pointers();await negative();await atomic();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

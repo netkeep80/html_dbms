@@ -55,7 +55,7 @@ function measureJson(x,limits=STATE,b){
  walk(x,0);return m;
 }
 function assertJson(x){measureJson(x);}
-function cloneMeasured(x,m,b){spend(b,units(m));return JSON.parse(JSON.stringify(x));}
+function cloneMeasured(x,m,b){spend(b,units(m));temporary(3*m.bytes,16*m.nodes);return JSON.parse(JSON.stringify(x));}
 function clone(x,b,limits=STATE){return cloneMeasured(x,measureJson(x,limits,b),b);}
 function classify(t){
  const digit=c=>c>='0'&&c<='9';
@@ -255,7 +255,7 @@ function validateStore(s){
 }
 function adoptStore(s){instrument('storeScan');const {count,bytes}=validateStore(s);return handle(stores,{raw:Object.assign(Object.create(null),s.records),head:s.head,count,bytes,rev:0,proof:null});}
 function newStore(){return handle(stores,{raw:Object.create(null),head:null,count:0,bytes:0,rev:0,proof:null});}
-function parseStore(text){return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2}).value);}
+function parseStore(text){resource(typeof text==='string','Store text');temporary(2*text.length);return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2}).value);}
 function snapshot(s){instrument('storeScan');const m=meta(s);return {format:VERSION,head:m.head,records:{...m.raw}};}
 function storeInfo(s){const m=meta(s);return {count:m.count,head:m.head,bytes:storeBytes(m)};}
 function readCipher(s,id){return meta(s).raw[id];}
@@ -297,8 +297,9 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
   const overwrite=exists&&(!array||replace||remove),count=array?p.length:Object.keys(p).length;
   let bytes=total.bytes,nodes=total.nodes;
   if(overwrite){const prior=measureJson(p[idx],STATE,local);bytes-=prior.bytes;nodes-=prior.nodes;charge(units(prior));}
-  if(remove)bytes-=Number(count>1)+(array?0:quotedBytes(key,STATE.bytes,local)+1);
-  else{bytes+=mm.bytes;nodes+=mm.nodes;charge(units(mm));if(!overwrite)bytes+=Number(count>0)+(array?0:quotedBytes(key,STATE.bytes,local)+1);resource(tokens.length+mm.depth<=MAX_DEPTH,'JSON depth');}
+  const keyCost=!array&&(remove||!overwrite)?quotedBytes(key,STATE.bytes,local)+1:0;charge(keyCost);
+  if(remove)bytes-=Number(count>1)+keyCost;
+  else{bytes+=mm.bytes;nodes+=mm.nodes;charge(units(mm));if(!overwrite)bytes+=Number(count>0)+keyCost;resource(tokens.length+mm.depth<=MAX_DEPTH,'JSON depth');}
   sizeCheck({bytes,nodes,depth:0});
   // Резервируем копии всех изменяемых предков до выделения. Размеры отражают
   // логические слоты, не скрытые аллокации движка. Ключи и неизменённые значения разделяются.
@@ -386,15 +387,16 @@ async function detached(s,head,{anchor=null,debug=false}={}){
    proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local}),head:v.head,revision:rev};D=nextD;
    if(debug){debugBytes+=B.length+4*v.M.length+256;debugNodes+=p.nodes+v.A.length;resource(debugBytes<=LIMITS.debugBytes&&debugNodes<=LIMITS.debugNodes,'Debug output budget');details.push({head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,dictionaryPatch:Array.from(v.A),dictionaryLength:D.length,message:encode64(v.M),payload:p.value});}
   }
-  unchanged(s,rev);return {proof,details,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
- }catch(e){unchanged(s,rev);const report=diagnose(e,head);if(report.status==='broken')report.failedHead=failed;return {report};}
+  unchanged(s,rev);return {proof,details,ids:seen,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
+ }catch(e){unchanged(s,rev);const report=diagnose(e,head);if(report.status==='broken'){report.failedHead=failed;report.authenticatedDescendants=events.length;return {report,suffix:events.map(v=>v.id)};}return {report};}
 }
 async function verifyDatabase(s,head,opts={}){return (await detached(s,head,{anchor:opts.anchorHead??null})).report;}
 async function openDatabase(s,head){const m=meta(s),ticket=(m.openSeq||0)+1;m.openSeq=ticket;const result=await detached(s,head);ensure(m.openSeq===ticket,'STALE_TRANSACTION','Superseded open');if(result.report.status==='complete'){unchanged(s,result.proof.revision);m.proof=result.proof;}return result.report;}
 function currentProof(s,head){const m=meta(s),p=m.proof;ensure(p&&p.head===head&&p.revision===m.rev,'UNVERIFIED_HEAD','Open and verify selected IDH first');return p;}
 function readState(s,head,pointer=''){const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
-async function debugDatabase(s,head){const v=await detached(s,head,{debug:true});return JSON.stringify(v.report.status==='complete'?{...v.report,records:v.details}:v.report,null,2);}
+function readText(s,head,pointer='',full=false){const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
+async function debugDatabase(s,head){const v=await detached(s,head,{debug:true}),out=v.report.status==='complete'?{...v.report,records:v.details}:v.report;measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});return JSON.stringify(out);}
 async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false}={}){
  const m=meta(s),rev=m.rev,prior=head===null?null:currentProof(s,head);
  if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
@@ -435,11 +437,15 @@ function unpublish(s){const m=meta(s);if(m.head!==null){m.head=null;m.rev++;if(m
 // Без этой доказуемой границы удаление запрещено; orphan records не сканируются.
 async function recover(s,source,recovery,{confirm=false,guard=null}={}){
  ensure(confirm===true,'RECOVERY_DENIED','Explicit confirmation required');const rev=revision(s);
- const bad=await detached(s,source);ensure(bad.report.status==='broken'&&bad.report.failedHead,'RECOVERY_DENIED','No proved physical break');
+ const bad=await detached(s,source);ensure(bad.report.status==='broken'&&bad.report.failedHead&&bad.suffix?.length,'RECOVERY_DENIED','No authenticated descendant evidence of a physical break');
  const good=await detached(s,recovery);ensure(good.report.status==='complete','RECOVERY_DENIED','Recovery IDH not complete');
  const id=await successorId(recovery),broken=physicalId(bad.report.failedHead);
- ensure(id===broken&&source!==recovery,'RECOVERY_DENIED','Recovery not adjacent to physical boundary');
- if(guard)guard();unchanged(s,rev);const m=meta(s),ct=m.raw[id];if(ct!==undefined){delete m.raw[id];m.count--;m.bytes-=slotBytes(ct);}
- if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:ct===undefined?[]:[id]};
+ ensure(id===broken&&source!==recovery&&bad.suffix.every(x=>x!==broken&&!good.ids.has(x)),'RECOVERY_DENIED','Recovery not adjacent to physical boundary');
+ if(guard)guard();unchanged(s,rev);const m=meta(s);let removed=0;
+ for(const slot of bad.suffix){const ct=m.raw[slot];ensure(ct!==undefined,'STALE_TRANSACTION','Tail changed');removed+=slotBytes(ct);}
+ // Сохраняем изменённый/отсутствующий граничный slot, не удаляем возможную новую
+ // корректную историю. Только аутентифицированный хвост источника.
+ for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
+ if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 }
-export {VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,commit,cancel,openDatabase,verifyDatabase,readState,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+export {VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,commit,cancel,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

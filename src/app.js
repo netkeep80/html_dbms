@@ -24,7 +24,8 @@ function stopApp(){
 function clear(){epoch++;stopApp();head=null;$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
 function fragment(){if(!location.hash)return null;const m=/^#head=([A-Za-z0-9_-]{64})$/.exec(location.hash);if(!m)throw Error('Некорректный IDH в URL');return m[1];}
 function syncUrl(){if(location.hash){const u=new URL(location.href);u.hash=head?'head='+head:'';history.replaceState(null,'',u.href);}}
-function showValue(){needHead();const v=db.readState(store,head,$('pointer').value);$('value').textContent=JSON.stringify(v,null,2);}
+function showValue(){needHead();$('value').textContent=db.readText(store,head,$('pointer').value);}
+function safeValue(){try{showValue();}catch(e){$('value').textContent=(e.code||'ERROR')+': '+e.message;}}
 function entryValue(){try{return db.readState(store,head,'/entry');}catch(e){if(e.code==='INVALID_POINTER')return undefined;throw e;}}
 function renderEntry(){
  stopApp();const host=$('entry-area');host.replaceChildren();if(!head)return;
@@ -38,7 +39,7 @@ async function open(h){
  clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
  const c=context(),v=await db.openDatabase(store,h);if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
- head=h;update();showValue();renderEntry();notice('БД проверена и открыта.');
+ head=h;update();safeValue();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
 async function edit(ops,ctx=context()){
@@ -51,7 +52,7 @@ async function edit(ops,ctx=context()){
   guard(ctx);head=db.commit(store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  // Commit уже завершён. Ошибки отображения не изменяют результат RPC.
- let changed=false;try{changed=JSON.stringify(previousEntry)!==JSON.stringify(entryValue());update();syncUrl();notice('Записано. Сохраните контейнер.');try{showValue();}catch{$('value').textContent='Выбранный путь больше не существует';}}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
+ let changed=false;try{changed=JSON.stringify(previousEntry)!==JSON.stringify(entryValue());update();syncUrl();notice('Записано. Сохраните контейнер.');safeValue();}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed};
 }
 async function create(){
@@ -59,7 +60,7 @@ async function create(){
  const c=context(),raw=$('patch-text').value.trim()?$('patch-text').value:'{}',value=db.parseJson(raw);
  if(!confirm('Создать новую БД из JSON object?'))return;
  const res=await db.genesis(store,value,{publish:true});let ok=false;try{guard(c);checkSize(templateBytes+res.storeBytes);head=db.commit(store,res.stage);ok=true;}finally{if(!ok)db.cancel(res.stage);}
- update();showValue();renderEntry();notice('Genesis создан.');
+ update();safeValue();renderEntry();notice('Genesis создан.');
 }
 function launch(entry){
  stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
@@ -153,6 +154,22 @@ $('new-db').onclick=()=>run(create);
 $('open-head').onclick=()=>run(()=>open($('head').value));
 $('read').onclick=()=>run(showValue);
 $('apply-patch').onclick=()=>run(async()=>{const r=await edit(db.parseJson($('patch-text').value));if(r.changed)renderEntry();});
+$('import-json').onclick=()=>$('json-file').click();
+$('json-file').onchange=()=>run(async()=>{
+ needHead();const f=$('json-file').files[0];if(!f)return;const c=context();
+ try{
+  if(f.size>db.LIMITS.recordBytes)throw Object.assign(Error('JSON file too large'),{code:'RESOURCE_LIMIT'});
+  const value=db.parseJson(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer()));guard(c);
+  const name=prompt('Точное имя логического документа (пустое имя допустимо)',f.name.replace(/\.json$/i,''));if(name===null)return;
+  const path='/'+db.escapePtr(name);let exists=true;try{db.readState(store,head,path);}catch(e){if(e.code==='INVALID_POINTER')exists=false;else throw e;}
+  if(exists&&!confirm('Заменить существующее поле '+JSON.stringify(name)+'?'))return;
+  const result=await edit([{op:exists?'replace':'add',path,value}],c);if(result.changed)renderEntry();
+ }finally{$('json-file').value='';}
+});
+$('export-json').onclick=()=>run(()=>{
+ needHead();if(!confirm('Обычный JSON-файл НЕ зашифрован. Экспортировать только выбранное значение?'))return;
+ const text=db.readText(store,head,$('pointer').value,true),url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'})),a=makeElement('a');a.href=url;a.download='document.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+});
 $('save').onclick=()=>run(save);
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
@@ -164,7 +181,7 @@ $('copy-link').onclick=()=>run(async()=>{needHead();const u=new URL(location.hre
 $('verify').onclick=()=>run(async()=>report(await db.verifyDatabase(store,$('head').value)));
 $('verify-anchor').onclick=()=>run(async()=>report(await db.verifyDatabase(store,$('head').value,{anchorHead:$('anchor').value})));
 $('verify-file').onclick=()=>run(async()=>{const f=$('external').files[0];if(!f)throw Error('Выберите файл');const c=context(),other=readStoreFromDocument(await containerText(f));guard(c);report(await db.verifyDatabase(other,$('head').value));});
-$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value;if(!confirm('Удалить только доказанный повреждённый successor? Остальные недостижимые записи сохранятся.'))return;const c=context(),result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
+$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value;if(!confirm('Удалить только аутентифицированных потомков доказанной границы? Изменённый граничный слот и прочие недостижимые записи сохранятся.'))return;const c=context(),result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
 $('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context(),t=await db.debugDatabase(store,$('head').value);guard(c);$('debug-raw').textContent=t;}});
