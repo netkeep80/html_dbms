@@ -11,6 +11,10 @@ relations:
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/n2-oracle.py'}
   - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n2-golden.json'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_n2.py'}
+  - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/n2.test.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: '.github/workflows/quality.yml'}

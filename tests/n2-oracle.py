@@ -6,7 +6,13 @@ def patch(d,a):
     return (d+a)[-W:]
 def choose(d,b):
     n=min(64,len(b)//3)
-    return b[:n] if n>=12 and b[:n] not in d else b''
+    if n<12:return b''
+    p=min(24,n)
+    if b[:p] not in d:return b[:p]
+    if n>=24 and b[-n:-n+12] not in d:return b[-n:]
+    m=min(32,n);at=len(b)//3;anchor=min(12,m//2)
+    if b[at:at+anchor] not in d:return b[at:at+m]
+    return b''
 def encode(b,d):
     # Reference encoder via bucket -> last two absolute positions; independent data structure.
     v=d+b
@@ -79,5 +85,18 @@ def main():
         if i%3==0:b=b'abc'*rng.randrange(0,200)
         a=choose(d,b);new=patch(d,a);c=encode(b,new);assert decode(c,new)==b
         cases.append(dict(D=d.hex(),B=b.hex(),delta=a.hex(),nextD=new.hex(),C=c.hex()))
+    # Oracle boundary and strict EOF witnesses independent of JS.
+    for d,b in [(b'x'*4096,b'Y'*1000),(b'abcdef'*682+b'0123',b'abcdef'*700),(b'',b''),(b'',bytes(range(256))*10)]:
+        a=choose(d,b);new=patch(d,a);c=encode(b,new);assert decode(c,new)==b
+        cases.append(dict(D=d.hex(),B=b.hex(),delta=a.hex(),nextD=new.hex(),C=c.hex()))
+        for bad in (c+b'\0',c[:3]):
+            try:decode(bad,new)
+            except ValueError:pass
+            else:raise AssertionError('strict EOF')
+    assert patch(b'x'*4096,b'y'*64)==b'x'*4032+b'y'*64
+    for bad in (bytes([0,0,0,4,129,0,0]),bytes([0,0,0,4,129,0,1]),bytes([0,0,0,4,0,65])):
+        try:decode(bad,b'')
+        except ValueError:pass
+        else:raise AssertionError('invalid token')
     print(json.dumps(dict(vectors=vectors,cases=cases)))
 if __name__=='__main__':main()

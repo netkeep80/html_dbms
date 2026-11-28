@@ -19,6 +19,11 @@ async function vectorsTest(){
  }
  console.log('N2 GOLDEN',JSON.stringify(gold));
  console.log('N2 PYTHON ORACLE PASS',vectors.length,cases.length);
+ // Fixed immutable genesis/first patch expected bytes from independent first run.
+ const fixed=require('./n2-golden.json');assert.deepEqual(gold.slice(0,2),fixed);
+ assert.ok(gold.some(x=>x.delta===''));assert.ok(gold.some(x=>x.delta.length>0));
+ // First newly-added fragment is used immediately: first token match into D.
+ const first=gold[1],C=bytes(first.C);assert.ok(C[4]>=128&&C[5]*256+C[6]<=bytes(first.nextD).length);
  const before=JSON.stringify(ctx),proof=ctx.proof;
  const ops=[{op:'add',path:'/a/-',value:5}],s=await r.prepare(ctx,ops,stamp),t=await r.prepare(ctx,ops,stamp);
  assert.deepEqual(s.sealed,t.sealed);assert.equal(JSON.stringify(ctx),before);assert.equal(ctx.proof,proof); // cancel by discard
@@ -37,6 +42,18 @@ async function vectorsTest(){
  const st={};await assert.rejects(r.authenticated({[id]:r.b64(ct)},gen.head,st),{code:'INVALID_GCM'});assert.equal(st.headers,undefined);
  const fake=r.raw(gen.head);fake[16]^=1;const key=await crypto.subtle.importKey('raw',fake.slice(16),'AES-GCM',false,['encrypt']);const wrong=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:fake.slice(0,12),tagLength:128},key,bytes(gen.M)));
  await assert.rejects(r.authenticated({[id]:r.b64(wrong)},r.b64(fake),st),{code:'HASH_MISMATCH'});assert.equal(st.headers,undefined);
+ // A valid GCM/hash can enclose a semantic error; do not claim a crypto break.
+ const invalidD=k.cat(Uint8Array.of(0,65),new Uint8Array(65),Uint8Array.of(0,0,0,0));
+ const badD=await r.seal(invalidD,null);await assert.rejects(r.replay({[badD.id]:badD.ct},badD.head),{code:'INVALID_DICTIONARY_PATCH'});
+ const invalidC=k.message(null,stamp,k.empty(),Uint8Array.of(0,0,0,4,129,0,0)),badC=await r.seal(invalidC,null);
+ await assert.rejects(r.replay({[badC.id]:badC.ct},badC.head),{code:'INVALID_DICTIONARY_INDEX'});
+ const missing=new Uint8Array(48).fill(19),missingM=k.message(missing,stamp,k.empty(),k.encode(B([{op:'add',path:'/x',value:1}]))),missingV=await r.seal(missingM,missing);
+ await assert.rejects(r.replay({[missingV.id]:missingV.ct},missingV.head),{code:'MISSING_RECORD'});
+ const wrongAddress=await r.seal(missingM,new Uint8Array(48).fill(20));
+ await assert.rejects(r.replay({[wrongAddress.id]:wrongAddress.ct},wrongAddress.head),{code:'ADDRESS_MISMATCH'});
+ const fresh={records:{},rev:0,proof:null},freshStage=await r.prepare(fresh,JSON.parse(Buffer.from(gen.B,'hex').toString()));
+ assert.equal(hex(freshStage.proof.D),gen.nextD);assert.equal(freshStage.sealed.head,gen.head);
+ await assert.rejects(r.prepare(fresh,{n:-0}),{code:'INVALID_NUMBER'});
  console.log('N2 ATOMIC/HISTORICAL/AUTH GATES PASS (isolated model)');
 }
 function negatives(){
@@ -53,19 +70,31 @@ function negatives(){
  assert.throws(()=>k.header(Uint8Array.of(2,0,0,0,0,0)),{code:'INVALID_EVENT'});
  // Scoped helper supports non-destructive root ops; root remove/move-from explicitly not translated.
  const p='/a~1b',S={'a/b':[1,2,3],'':null,'~':{}};
- const scope=(ops)=>ops.map(o=>{if((o.op==='remove'&&o.path==='')||(o.op==='move'&&o.from===''))throw Error('scope root removal');return {...o,path:p+o.path,...(Object.hasOwn(o,'from')?{from:p+o.from}:{})};});
+ const scope=(ops,pointer=p)=>ops.map(o=>{
+  if((o.op==='remove'&&o.path==='')||(o.op==='move'&&o.from==='')||(['copy','move'].includes(o.op)&&o.path===''))throw Error('unsupported scoped root operation');
+  for(const q of [o.path,...(Object.hasOwn(o,'from')?[o.from]:[])])if(typeof q!=='string'||q!==''&&!q.startsWith('/')||/~(?![01])/.test(q))throw Error('pointer');
+  return {...o,op:o.op==='add'&&o.path===''?'replace':o.op,path:pointer+o.path,...(Object.hasOwn(o,'from')?{from:pointer+o.from}:{})};
+ });
  for(const ops of [[{op:'move',from:'/0',path:'/2'}],[{op:'copy',from:'/0',path:'/-'}],[{op:'replace',path:'',value:[9]}],[{op:'test',path:'',value:[1,2,3]},{op:'add',path:'/1',value:0}],[{op:'remove',path:'/1'}]]){
   assert.deepEqual(db.patch(S,scope(ops))['a/b'],db.patch(S['a/b'],ops));
  }
  assert.throws(()=>scope([{op:'remove',path:''}]));assert.throws(()=>scope([{op:'move',from:'',path:'/0'}]));
+ // Independent explicit expectations catch root-add array insertion and from-index shifts.
+ const array={a:[[1,2],['old'],[3]]};
+ assert.deepEqual(db.patch(array,scope([{op:'add',path:'',value:['new']}],'/a/1')),{a:[[1,2],['new'],[3]]});
+ assert.deepEqual(db.patch(S,scope([{op:'move',from:'/0',path:'/2'}]))['a/b'],[2,3,1]);
+ assert.deepEqual(db.patch(S,scope([{op:'copy',from:'',path:'/-'}]))['a/b'],[1,2,3,[1,2,3]]);
+ assert.throws(()=>scope([{op:'copy',from:'/0',path:''}]));assert.throws(()=>scope([{op:'test',path:'/bad~2',value:1}]));
  const multi=db.patch(S,[{op:'replace',path:'/',value:5},{op:'add',path:'/a~1b/-',value:4},{op:'add',path:'/~0/x',value:true}]);assert.deepEqual(multi,{'a/b':[1,2,3,4],'':5,'~':{x:true}});
  console.log('N2 NEGATIVES AND SCOPED PATCH WITNESSES PASS (baseline patch not independent RFC oracle)');
 }
 const physical=m=>27+Math.ceil(4*(m+16)/3); // record key + colon + ciphertext quotes; separators separate
 const envelope=Buffer.byteLength(JSON.stringify({format:'HTML_DBMS/5',head:'A'.repeat(64),records:{}}));
+function oldDelta(D,b,s){const n=Math.min(64,Math.floor(b.length/3));if(n<12)return k.empty();for(let i=0;i+n<=D.length;i++){let j=0;while(j<n){s.work=(s.work||0)+1;if(D[i+j]!==b[j])break;j++;}if(j===n)return k.empty();}return b.slice(0,n);}
 function measure(label,payloads){
- const names=['B','C','D','E','F','E-after'];const sizes=Object.fromEntries(names.map(n=>[n,{physical:envelope+payloads.length-1,B:0,C:0,delta:0,maxD:0,work:0,ms:0}]));
- let rolling=k.empty(),D=k.empty(),after=k.empty();for(let i=0;i<payloads.length;i++){
+ const names=['B','C','D','E','F','E-after','E-prefix'];const sizes=Object.fromEntries(names.map(n=>[n,{physical:envelope+payloads.length-1,B:0,C:0,delta:0,maxD:0,work:0,ms:0}]));
+ let rolling=k.empty(),D=k.empty(),after=k.empty(),oldD=k.empty(),S,maxState=0,maxNodes=0,maxDepth=0;for(let i=0;i<payloads.length;i++){
+  S=i?db.patch(S,payloads[i]):payloads[i];maxState=Math.max(maxState,B(S).length);let nodes=0,depth=0;function walk(x,d){nodes++;depth=Math.max(depth,d);if(x!==null&&typeof x==='object')for(const v of Object.values(x))walk(v,d+1);}walk(S,0);maxNodes=Math.max(maxNodes,nodes);maxDepth=Math.max(maxDepth,depth);
   const b=B(payloads[i]),head=i?73:1;
   for(const mode of names){
    const s=sizes[mode],t=performance.now(),w={};let c,a=k.empty(),d=k.empty();
@@ -74,6 +103,7 @@ function measure(label,payloads){
    else if(mode==='D'){d=rolling;c=k.encode(b,d,w);}
    else if(mode==='E'){a=k.delta(D,b,w);D=k.applyDelta(D,a);d=D;c=k.encode(b,d,w);}
    else if(mode==='E-after'){a=k.delta(after,b,w);d=after;c=k.encode(b,d,w);after=k.applyDelta(after,a);}
+   else if(mode==='E-prefix'){a=oldDelta(oldD,b,w);oldD=k.applyDelta(oldD,a);d=oldD;c=k.encode(b,d,w);}
    else c=zlib.deflateRawSync(b);
    if(mode!=='B'&&mode!=='F')assert.equal(hex(k.decode(c,d)),hex(b));
    s.B+=b.length;s.C+=c.length;s.delta+=a.length;s.maxD=Math.max(s.maxD,d.length);s.physical+=physical(head+(mode.startsWith('E')?1+a.length:0)+c.length);s.work+=w.work||0;s.ms+=performance.now()-t;
@@ -81,7 +111,7 @@ function measure(label,payloads){
   rolling=k.tail(rolling,b);
  }
  for(const s of Object.values(sizes))s.ms=Math.round(s.ms);
- console.log('N2 COMPARISON',JSON.stringify({label,events:payloads.length,sizes}));
+ console.log('N2 COMPARISON',JSON.stringify({label,events:payloads.length,maxState,maxNodes,maxDepth,sizes}));
  return sizes;
 }
 async function datasets(){
@@ -102,7 +132,12 @@ async function datasets(){
  console.log('N2 A ACTUAL BASELINE',JSON.stringify({label:'long (genesis and doc separate in A)',records:db.storeInfo(ls).count,bytes:db.storeInfo(ls).bytes}));measure('500 writes',long);
  measure('small documents and interdocument',[{},...Array.from({length:200},(_,i)=>[{op:'add',path:'/doc'+i,value:{type:'Учебный',name:'sensor',settings:{voltage:400}}}]),[{op:'replace',path:'/doc0/settings/voltage',value:380},{op:'copy',from:'/doc0/settings',path:'/doc1/settings'}]]);
  let seed=6263;const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed>>>0;};const str=Array.from({length:65536},()=>String.fromCharCode(32+random()%95)).join('');
+ measure('incompressible JSON proxy',[{random:str}]);
  measure('large diverse Unicode',[{a:str,b:'Учебный 🧪'.repeat(8192)},[{op:'replace',path:'/a',value:str.split('').reverse().join('')}], [{op:'replace',path:'/b',value:'新しい'.repeat(40000)}]]);
+ // Larger codec-only random byte witness; no JSON or production cap claim.
+ const randomBytes=new Uint8Array(1024*1024);for(let i=0;i<randomBytes.length;i++)randomBytes[i]=random()&255;
+ const incompressible=k.encode(randomBytes);assert.deepEqual(k.decode(incompressible),randomBytes);
+ console.log('N2 RANDOM CODEC',JSON.stringify({B:randomBytes.length,C:incompressible.length,cap:4+randomBytes.length+Math.ceil(randomBytes.length/128)}));
  const ctx={records:{},rev:0,proof:null};let w=0,start=performance.now();for(const p of long){const s=await r.prepare(ctx,p,stamp);r.commit(ctx,s);w+=s.stats.work||0;}
  const writeMs=performance.now()-start,stats={};const x=await r.replay(ctx.records,ctx.proof.head,{stats});assert.deepEqual(x.S,ctx.proof.S);assert.equal(hex(x.D),hex(ctx.proof.D));
  console.log('N2 ACTUAL E REPLAY',JSON.stringify({records:x.events,physical:Buffer.byteLength(JSON.stringify({format:'HTML_DBMS/5',head:x.head,records:ctx.records})),writeMs:Math.round(writeMs),reverseMs:Math.round(stats.reverseMs),forwardMs:Math.round(stats.forwardMs),reverseBytes:x.reverseBytes,forwardBytes:x.forwardBytes,work:w,decodeWork:stats.work,heapUsed:process.memoryUsage().heapUsed,rss:process.memoryUsage().rss,maxRSSKiB:process.resourceUsage().maxRSS}));

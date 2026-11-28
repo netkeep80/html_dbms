@@ -9,13 +9,23 @@ function cat(...a){const out=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let i
 function tail(D,A){need(D.length<=W,'RESOURCE_LIMIT');const n=Math.min(W,D.length+A.length),out=new Uint8Array(n),k=Math.min(n,A.length);out.set(D.subarray(D.length-(n-k)),0);out.set(A.subarray(A.length-k),n-k);return out;}
 function tick(s,n=1){s.work=(s.work||0)+n;need(s.work<=(s.limit??512*1024*1024),'RESOURCE_LIMIT');}
 // Одно добавление длиной 0..64; вытеснение старых байтов строго FIFO.
-function delta(D,B,s={}){
- need(D.length<=W&&B.length<=MAX,'RESOURCE_LIMIT');const n=Math.min(64,Math.floor(B.length/3));if(n<12)return empty();
- // Добавляем только префикс, отсутствующий в D. Никаких clock/random/locale.
+function contains(D,B,at,n,s){
  for(let i=0;i+n<=D.length;i++){
-  let k=0;while(k<n){tick(s);if(D[i+k]!==B[k])break;k++;}if(k===n)return empty();
+  let k=0;while(k<n){tick(s);if(D[i+k]!==B[at+k])break;k++;}if(k===n)return true;
  }
- return B.slice(0,n);
+ return false;
+}
+function delta(D,B,s={}){
+ need(D.length<=W&&B.length<=MAX,'RESOURCE_LIMIT');
+ const n=Math.min(64,Math.floor(B.length/3));if(n<12)return empty();
+ // Сначала короткий стабильный префикс, затем suffix и middle.
+ // Якорь подавляет повторное обучение почти одинаковым фрагментам.
+ const p=Math.min(24,n);
+ if(!contains(D,B,0,p,s))return B.slice(0,p);
+ if(n>=24&&!contains(D,B,B.length-n,12,s))return B.slice(B.length-n);
+ const m=Math.min(32,n),at=Math.floor(B.length/3),anchor=Math.min(12,Math.floor(m/2));
+ if(!contains(D,B,at,anchor,s))return B.slice(at,at+m);
+ return empty();
 }
 function applyDelta(D,A){need(D.length<=W,'RESOURCE_LIMIT');need(A.length<=64,'INVALID_DICTIONARY_PATCH');return A.length?tail(D,A):D;}
 function encode(B,D=empty(),s={}){
@@ -50,12 +60,12 @@ function encode(B,D=empty(),s={}){
 function decode(C,D=empty(),max=MAX,s={}){
  need(D.length<=W&&C.length<=MAXC,'RESOURCE_LIMIT');need(C.length>=4);
  const n=new DataView(C.buffer,C.byteOffset,C.byteLength).getUint32(0);
- need(n<=max&&n<=MAX,'RESOURCE_LIMIT');const B=new Uint8Array(n);let i=4,w=0;
+ need(n<=max&&n<=MAX,'RESOURCE_LIMIT');tick(s,n+C.length);const B=new Uint8Array(n);let i=4,w=0;
  while(w<n){
   need(i<C.length);const t=C[i++];
-  if(t<128){const k=t+1;need(i+k<=C.length&&w+k<=n);tick(s,k);B.set(C.subarray(i,i+k),w);i+=k;w+=k;}
+  if(t<128){const k=t+1;need(i+k<=C.length&&w+k<=n);B.set(C.subarray(i,i+k),w);i+=k;w+=k;}
   else{const k=t-128+3;need(i+2<=C.length&&w+k<=n);const d=C[i++]*256+C[i++];need(d>0&&d<=D.length+w,'INVALID_DICTIONARY_INDEX');
-   tick(s,k);for(let j=0;j<k;j++){const p=D.length+w-d;B[w++]=p<D.length?D[p]:B[p-D.length];}
+   for(let j=0;j<k;j++){const p=D.length+w-d;B[w++]=p<D.length?D[p]:B[p-D.length];}
   }
  }
  need(i===C.length);return B;
