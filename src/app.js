@@ -40,7 +40,7 @@ async function open(h){
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
  head=h;update();showValue();renderEntry();notice('БД проверена и открыта.');
 }
-async function openInitial(){await open(fragment()||db.storeInfo(store).head);}
+async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
 async function edit(ops,ctx=context()){
  needHead();guard(ctx);if(!confirm('Записать одну атомарную транзакцию в рабочую копию?'))throw Error('Отменено');
  const previousEntry=entryValue(),res=await db.preparePatch(store,head,ops);
@@ -63,7 +63,7 @@ async function create(){
 }
 function launch(entry){
  stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
- const revoke=()=>{if(frame===f){stopApp();renderEntry();}};
+ const revoke=()=>{if(frame===f){epoch++;stopApp();renderEntry();}};
  f.addEventListener('load',()=>{if(++loads>1)revoke();});
  listener=e=>{
   if(frame!==f||e.source!==f.contentWindow||e.data?.kind!=='html-dbms-ready'||e.ports.length!==1)return;
@@ -71,9 +71,10 @@ function launch(entry){
   const port=e.ports[0],s={port,epoch};session=s;
   port.onmessage=async event=>{
    if(session!==s||s.epoch!==epoch)return;const m=event.data;
+   if(m?.kind==='html-dbms-ack'&&s.closing===m.id){revoke();return;}
    if(m?.kind==='html-dbms-revoke'){revoke();return;}
    if(m?.kind==='html-dbms-error'){notice('entry: '+m.error,true);return;}
-   if(m?.kind!=='html-dbms-rpc')return;
+   if(m?.kind!=='html-dbms-rpc'||s.closing!==undefined)return;
    const reply=(ok,value)=>{if(session===s)port.postMessage({kind:'html-dbms-reply',id:m.id,ok,...(ok?{value}:{error:value})});};
    if(pendingRpc>=8){reply(false,'RESOURCE_LIMIT: RPC concurrency');return;}
    pendingRpc++;let writing=false,committedChange=false;
@@ -85,10 +86,11 @@ function launch(entry){
      if(busy)throw Error('Запись уже выполняется');busy=true;writing=true;
      const result=await edit(p.operations,c);
      // Перед отзывом сессии доставляем положительный ответ о состоявшемся commit.
+     if(result.changed)s.closing=m.id;
      reply(true,{head:result.head});committedChange=result.changed;
     }else throw Error('Неизвестный RPC');
    }catch(e){reply(false,(e.code?e.code+': ':'')+e.message);}
-   finally{pendingRpc--;if(writing)busy=false;if(committedChange&&session===s){port.postMessage({kind:'html-dbms-finished'});stopApp();renderEntry();}}
+   finally{pendingRpc--;if(writing)busy=false;if(committedChange&&session===s){setTimeout(()=>{if(session===s)revoke();},1000);}}
   };
   port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export||'main'});
  };
@@ -137,9 +139,9 @@ function exportDocument(data,asXML=XML_CONTAINER){
   return '<!doctype html>\n'+(XML_CONTAINER?htmlSerialize(doc):doc.outerHTML);
 }
 
-function save(){
- const data=db.snapshot(store),output=exportDocument(data,XML_CONTAINER),blob=new Blob([output],{type:XML_CONTAINER?'application/xml':'text/html'});checkSize(blob.size);
- const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download='html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
+function save(site=false){
+ const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site),blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
+ const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
 }
 function toggle(which){for(const n of ['info','validation','debug']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}if($('debug-panel').hidden)$('debug-raw').textContent='';}
 async function init(){
@@ -152,6 +154,7 @@ $('open-head').onclick=()=>run(()=>open($('head').value));
 $('read').onclick=()=>run(showValue);
 $('apply-patch').onclick=()=>run(async()=>{const r=await edit(db.parseJson($('patch-text').value));if(r.changed)renderEntry();});
 $('save').onclick=()=>run(save);
+$('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
 $('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context(),raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;syncUrl();await openInitial();$('input-html').value='';});
 $('publish').onclick=()=>run(()=>{needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){checkSize(templateBytes+db.storeInfo(store).bytes+64);db.publish(store,head);update();}});
@@ -161,7 +164,7 @@ $('copy-link').onclick=()=>run(async()=>{needHead();const u=new URL(location.hre
 $('verify').onclick=()=>run(async()=>report(await db.verifyDatabase(store,$('head').value)));
 $('verify-anchor').onclick=()=>run(async()=>report(await db.verifyDatabase(store,$('head').value,{anchorHead:$('anchor').value})));
 $('verify-file').onclick=()=>run(async()=>{const f=$('external').files[0];if(!f)throw Error('Выберите файл');const c=context(),other=readStoreFromDocument(await containerText(f));guard(c);report(await db.verifyDatabase(other,$('head').value));});
-$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value;if(!confirm('Удалить только доказанный повреждённый successor? Остальные недостижимые записи сохранятся.'))return;const result=await db.recover(store,source,recovery,{confirm:true});await open(result.head);report(result);});
+$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value;if(!confirm('Удалить только доказанный повреждённый successor? Остальные недостижимые записи сохранятся.'))return;const c=context(),result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
 $('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context(),t=await db.debugDatabase(store,$('head').value);guard(c);$('debug-raw').textContent=t;}});
