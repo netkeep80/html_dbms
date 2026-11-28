@@ -21,5 +21,3 @@ relations:
   - predicates: [documents]
     target: {kind: artifact, path: 'requirements/html-dbms/HDBMS-04.rg.yaml'}
 
-  - predicates: [documents]
-    target: {kind: artifact, path: 'docs/SRS-3.md'}

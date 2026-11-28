@@ -35,7 +35,9 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         code="export async function main(db,mount){let blocked=false;try{void parent.document}catch(e){blocked=true}let v=await db.read('/a');let r=await db.patch([{op:'add',path:'/a/-',value:3}]);mount.textContent=JSON.stringify({keys:Object.keys(db).sort(),blocked,v,head:r.head})}"
         page.locator('#patch-text').fill(json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':code}}]))
         page.locator('#apply-patch').click();page.locator('#launch-entry').wait_for();assert page.locator('iframe').count()==0
-        page.locator('#launch-entry').click();f=page.frame_locator('#entry-area iframe');f.locator('#app').wait_for();f.locator('#app').get_by_text('blocked',exact=False).wait_for()
+        page.locator('#launch-entry').click();page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        iframe=page.locator('#entry-area iframe').element_handle();f=iframe.content_frame();assert f is not None
+        f.wait_for_function("document.getElementById('app')?.textContent.includes('blocked')")
         v=json.loads(f.locator('#app').inner_text());assert v['keys']==['getHead','patch','read'] and v['blocked'] and v['v']==[1,2]
         assert json.loads(page.locator('#value').inner_text())['a']==[1,2,3]
         assert not errors,errors

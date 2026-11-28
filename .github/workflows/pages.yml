@@ -64,7 +64,7 @@ jobs:
             const html=fs.readFileSync('site/index.html'), summary=await audit(html.toString('utf8'));
             const approvalPath='examples/cash/pages-approval.json';
             const approval=fs.existsSync(approvalPath)?JSON.parse(fs.readFileSync(approvalPath,'utf8')):null;
-            const approved=approval?.fixtureSha256===summary.sha256 && /^[a-f0-9]{64}$/.test(summary.sha256);
+            const approved=approval?.protocol==='HTML_DBMS/5' && approval?.fixtureSha256===summary.sha256 && /^[a-f0-9]{64}$/.test(summary.sha256);
             console.log('Synthetic fixture SHA-256:',summary.sha256, 'approved:',approved);
             fs.appendFileSync(process.env.GITHUB_OUTPUT,'approved='+approved+'\nsha256='+createHash('sha256').update(html).digest('hex')+'\n');
             if(!approved)console.log('Deployment blocked: owner approval of this fixture is required.');

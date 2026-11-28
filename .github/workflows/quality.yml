@@ -24,12 +24,18 @@ jobs:
         run: |
           node tests/numeric47.test.cjs
           node tests/n3.test.cjs
+      - name: Isolated production resource boundaries
+        run: |
+          for mode in bytes nodes codec; do node --max-old-space-size=512 tests/n3-resources.cjs "$mode"; done
       - name: Synthetic 7200-row encrypted production replay
         run: node --max-old-space-size=512 tests/n3-cash.cjs
       - name: Exact money and approved synthetic data
         run: |
           node tests/cash-money.test.cjs
           python3 tests/cash-oracle.py
+          node tests/pages-data.test.cjs
+          node tests/docs-language.test.cjs
+          python3 tests/n3-build.py
       - name: N3 transfer deterministic empty containers (temporary, no secrets)
         if: always()
         run: |

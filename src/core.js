@@ -305,7 +305,7 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
   // логические слоты, не скрытые аллокации движка. Ключи и неизменённые значения разделяются.
   const path=[...ancestors.map(x=>x[0]),p];let slots=0;
   for(const a of path){const len=Array.isArray(a)?a.length:Object.keys(a).length;slots+=len+1;charge(16*(len+1));spend(local,16*(len+1));}
-  temporary(total.bytes,bytes,16*slots);
+  temporary(local.retained||0,total.bytes,bytes,16*slots);
   const shallow=x=>Array.isArray(x)?x.slice():{...x};
   let next=shallow(p);
   if(array){if(remove)next.splice(idx,1);else if(replace)next[idx]=v;else next.splice(idx,0,v);}
@@ -384,7 +384,7 @@ async function detached(s,head,{anchor=null,debug=false}={}){
    spend(local,6*U+v.C.length+(v.A.length?W+v.A.length:0));const nextD=applyDelta(D,v.A);
    const B=decompress(v.C,nextD,Math.min(MAX,remain),{limit:LIMITS.replayWork});
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
-   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local}),head:v.head,revision:rev};D=nextD;
+   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:reverse+3*U+2*W}),head:v.head,revision:rev};D=nextD;
    if(debug){debugBytes+=B.length+4*v.M.length+256;debugNodes+=p.nodes+v.A.length;resource(debugBytes<=LIMITS.debugBytes&&debugNodes<=LIMITS.debugNodes,'Debug output budget');details.push({head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,dictionaryPatch:Array.from(v.A),dictionaryLength:D.length,message:encode64(v.M),payload:p.value});}
   }
   unchanged(s,rev);return {proof,details,ids:seen,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
@@ -401,6 +401,7 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
  const m=meta(s),rev=m.rev,prior=head===null?null:currentProof(s,head);
  if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
+ resource((prior?.counters.events||0)+1<=LIMITS.replayEvents&&(prior?.counters.bytes||0)+size.bytes<=LIMITS.replayBytes&&(prior?.counters.nodes||0)+size.nodes<=LIMITS.replayNodes&&(prior?.counters.work||0)+6*size.bytes+16*size.nodes<=LIMITS.replayWork,'Projected history budget');
  // Одна точная сериализация; парсинг до криптографии отделяет staged данные от вызывающего.
  temporary(prior?.size.bytes||0,3*size.bytes,W*2);
  const B=encoder.encode(JSON.stringify(payload)),p=strictBytes(B),oldD=prior?.D||empty();
@@ -409,8 +410,9 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
  const C=compress(B,D,work),prev=prior?decodeHead(head):null;
  temporary(prior?.size.bytes||0,B.length,4+B.length+Math.ceil(B.length/128),C.length+138,2*W);
  const M=message(prev,timestamp,A,C);
+ local.retained=3*B.length+C.buffer.byteLength+M.length+2*W;
  const next=eventApply(prior,D,{previous:prev,A,C},B,p,M.length,local);
- temporary(prior?.size.bytes||0,next.size.bytes,B.length,C.byteLength,M.length,MAXCT< M.length+16?MAXCT:M.length+16,Math.ceil((M.length+16)*4/3),2*W);
+ temporary(prior?.size.bytes||0,next.size.bytes,2*B.length,C.buffer.byteLength,M.length,2*(M.length+16),2*Math.ceil((M.length+16)*4/3),2*W);
  const sealed=await seal(M,prev);unchanged(s,rev);
  const occupied=own(m.raw,sealed.id);
  const publication=publish||m.head===head&&head!==null?sealed.head:m.head;

@@ -45,7 +45,7 @@ async function dictionaryHistory(){
  const [s,g]=await make({x:''});let h=g,D=new Uint8Array(),checkpoints=[];
  D=db.applyDelta(D,db.header(unseal(s,g)).A);
  for(let i=0;i<300;i++){
-  const salt=i.toString(16).padStart(8,'0'),P=[{op:'replace',path:'/x',value:('S'+salt+'abcdefghijklmnop').repeat(10)}];
+  const salt=i.toString(16).padStart(8,'0'),P=[{op:'replace',path:'/x',value:('v'+salt+'Q').repeat(30)}];
   h=await append(s,h,P);const A=db.header(unseal(s,h)).A;D=db.applyDelta(D,A);
   assert.equal(db.proofInfo(s,h).dictionary,b64(D));if([0,100,256,299].includes(i))checkpoints.push({h,D:hex(D),S:db.readState(s,h),counters:db.proofInfo(s,h).counters});
  }

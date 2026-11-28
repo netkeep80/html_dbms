@@ -1,22 +1,20 @@
 format: repo-guard/requirement-v1
 id: HDBMS-19
 normative: |
-  ### HDBMS-19 — N2 проект собственного детерминированного codec (#62/#63)
-  Единственная предлагаемая grammar docs/protocol-5-design.md: явный append ΔD и FIFO bounded D, применять до decode; raw previous IDH вне compression внутри M, AES-GCM и SHA256(M) до parsing, строгие lengths/offsets/EOF, deterministic bounded JS LZ, no native compression/WASM/third-party runtime/alternative modes. Нормативный эксперимент обязан сравнить полную физическую стоимость A–F и before/after, независимые Python vectors и WebCrypto vs Node crypto, отрицательные witnesses и budgets. DEFLATE #57 только external comparator. N2 research only; никакой активации production до отдельного утверждения формата, алгоритма, лимитов и independent review.
+  ### HDBMS-19 — Собственный deterministic codec #62/#63
+  W=16384, empty genesis, один append0..64, FIFO, ΔD before decode, accepted N2 heuristic, 4096 buckets два кандидата, match>=4 writer, exact EOF/U32BE/literal/match/distance. Reader принимает grammar, не пересжимает. GCM/hash до decoding. Независимый Python oracle, golden vectors, новая FIFO boundary, actual resource tests and production replay. Нет DEFLATE/CompressionStream/WASM/third-party runtime.
 relations:
-  - predicates: [documents]
-    target: {kind: artifact, path: 'docs/protocol-5-design.md'}
   - predicates: [implemented_by]
-    target: {kind: artifact, path: 'tests/n2-codec.cjs'}
+    target: {kind: artifact, path: 'src/core.js'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/n2-oracle.py'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/n2-golden.json'}
   - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/browser_n2.py'}
+    target: {kind: artifact, path: 'tests/n3.test.cjs'}
   - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/n2-resources.cjs'}
+    target: {kind: artifact, path: 'tests/n3-resources.cjs'}
   - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/n2.test.cjs'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: '.github/workflows/quality.yml'}
+    target: {kind: artifact, path: 'tests/n3-cash.cjs'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/SRS.md'}
