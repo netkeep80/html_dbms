@@ -76,6 +76,30 @@ def case(browser, kind, path):
     assert data['format']=='HTML_DBMS/4' and len(data['records'])>=3
     page.goto(saved.resolve().as_uri(),wait_until='domcontentloaded')
     expect(child(page,kind).locator('#db-title')).to_have_text('Касса',timeout=20000)
+    # A valid /4 entry from the former distribution is data, not a second trusted starter.
+    # Only the actual shipped starter qualifies for automatic execution; old code is unchanged.
+    import subprocess
+    previous=subprocess.check_output(['git','show','2d77f39c0676d3fecf2e2920f6feb9c3c9370536:dist/html_dbms.html'],cwd=ROOT,text=True)
+    old_source=re.search(r'<script id="starter-source" type="text/plain">(.*?)</script>',previous,re.S)[1]
+    old=page.evaluate('''async source=>{
+      const db=HTML_DBMS,s=db.adoptStore({format:db.VERSION,records:{}});
+      const g=await db.createDatabase(s,'Старый entry /4',{entry:{type:'application/javascript',source,export:'main'}});
+      db.commit(s,g.store);return db.snapshot(s);
+    }''',old_source)
+    from browser_head_url import replace_store
+    old_path=path/f'previous-entry.{kind}'
+    old_path.write_text(replace_store((ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),kind,old),'utf8')
+    page.goto(old_path.as_uri(),wait_until='domcontentloaded')
+    expect(page.locator('#entry-area .entry-launch')).to_be_visible(timeout=20000)
+    expect(page.locator('#entry-area iframe')).to_have_count(0)
+    page.locator('#entry-area .entry-launch').click()
+    expect(child(page,kind).locator('#db-title')).to_have_text('Старый entry /4',timeout=20000)
+    with page.expect_download() as dl: page.locator('#save').click()
+    old_saved=path/f'previous-entry-saved.{kind}'
+    dl.value.save_as(str(old_saved))
+    old_text=old_saved.read_text('utf8')
+    assert physical(kind,old_text)==old, 'Existing /4 records or entry rewritten'
+    assert_architecture(kind,old_text)
     assert not blocked,blocked
     assert not errors,errors
     ctx.close()

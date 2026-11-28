@@ -1,7 +1,8 @@
 """Cross-format builder/serializer acceptance. Real file:// is a manual gate (#31)."""
 from pathlib import Path
 from html.parser import HTMLParser
-import copy
+import os
+import sys
 import json
 import subprocess
 import xml.etree.ElementTree as ET
@@ -72,7 +73,7 @@ if(input.scripts){
  const starterMarkup=starter.find(s=>s.startsWith('<header>')&&s.includes('new-document'));
  const starterCSS=starter.find(s=>s.includes('body{')&&s.includes('font:'));
  assert.ok(sandbox&&starterMarkup&&starterCSS,'Embedded sandbox/starter missing');
- css(starterCSS);console.log(JSON.stringify({sandbox,starterMarkup}));
+ css(starterCSS);console.log(JSON.stringify({sandbox,starterMarkup,starterCSS}));
 }else{js(input.sandbox,'script','request');console.log('{}');}
 """
 def syntax_audit(html_scripts,xml):
@@ -90,6 +91,9 @@ def syntax_audit(html_scripts,xml):
     starter=ExtractHTML();starter.feed(result['starterMarkup']);starter.close()
     assert any('CSP' in c and 'запрещает' in c for c in sandbox.comments)
     assert len(sandbox.scripts)==1 and not starter.scripts
+    assert result['starterCSS']==(ROOT/'src/starter.css').read_text('utf8')
+    expected_sandbox=(ROOT/'src/sandbox.html').read_text('utf8').replace('/* SANDBOX_JS */',(ROOT/'src/sandbox.js').read_text('utf8').rstrip('\n'))
+    assert result['sandbox']==expected_sandbox, 'Nested source/comments changed during build'
     subprocess.check_output(['node','-e',NODE_AUDIT],input=json.dumps({'sandbox':next(iter(sandbox.scripts.values())),'css':sandbox.styles+starter.styles}),text=True,cwd=ROOT)
     print('SYNTAX AUDIT PASS: HTML/XML, shell/core/starter/sandbox AST, markup and CSS; readable comments and names, no Node loader')
 
@@ -101,7 +105,7 @@ def get_xml_store(xml):
 
 def main():
     before=[(ROOT/'dist'/('html_dbms.'+ext)).read_bytes() for ext in ('html','xml')]
-    subprocess.run(['python3','build.py'],cwd=ROOT,check=True)
+    subprocess.run([sys.executable,'build.py'],cwd=ROOT,check=True,env={**os.environ,'PATH':''})
     assert before==[(ROOT/'dist'/('html_dbms.'+ext)).read_bytes() for ext in ('html','xml')], 'Non-deterministic build'
     html=(ROOT/'dist/html_dbms.html').read_text(encoding='utf-8')
     xml=(ROOT/'dist/html_dbms.xml').read_text(encoding='utf-8')
