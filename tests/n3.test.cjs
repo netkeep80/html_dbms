@@ -112,15 +112,20 @@ async function stabilization(){
  const p=[{op:'add',path:'/a/-',value:2}],t=await db.preparePatch(s,h,p),u=await db.preparePatch(s,h,p);
  assert.throws(()=>db.commit(s,t.stage),{code:'STALE_TRANSACTION'});
  await assert.rejects(db.verifyDatabase(s,h),{code:'STALE_TRANSACTION'});
+ const another=db.adoptStore(before);await assert.rejects(db.openDatabase(another,h),{code:'STALE_TRANSACTION'});await assert.rejects(db.genesis(db.newStore(),{}),{code:'STALE_TRANSACTION'});
  await db.openDatabase(s,h);assert.throws(()=>db.commit(s,u.stage),{code:'STALE_TRANSACTION'});
  const v=await db.preparePatch(s,h,p);db.invalidate(s);assert.throws(()=>db.commit(s,v.stage),{code:'STALE_TRANSACTION'});
  assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
  console.log('N3-A02 STAGE INVALIDATION PASS');
- const physical=db.newStore(),size=db.LIMITS.containerBytes,ct='A'.repeat(size/2-128);
+ const [physical,root]=await make({x:0}),size=db.LIMITS.containerBytes,ct='A'.repeat(size/2-512);
  db.writePhysical(physical,b64(Buffer.alloc(16,1)),ct);db.writePhysical(physical,b64(Buffer.alloc(16,2)),ct);
- const stored=db.storeInfo(physical),text=JSON.stringify(db.snapshot(physical));
- assert.equal(text.length,stored.bytes);assert.deepEqual(db.storeInfo(db.parseStore(text)),stored);
- assert.throws(()=>db.writePhysical(physical,b64(Buffer.alloc(16,3)),'A'.repeat(512)),{code:'RESOURCE_LIMIT'});
- assert.deepEqual(db.storeInfo(physical),stored);console.log('N3-A03 CONTAINER PASS',stored.bytes,size);
+ const stored=db.storeInfo(physical),snap=db.snapshot(physical),text=JSON.stringify(snap),parsed=db.parseStore(text);
+ assert.equal(text.length,stored.bytes);assert.deepEqual(db.storeInfo(parsed),stored);
+ assert.equal((await db.openDatabase(parsed,root)).status,'complete');await db.openDatabase(physical,root);
+ const prior=db.proofInfo(physical,root),value=Array.from({length:128},(_,i)=>crypto.createHash('sha256').update(String(i)).digest('hex')).join(''),finish=db.measureOperations();
+ await assert.rejects(db.preparePatch(physical,root,[{op:'add',path:'/overflow',value}]),{code:'RESOURCE_LIMIT'});
+ assert.equal(finish().encrypt,0);assert.deepEqual(db.snapshot(physical),snap);assert.deepEqual(db.proofInfo(physical,root),prior);
+ assert.throws(()=>db.writePhysical(physical,b64(Buffer.alloc(16,3)),'A'.repeat(2048)),{code:'RESOURCE_LIMIT'});
+ assert.deepEqual(db.storeInfo(physical),stored);console.log('N3-A03 CONTAINER PASS',JSON.stringify({bytes:stored.bytes,limit:size,reopen:'complete',refusedBeforeEncrypt:true}));
 }
 (async()=>{await stabilization();await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

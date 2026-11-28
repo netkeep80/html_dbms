@@ -21,7 +21,7 @@ function stopApp(){
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
-function clear(){epoch++;stopApp();if(store)db.invalidate(store,true);head=null;$('validation-report').textContent='Проверка ещё не выполнялась';$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
+function clear(){epoch++;stopApp();if(store)db.invalidate(store,true);head=null;$('current-root').textContent='Не открыта';$('validation-report').textContent='Проверка ещё не выполнялась';$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
 function fragment(){if(!location.hash)return null;const m=/^#head=([A-Za-z0-9_-]{64})$/.exec(location.hash);if(!m)throw Error('Некорректный IDH в URL');return m[1];}
 function syncUrl(){if(location.hash){const u=new URL(location.href);u.hash=head?'head='+head:'';history.replaceState(null,'',u.href);}}
 function showValue(){needHead();$('value').textContent=db.readText(store,head,$('pointer').value);}
@@ -32,14 +32,14 @@ function renderEntry(){
  const v=entryValue(),p=makeElement('p');p.textContent=v&&typeof v==='object'&&v.type==='application/javascript'&&typeof v.source==='string'?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(v&&typeof v==='object'&&v.type==='application/javascript'&&typeof v.source==='string'){
   const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>run(async()=>{needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(v);});
+  button.onclick=()=>{try{needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(v);}catch(e){err(e);}};
  }
 }
 async function open(h){
  clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
  const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
- head=h;update();safeValue();renderEntry();notice('БД проверена и открыта.');
+ head=h;update();syncUrl();safeValue();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
 async function edit(ops,ctx=context()){
@@ -174,8 +174,8 @@ $('export-json').onclick=()=>run(()=>{
 $('save').onclick=()=>run(save);
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
-$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context(),raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();$('input-html').value='';});
-$('publish').onclick=()=>run(()=>{needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){checkSize(templateBytes+db.storeInfo(store).bytes+64);db.publish(store,head);update();}});
+$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});
+$('publish').onclick=()=>run(()=>{needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){const i=db.storeInfo(store);checkSize(templateBytes+i.bytes+(i.head===null?62:0));db.publish(store,head);update();}});
 $('hide-head').onclick=()=>run(()=>{if(confirm('Снять публикацию? Сохраните IDH.')){db.unpublish(store);update();}});
 $('copy-head').onclick=()=>run(async()=>{needHead();try{await navigator.clipboard.writeText(head);}catch{prompt('IDH',head);}});
 $('copy-link').onclick=()=>run(async()=>{needHead();const u=new URL(location.href);u.hash='head='+head;try{await navigator.clipboard.writeText(u.href);}catch{prompt('Ссылка',u.href);}});
@@ -183,10 +183,10 @@ async function verifySelected(opts={}){const c=context();try{const v=await db.ve
 $('verify').onclick=()=>run(()=>verifySelected());
 $('verify-anchor').onclick=()=>run(()=>verifySelected({anchorHead:$('anchor').value}));
 $('verify-file').onclick=()=>run(async()=>{const f=$('external').files[0];if(!f)throw Error('Выберите файл');const c=context(),other=readStoreFromDocument(await containerText(f));guard(c);try{const v=await db.verifyDatabase(other,$('head').value,{owner:store,guard:()=>guard(c)});if(current(c))report(v);}catch(e){if(current(c))throw e;}});
-$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value;if(!confirm('Удалить только аутентифицированных потомков доказанной границы? Изменённый граничный слот и прочие недостижимые записи сохранятся.'))return;const c=context(),result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
+$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value,c=context();const diagnosis=await db.verifyDatabase(store,source,{guard:()=>guard(c)});guard(c);report(diagnosis);if(diagnosis.status!=='broken'||!diagnosis.authenticatedDescendants)throw Object.assign(Error('Нет доказанного повреждённого хвоста: '+(diagnosis.code||diagnosis.status)),{code:'RECOVERY_DENIED'});if(!confirm('Удалить только аутентифицированных потомков доказанной границы? Изменённый граничный слот и прочие недостижимые записи сохранятся.'))return;guard(c);const result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
-$('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context();try{const t=await db.debugDatabase(store,$('head').value);if(current(c))$('debug-raw').textContent=t;}catch(e){if(current(c))throw e;}}});
+$('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context();try{const t=await db.debugDatabase(store,$('head').value,{guard:()=>guard(c)});if(current(c))$('debug-raw').textContent=t;}catch(e){if(current(c))throw e;}}});
 window.addEventListener('hashchange',()=>{epoch++;stopApp();openInitial().catch(err);});
 init().catch(err);
 })();

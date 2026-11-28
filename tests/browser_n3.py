@@ -123,6 +123,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         page.locator('#apply-patch').click()
         page.wait_for_function("document.getElementById('value').textContent.includes('N3_PRIVATE_SENTINEL_728193')")
         owner=Path(tmp)/f'owner.{kind}';site=Path(tmp)/f'private-{kind}.html';again=Path(tmp)/f'owner-again.{kind}'
+        page.locator('#info-toggle').click();expect(page.locator('#publish-site')).to_be_visible()
         download('#save',owner);download('#publish-site',site);download('#save',again)
         full=physical(owner,kind);private=physical(site,'html')
         assert private['head'] is None and private['records']==full['records'] and physical(again,kind)==full
@@ -132,7 +133,18 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(page.locator('#current-root')).to_have_text(g)
         page.locator('#input-html').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'raw':owner.read_text('utf8'),'name':owner.name})
         expect(page.locator('#status')).to_contain_text('БД проверена и открыта')
-        assert page.evaluate('location.hash')=='#head='+g and page.locator('#current-root').inner_text()==g
+        page.wait_for_function("document.getElementById('input-html').files.length===0")
+        assert page.evaluate('location.hash')=='#head='+g and page.locator('#current-root').text_content()==g
+        # Stale detached verification must not publish after hashchange.
+        page.locator('#validation-toggle').click()
+        page.evaluate("""()=>{const sub=crypto.subtle,original=sub.decrypt;window.vgate={};sub.decrypt=async function(...args){const out=await original.apply(this,args);if(!window.vgate.entered){window.vgate.entered=true;await new Promise(r=>window.vgate.release=r);}return out;};window.restoreDecrypt=()=>{sub.decrypt=original;};}""")
+        page.locator('#verify').click();page.wait_for_function('window.vgate.entered')
+        page.evaluate('h=>location.hash="head="+h',full['head'])
+        expect(page.locator('#current-root')).to_have_text('Не открыта')
+        page.evaluate('window.vgate.release()')
+        expect(page.locator('#current-root')).to_have_text(full['head'])
+        page.evaluate('window.restoreDecrypt()')
+        assert json.loads(page.locator('#value').inner_text())['secret']=='N3_PRIVATE_SENTINEL_728193'
         # Approved synthetic cash, actual browser RPC and UI, native crypto.
         import subprocess
         cash=json.loads(subprocess.check_output(['node','-e',"""const {syntheticFixture}=require('./examples/cash/synthetic-pages.cjs'),{createModel}=require('./examples/cash/import-model.cjs'),{entrySource}=require('./examples/cash/entry-source.cjs');const f=syntheticFixture();require('assert/strict').equal(f.sourceSha256,require('./examples/cash/pages-approval.json').fixtureSha256);const {transactions,catalogs}=createModel(f);process.stdout.write(JSON.stringify({entry:{type:'application/javascript',source:entrySource()},transactions,...catalogs}));"""],cwd=ROOT))

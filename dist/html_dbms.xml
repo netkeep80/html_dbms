@@ -110,7 +110,8 @@ Patch charge: 32 за токен пути и его корень плюс UTF8 �
 Локальная граница store и полного контейнера 64MiB; прогноз до сериализации.
 Один тяжёлый async-job; новые открытия отменяют устаревший ticket и stage.
 Смена контекста освобождает proof и stage; replay учитывает живой proof.
-Новая подготовка закрывает старый stage этого store до выделения.
+Один stage lease на ядро. Новая подготовка закрывает старый stage этого store
+до выделения; другие тяжёлые операции требуют освобождённого lease.
 Строгий UTF8 без BOM, Unicode scalar, декодированные ключи без дубликатов,
 N0: безопасные целые, допустимые нецелые binary64, запрет отрицательного нуля,
 overflow, ненулевого underflow и дроби, округлённой до целого. Оригинальные
@@ -396,7 +397,7 @@ async function seal(M,previous,check,admit){
 const stores=new WeakMap(),stages=new WeakMap();
 // Один тяжёлый async-job на экземпляр ядра. Только open может ждать; устаревшие
 // открытия проверяют ticket до входа и после каждой асинхронной границы.
-let heavy=null;
+let heavy=null,stageLease=null;
 async function exclusive(fn,check=()=>{},wait=false){
  while(heavy){ensure(wait,'STALE_TRANSACTION','Heavy operation in progress');await heavy;check();}
  check();let release;heavy=new Promise(resolve=>{release=resolve;});
@@ -405,7 +406,8 @@ async function exclusive(fn,check=()=>{},wait=false){
 function proofReservation(p){return p?p.size.bytes+p.D.length+16*p.size.nodes:0;}
 function invalidate(s,dropProof=false){const m=meta(s);m.openSeq=(m.openSeq||0)+1;if(m.activeStage)cancel(m.activeStage);if(dropProof)m.proof=null;return m.openSeq;}
 function ticketCheck(s,rev,ticket){unchanged(s,rev);ensure((meta(s).openSeq||0)===ticket,'STALE_TRANSACTION','Superseded context');}
-function noStage(s){ensure(!meta(s).activeStage,'STALE_TRANSACTION','Cancel active stage before detached replay');}
+// Единственный stage lease на ядро; слабая ссылка не удерживает забытый store.
+function noStage(){const stage=stageLease?.deref();ensure(!stage||!stages.has(stage),'STALE_TRANSACTION','Cancel active stage before heavy operation');stageLease=null;}
 const yieldReplay=()=>new Promise(resolve=>setTimeout(resolve,0));
 function meta(s){const m=stores.get(s);ensure(m,'UNMANAGED_STORE','Expected managed store');return m;}
 function revision(s){return meta(s).rev;}
@@ -534,7 +536,7 @@ function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limite
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
 async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
  const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
- check();noStage(s);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
+ check();noStage();const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
  const seen=new Set(),events=[],local={work:0,limit:LIMITS.replayWork};let found=anchor===null,failed=null;
  try{
   while(true){
@@ -547,7 +549,7 @@ async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
   // Второй проход восстанавливает строго исторические S,D, не текущий proof.
   let proof=null,D=empty(),debugBytes=0,debugNodes=0,steps=0;const details=[];
   for(const v of events.reverse()){
-   if(steps++%32===0){await yieldReplay();check();}
+   if(steps&&steps%32===0){await yieldReplay();check();}steps++;
    failed=v.head;
    const remain=LIMITS.replayBytes-(proof?.counters.bytes||0),remainingNodes=LIMITS.replayNodes-(proof?.counters.nodes||0),remainingWork=LIMITS.replayWork-(proof?.counters.work||0);
    const U=new DataView(v.C.buffer,v.C.byteOffset,v.C.byteLength).getUint32(0);
@@ -562,16 +564,16 @@ async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
   check();return {proof,details,ids:seen,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
  }catch(e){check();const report=diagnose(e,head);if(report.status==='broken'){report.failedHead=failed;report.authenticatedDescendants=events.length;return {report,suffix:events.map(v=>v.id)};}return {report};}
 }
-async function verifyDatabase(s,head,opts={}){return exclusive(async()=>{const owner=opts.owner;if(owner&&owner!==s)noStage(owner);return (await detached(s,head,{anchor:opts.anchorHead??null,guard:opts.guard,extra:owner&&owner!==s?proofReservation(meta(owner).proof):0})).report;});}
+async function verifyDatabase(s,head,opts={}){return exclusive(async()=>{const owner=opts.owner,rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const result=await detached(s,head,{anchor:opts.anchorHead??null,guard:check,extra:owner&&owner!==s?proofReservation(meta(owner).proof):0});check();return result.report;});}
 async function openDatabase(s,head){const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket);return exclusive(async()=>{const result=await detached(s,head,{guard:check});check();if(result.report.status==='complete')m.proof=result.proof;return result.report;},check,true);}
 function currentProof(s,head){const m=meta(s),p=m.proof;ensure(p&&p.head===head&&p.revision===m.rev,'UNVERIFIED_HEAD','Open and verify selected IDH first');return p;}
 function readState(s,head,pointer=''){const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
 function readText(s,head,pointer='',full=false){const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
-async function debugDatabase(s,head){return exclusive(async()=>{const v=await detached(s,head,{debug:true}),out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
+async function debugDatabase(s,head,opts={}){return exclusive(async()=>{const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const v=await detached(s,head,{debug:true,guard:check});check();const out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
 async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false}={}){
  const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket),prior=head===null?null:currentProof(s,head),retained=proofReservation(prior);
- if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
+ noStage();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
  resource((prior?.counters.events||0)+1<=LIMITS.replayEvents&&(prior?.counters.bytes||0)+size.bytes<=LIMITS.replayBytes&&(prior?.counters.nodes||0)+size.nodes<=LIMITS.replayNodes&&(prior?.counters.work||0)+6*size.bytes+16*size.nodes<=LIMITS.replayWork,'Projected history budget');
  // Одна точная сериализация; парсинг до криптографии отделяет staged данные от вызывающего.
@@ -588,13 +590,13 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
  let publication,sizeStore;const sealed=await seal(M,prev,check,(id,len,newHead)=>{publication=publish||m.head===head&&head!==null?newHead:m.head;sizeStore=projected(m,id,len,publication);});check();
  const occupied=own(m.raw,sealed.id);
  const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,publication,sizeStore,occupied,closed:false});
- m.activeStage=stage;
+ m.activeStage=stage;stageLease=new WeakRef(stage);
  return {stage,head:sealed.head,occupied,slot:sealed.id,storeBytes:envelopeBytes(publication)+sizeStore.bytes+Math.max(0,sizeStore.count-1)};
 }
 async function prepare(s,head,payload,opts){return exclusive(()=>prepareInternal(s,head,payload,opts));}
 function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
-function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;t.closed=true;stages.delete(stage);}}
+function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
 function commit(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
  ensure(!t.occupied||overwrite===true,'SUCCESSOR_OCCUPIED','Explicit historical overwrite required');
@@ -663,7 +665,7 @@ function stopApp(){
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
-function clear(){epoch++;stopApp();if(store)db.invalidate(store,true);head=null;$('validation-report').textContent='Проверка ещё не выполнялась';$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
+function clear(){epoch++;stopApp();if(store)db.invalidate(store,true);head=null;$('current-root').textContent='Не открыта';$('validation-report').textContent='Проверка ещё не выполнялась';$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
 function fragment(){if(!location.hash)return null;const m=/^#head=([A-Za-z0-9_-]{64})$/.exec(location.hash);if(!m)throw Error('Некорректный IDH в URL');return m[1];}
 function syncUrl(){if(location.hash){const u=new URL(location.href);u.hash=head?'head='+head:'';history.replaceState(null,'',u.href);}}
 function showValue(){needHead();$('value').textContent=db.readText(store,head,$('pointer').value);}
@@ -674,14 +676,14 @@ function renderEntry(){
  const v=entryValue(),p=makeElement('p');p.textContent=v&&typeof v==='object'&&v.type==='application/javascript'&&typeof v.source==='string'?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(v&&typeof v==='object'&&v.type==='application/javascript'&&typeof v.source==='string'){
   const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>run(async()=>{needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(v);});
+  button.onclick=()=>{try{needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(v);}catch(e){err(e);}};
  }
 }
 async function open(h){
  clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
  const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
- head=h;update();safeValue();renderEntry();notice('БД проверена и открыта.');
+ head=h;update();syncUrl();safeValue();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
 async function edit(ops,ctx=context()){
@@ -816,8 +818,8 @@ $('export-json').onclick=()=>run(()=>{
 $('save').onclick=()=>run(save);
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
-$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context(),raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();$('input-html').value='';});
-$('publish').onclick=()=>run(()=>{needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){checkSize(templateBytes+db.storeInfo(store).bytes+64);db.publish(store,head);update();}});
+$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});
+$('publish').onclick=()=>run(()=>{needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){const i=db.storeInfo(store);checkSize(templateBytes+i.bytes+(i.head===null?62:0));db.publish(store,head);update();}});
 $('hide-head').onclick=()=>run(()=>{if(confirm('Снять публикацию? Сохраните IDH.')){db.unpublish(store);update();}});
 $('copy-head').onclick=()=>run(async()=>{needHead();try{await navigator.clipboard.writeText(head);}catch{prompt('IDH',head);}});
 $('copy-link').onclick=()=>run(async()=>{needHead();const u=new URL(location.href);u.hash='head='+head;try{await navigator.clipboard.writeText(u.href);}catch{prompt('Ссылка',u.href);}});
@@ -825,10 +827,10 @@ async function verifySelected(opts={}){const c=context();try{const v=await db.ve
 $('verify').onclick=()=>run(()=>verifySelected());
 $('verify-anchor').onclick=()=>run(()=>verifySelected({anchorHead:$('anchor').value}));
 $('verify-file').onclick=()=>run(async()=>{const f=$('external').files[0];if(!f)throw Error('Выберите файл');const c=context(),other=readStoreFromDocument(await containerText(f));guard(c);try{const v=await db.verifyDatabase(other,$('head').value,{owner:store,guard:()=>guard(c)});if(current(c))report(v);}catch(e){if(current(c))throw e;}});
-$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value;if(!confirm('Удалить только аутентифицированных потомков доказанной границы? Изменённый граничный слот и прочие недостижимые записи сохранятся.'))return;const c=context(),result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
+$('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value,c=context();const diagnosis=await db.verifyDatabase(store,source,{guard:()=>guard(c)});guard(c);report(diagnosis);if(diagnosis.status!=='broken'||!diagnosis.authenticatedDescendants)throw Object.assign(Error('Нет доказанного повреждённого хвоста: '+(diagnosis.code||diagnosis.status)),{code:'RECOVERY_DENIED'});if(!confirm('Удалить только аутентифицированных потомков доказанной границы? Изменённый граничный слот и прочие недостижимые записи сохранятся.'))return;guard(c);const result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
-$('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context();try{const t=await db.debugDatabase(store,$('head').value);if(current(c))$('debug-raw').textContent=t;}catch(e){if(current(c))throw e;}}});
+$('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context();try{const t=await db.debugDatabase(store,$('head').value,{guard:()=>guard(c)});if(current(c))$('debug-raw').textContent=t;}catch(e){if(current(c))throw e;}}});
 window.addEventListener('hashchange',()=>{epoch++;stopApp();openInitial().catch(err);});
 init().catch(err);
 })();]]></script>
