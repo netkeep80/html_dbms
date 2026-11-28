@@ -11,7 +11,7 @@ def value(page, field):
     return json.loads(page.locator(field).text_content())
 
 def head(page):
-    return page.locator('#head').input_value()
+    return page.locator('#head').evaluate('e=>e.value')
 
 def wait_head(page, h):
     expect(page.locator('#current-root')).to_have_text(h)
@@ -127,7 +127,7 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         assert value(page,'#value')['rpc']==1234 and 'forged' not in value(page,'#value')
         # JSON import uses the same preview, including escaping and replacement.
         for imported in [{'n':1},{'n':2}]:
-            page.locator('#json-file').set_input_files({'name':'doc.json','mimeType':'application/json','buffer':json.dumps(imported).encode()})
+            page.locator('#json-file').evaluate("""(e,raw)=>{const dt=new DataTransfer();dt.items.add(new File([raw],'doc.json',{type:'application/json'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",json.dumps(imported))
             expect(page.locator('#tx-preview')).to_be_visible();stage_field(page,'#tx-path','/импорт~1~0');stage_field(page,'#tx-new-0',imported)
             if imported['n']==2:stage_field(page,'#tx-old-0',{'n':1})
             h4=confirm_preview(page);wait_head(page,h4)

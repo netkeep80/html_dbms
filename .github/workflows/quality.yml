@@ -15,6 +15,13 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
+      - name: Resolve pinned test-only coverage tool lock (draft bootstrap)
+        run: |
+          mkdir "$RUNNER_TEMP/coverage-lock"
+          cp package.json package-lock.json "$RUNNER_TEMP/coverage-lock/"
+          cd "$RUNNER_TEMP/coverage-lock"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact istanbul-lib-instrument@6.0.3 istanbul-lib-coverage@3.2.2
+          node -e "for(const name of ['package.json','package-lock.json'])console.log('COVERAGE_LOCK_'+name+' '+require('fs').readFileSync(name).toString('base64'))"
       - name: Deterministic Python stdlib build
         run: |
           env PATH='' /usr/bin/python3 build.py
