@@ -208,13 +208,17 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         page.locator('#head').fill(full['head']);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(full['head'])
         print('N3.1 NATIVE RESOURCE/INERT IMPORT PASS',kind,flush=True)
         # Approved synthetic cash, actual browser RPC and UI, native crypto.
-        import subprocess
-        cash=json.loads(subprocess.check_output(['node','-e',"""const {syntheticFixture}=require('./examples/cash/synthetic-pages.cjs'),{createModel}=require('./examples/cash/import-model.cjs'),{entrySource}=require('./examples/cash/entry-source.cjs');const f=syntheticFixture();require('assert/strict').equal(f.sourceSha256,require('./examples/cash/pages-approval.json').fixtureSha256);const {transactions,catalogs}=createModel(f);process.stdout.write(JSON.stringify({entry:{type:'application/javascript',source:entrySource()},transactions,...catalogs}));"""],cwd=ROOT))
-        fixture=page.evaluate("""async S=>{const db=HTML_DBMS,s=db.newStore(),r=await db.genesis(s,S,{publish:true});db.commit(s,r.stage);return db.snapshot(s)}""",cash)
-        packed=json.dumps(fixture,separators=(',',':'))
-        if kind=='xml':packed='<![CDATA['+packed+']]>'
-        cashpath=Path(tmp)/f'cash-{kind}.{kind}'
-        cashpath.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
+        import os
+        if kind=='html' and os.environ.get('HDBMS_CASH_DEMO'):
+            cashpath=Path(os.environ['HDBMS_CASH_DEMO']).resolve(strict=True)
+        else:
+            import subprocess
+            cash=json.loads(subprocess.check_output(['node','-e',"""const {syntheticFixture}=require('./examples/cash/synthetic-pages.cjs'),{createModel}=require('./examples/cash/import-model.cjs'),{entrySource}=require('./examples/cash/entry-source.cjs');const f=syntheticFixture();require('assert/strict').equal(f.sourceSha256,require('./examples/cash/pages-approval.json').fixtureSha256);const {transactions,catalogs}=createModel(f);process.stdout.write(JSON.stringify({entry:{type:'application/javascript',source:entrySource()},transactions,...catalogs}));"""],cwd=ROOT))
+            fixture=page.evaluate("""async S=>{const db=HTML_DBMS,s=db.newStore(),r=await db.genesis(s,S,{publish:true});db.commit(s,r.stage);return db.snapshot(s)}""",cash)
+            packed=json.dumps(fixture,separators=(',',':'))
+            if kind=='xml':packed='<![CDATA['+packed+']]>'
+            cashpath=Path(tmp)/f'cash-{kind}.{kind}'
+            cashpath.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
         page.goto(cashpath.as_uri());page.locator('#launch-entry').click()
         page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
         for _ in range(200):

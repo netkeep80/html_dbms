@@ -37,14 +37,31 @@ jobs:
           node tests/cash-money.test.cjs
           python3 tests/cash-oracle.py
           node tests/pages-data.test.cjs
+          node tests/cash-delivery.test.cjs
           node tests/docs-language.test.cjs
           python3 tests/n3-build.py
   native:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
       - name: Prepare Chromium
         run: bash tools/ci-browser.sh
       - run: python3 build.py && git diff --exit-code -- dist/html_dbms.html dist/html_dbms.xml
+      - name: Build and audit exact deliverable
+        run: |
+          mkdir -p "$RUNNER_TEMP/cash-delivery"
+          node examples/cash/build-pages.cjs "$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html"
+          node tests/cash-delivery.test.cjs "$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html"
+          (cd "$RUNNER_TEMP/cash-delivery" && sha256sum html_dbms_cash_demo_v5.html > SHA256SUMS)
       - name: Real native /5 HTML/XML, save/reopen, strict input, sandbox
-        run: .venv/bin/python tests/browser_n3.py
+        run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" .venv/bin/python tests/browser_n3.py
+      - name: Upload tested cash demo
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: html-dbms-cash-demo
+          path: ${{ runner.temp }}/cash-delivery/
+          if-no-files-found: error
+          retention-days: 90
