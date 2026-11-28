@@ -1,7 +1,8 @@
 """Native file:// production HTML/XML; no shim; isolated synthetic data."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
+from browser_network import block_service_workers
 import json
 ROOT=Path(__file__).resolve().parents[1]
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
@@ -9,6 +10,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     ctx=browser.new_context(accept_downloads=True);network=[]
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) else None)
     ctx.route('http**/*',lambda r:r.abort())
+    block_service_workers(ctx,network)
     for kind in ('html','xml'):
         page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri());page.wait_for_function('!!globalThis.HTML_DBMS')
@@ -42,7 +44,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             page.wait_for_timeout(50)
         assert len(children)==1,[(f.url,f.name) for f in page.frames]
         f=children[0]
-        f.wait_for_function("document.getElementById('app')?.textContent.includes('blocked')")
+        expect(f.locator('#app')).to_contain_text('blocked',timeout=20000)
         v=json.loads(f.locator('#app').inner_text());assert v['keys']==['getHead','patch','read'] and v['blocked'] and v['v']==[1,2]
         assert json.loads(page.locator('#value').inner_text())['a']==[1,2,3]
         assert not errors,errors

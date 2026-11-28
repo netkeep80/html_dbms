@@ -23,8 +23,10 @@ jobs:
           git diff --exit-code 6cc2c401e1fe6262cf811ff40e54a4e02b36c733 -- dist/html_dbms_cash_demo.html tests/fixtures
       - name: N3 production golden, strict JSON, RFC oracle, atomicity and metrics
         run: |
+          export NODE_V8_COVERAGE="$RUNNER_TEMP/n3-v8"
           node tests/numeric47.test.cjs
           node tests/n3.test.cjs
+          python3 tests/coverage_report.py "$NODE_V8_COVERAGE"
       - name: Isolated production resource boundaries
         run: |
           for mode in bytes nodes codec; do node --max-old-space-size=512 tests/n3-resources.cjs "$mode"; done

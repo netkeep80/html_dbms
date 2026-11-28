@@ -28,3 +28,13 @@ relations:
     target: {kind: artifact, path: 'examples/cash/README.md'}
   - predicates: [documents]
     target: {kind: artifact, path: 'README.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'dist/html_dbms_cash_demo.html'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'tests/fixtures/cash_excel_extracted.json'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'tests/fixtures/cash_input.xlsx'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/compare_excel.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/sanitize_cash_fixture.py'}
