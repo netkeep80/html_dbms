@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         result=page.evaluate('async args=>{'+source+'\nreturn probe(args.corpus,args.golden);}',{'corpus':oracle['corpus'],'golden':golden})
         assert result['strict'],result['outcomes']
         subprocess.run(['python3',str(TESTS/'protocol5-oracle.py'),'verify'],input=json.dumps(result['native']),text=True,check=True)
-        print('P0 NATIVE BROWSER',kind,browser.version,json.dumps({'strict':result['strict'],'golden':result['golden'],'outcomes':result['outcomes'],'native':[{k:v for k,v in x.items() if k not in ('B','C')} for x in result['native']],'bomb':result['bomb']}))
+        print('P0 NATIVE BROWSER',kind,browser.version,json.dumps({'strict':result['strict'],'golden':result['golden'],'outcomes':result['outcomes'],'native':[{k:v for k,v in x.items() if k not in ('B','C')} for x in result['native']],'bomb':result['bomb'],'encodeBelow':result['encodeBelow']}))
         page.close()
     assert not network,network
     ctx.close();browser.close()

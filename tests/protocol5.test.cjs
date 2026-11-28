@@ -18,6 +18,12 @@ function checkJson(){
  assert.equal(j.root(valid),valid);
  for(const [s,want] of [['/',{alias:null,pointer:'/'}],['/a~1b',{alias:null,pointer:'/a~1b'}],['a/',{alias:'a',pointer:''}],['a//',{alias:'a',pointer:'//'}],['~/x',{alias:'~',pointer:'/x'}]])assert.deepEqual(j.ref(s),want);
  for(const s of ['', 'a','a/~2','/~'])assert.throws(()=>j.ref(s));
+ // Root role applies after each committed event, not to generic child values.
+ const validRoot={name:'n',entry:null,$refs:{}};
+ const transient=db.patch(validRoot,[{op:'remove',path:'/name'},{op:'add',path:'/name',value:'renamed'}]);assert.equal(j.root(transient).name,'renamed');
+ const invalid=db.patch(validRoot,[{op:'replace',path:'',value:null}]);assert.throws(()=>j.root(invalid),{code:'INVALID_ROOT'});
+ assert.deepEqual(j.root(db.patch(invalid,[{op:'replace',path:'',value:validRoot}])),validRoot);
+ for(const v of [null,[],{},1,'string',true])assert.deepEqual(j.parse(JSON.stringify(v)),v);
  console.log('P0 STRICT JSON AND ROOT PROTOTYPE PASS: decoded duplicates, scalar Unicode, BOM/UTF8, N0, bounded nodes/depth/keys, reserved fields and refs (not production)');
 }
 async function baseline(){
@@ -45,9 +51,22 @@ async function sizing(label,s,rootHead){
  }
  console.log('P0 PROJECTED SIZE',JSON.stringify({label,records:seen.size,B,C,ct4,ct5,store4:db.storeInfo(s).bytes,store5Estimate:db.storeInfo(s).bytes-ct4+ct5,min,max,encodeMs:Math.round(encodeMs),decodeMs:Math.round(decodeMs),heapUsed:process.memoryUsage().heapUsed}));
 }
+async function largeCodec(){
+ // Codec-only input (not JSON), deterministic synthetic incompressible bytes at U cap.
+ const B=Buffer.alloc(12*1024*1024);let seed=0x5701;
+ for(let i=0;i<B.length;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;B[i]=seed&255;}
+ const start=performance.now(),C=await codec.bounded(B,'encode',13*1024*1024);
+ assert.ok(C.length>B.length&&C.length<=13*1024*1024);
+ const decoded=await codec.bounded(C,'decode',B.length);
+ assert.equal(Buffer.compare(Buffer.from(decoded),B),0);
+ const below={};await assert.rejects(codec.bounded(B,'encode',C.length-1,4096,below),{code:'RESOURCE_LIMIT'});
+ assert.ok(!below.complete&&(below.retained||0)<C.length);
+ console.log('P0 INCOMPRESSIBLE CAP',JSON.stringify({B:B.length,C:C.length,overhead:C.length-B.length,ms:Math.round(performance.now()-start),below}));
+}
 async function workloads(){
  const {syntheticFixture}=require('../examples/cash/synthetic-pages.cjs'),{createModel}=require('../examples/cash/import-model.cjs');
  const fixture=syntheticFixture();const model=createModel(fixture);assert.equal(fixture.entries.length,720);
+ assert.equal(fixture.sourceSha256,require('../examples/cash/pages-approval.json').fixtureSha256);
  const s=db.newStore(),g=await db.createDatabase(s,'Касса',{entry:{type:'application/javascript',export:'main',source:fs.readFileSync('examples/cash/cash-entry.js','utf8')}});db.commit(s,g.store);let h=g.rootHead;
  for(const [alias,v] of [['transactions',model.transactions],...Object.entries(model.catalogs)]){const c=await db.createDocument(s,h,alias,v);db.commit(s,c.store);h=c.rootHead;}
  db.publish(s,'Касса',h,g.rootHead);await sizing('approved synthetic cash',s,h);
@@ -71,5 +90,5 @@ async function workloads(){
  const oracle=cp.execFileSync('python3',['tests/protocol5-oracle.py','verify'],{input:JSON.stringify(result.native),encoding:'utf8'});console.log(oracle.trim());
  console.log('P0 NODE PROBE',JSON.stringify({node:process.version,zlib,strict:result.strict,interoperability:result.native.map(({name,bytes,pythonBytes,same})=>({name,bytes,pythonBytes,same})),outcomes:result.outcomes,bomb:result.bomb,golden:result.golden}));
  if(!result.strict)console.log('P0 RUNTIME BLOCKER: Node native decoder not strict; no /5 activation or fallback. This is an observed design gate, not a production pass.');
- await workloads();
+ await largeCodec();await workloads();
 })().catch(e=>{console.error(e);process.exitCode=1;});

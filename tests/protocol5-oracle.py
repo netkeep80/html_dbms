@@ -1,5 +1,5 @@
 """Independent RFC1951 oracle; bounded synthetic corpus, no production dependency."""
-import json,random,sys,zlib,hashlib,base64
+import json,random,sys,zlib,hashlib,base64,gzip
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 
@@ -25,7 +25,7 @@ def corpus():
     for name,b in cases:
         c=raw(b)
         assert strict(c,len(b))==b
-        result.append({'name':name,'B':b.hex(),'C':c.hex(),'zlib':zlib.compress(b).hex()})
+        result.append({'name':name,'B':b.hex(),'C':c.hex(),'zlib':zlib.compress(b).hex(),'gzip':gzip.compress(b,mtime=0).hex()})
     return result
 
 def verify(native):
@@ -47,8 +47,9 @@ def golden_check():
     # Same data admits different C. All are strict RFC1951 and decode to exactly B.
     b=b'{"synthetic":"'+b'abc123'*2000+b'"}'
     variants=[raw(b,l) for l in (0,1,6,9)]+[raw(b,6,zlib.Z_FIXED)]
+    assert strict(bytes([3,252]),0)==b''
     assert len(set(variants))>=2 and all(strict(c,len(b))==b for c in variants)
-    for c in [b'\x07',variants[2][:-1],variants[2]+b'\0',variants[2]+variants[2],zlib.compress(b),b'']:
+    for c in [b'\x07',b'\x01\x01\x00\x00\x00a',variants[2][:-1],variants[2]+b'\0',variants[2]+variants[2],zlib.compress(b),gzip.compress(b,mtime=0),b'']:
         try:strict(c,len(b))
         except (ValueError,zlib.error):pass
         else:raise AssertionError('strict failure')

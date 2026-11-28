@@ -51,8 +51,9 @@ async function probe(corpus,golden){
   native.push({name:item.name,B:item.B,C:hex(encoded),bytes:encoded.length,pythonBytes:C.length,same:hex(encoded)===item.C});
   check(hex(await bounded(encoded,'decode',B.length))===item.B,'native roundtrip '+item.name);
  }
- const sample=unhex(golden[0].compressed),wrapper=unhex(corpus.find(x=>x.name==='short').zlib);
- for(const [name,data] of [['malformed',Uint8Array.of(7)],['truncated',sample.slice(0,-1)],['trailing',cat(sample,Uint8Array.of(0))],['concatenated',cat(sample,sample)],['zlib-wrapper',wrapper],['empty-input',new Uint8Array()]]){
+ const sample=unhex(golden[0].compressed),wrapper=unhex(corpus.find(x=>x.name==='short').zlib),gzip=unhex(corpus.find(x=>x.name==='short').gzip);
+ check((await bounded(Uint8Array.of(3,252),'decode',0)).length===0,'RFC1951 final padding bits ignored');
+ for(const [name,data] of [['malformed',Uint8Array.of(7)],['bad-stored-length',Uint8Array.of(1,1,0,0,0,97)],['truncated',sample.slice(0,-1)],['trailing',cat(sample,Uint8Array.of(0))],['concatenated',cat(sample,sample)],['zlib-wrapper',wrapper],['gzip-wrapper',gzip],['empty-input',new Uint8Array()]]){
   for(const chunk of [1,4096]){
    try{await bounded(data,'decode',1024,chunk);outcomes.push({name,chunk,rejected:false});}
    catch(e){outcomes.push({name,chunk,rejected:true,code:e.code||e.name});}
@@ -75,12 +76,19 @@ async function probe(corpus,golden){
  stats={};rejected=false;
  try{await openVector(b64(fake),b64(badCt),g.B,stats);}catch(e){rejected=e.code==='HASH_MISMATCH';}
  check(rejected&&!stats.inflateStarted,'SHA before inflate');
+ // Authenticated invalid stream is not a GCM/hash failure.
+ const malformed=await cryptoVector(Uint8Array.of(7),null);stats={};rejected=false;
+ try{await openVector(malformed.head,malformed.ciphertext,1024,stats);}catch{rejected=true;}
+ check(rejected&&stats.inflateStarted,'authenticated malformed C reaches inflate only after SHA');
  const bomb=new Uint8Array(1024*1024);const compressed=await bounded(bomb,'encode',bomb.length+65536);
- const lim={};rejected=false;try{await bounded(compressed,'decode',65536,4096,lim);}catch(e){rejected=e.code==='RESOURCE_LIMIT';}
- check(rejected&&lim.refused&&(lim.retained||0)<=65536&&!lim.complete,'bounded bomb');
+ const bombVector=await cryptoVector(compressed,null);
+ const lim={};rejected=false;try{await openVector(bombVector.head,bombVector.ciphertext,65536,lim);}catch(e){rejected=e.code==='RESOURCE_LIMIT';}
+ check(rejected&&lim.inflateStarted&&lim.refused&&(lim.retained||0)<=65536&&!lim.complete,'authenticated bounded bomb');
  const exact={};check((await bounded(compressed,'decode',bomb.length,4096,exact)).length===bomb.length,'exact output cap');
  const below={};rejected=false;try{await bounded(compressed,'decode',bomb.length-1,4096,below);}catch(e){rejected=e.code==='RESOURCE_LIMIT';}
  check(rejected&&!below.complete&&(below.retained||0)<=bomb.length-1,'one below');
- return {native,outcomes,bomb:{C:compressed.length,U:bomb.length,limit:65536,observed:lim,exact,below},golden:golden.length,strict:outcomes.every(x=>x.rejected)};
+ const encodeBelow={};rejected=false;try{await bounded(bomb,'encode',compressed.length-1,4096,encodeBelow);}catch(e){rejected=e.code==='RESOURCE_LIMIT';}
+ check(rejected&&!encodeBelow.complete&&(encodeBelow.retained||0)<compressed.length,'bounded compressed output');
+ return {native,outcomes,encodeBelow,bomb:{C:compressed.length,U:bomb.length,limit:65536,observed:lim,exact,below},golden:golden.length,strict:outcomes.every(x=>x.rejected)};
 }
 module.exports={bounded,probe,cryptoVector,unhex,hex};
