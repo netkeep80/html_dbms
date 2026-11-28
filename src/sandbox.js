@@ -1,3 +1,5 @@
+/* Bootstrap изолированного документа: передаёт один MessagePort, фиксирует методы до запуска entry.
+   Недоверенная программа получает только четыре RPC-операции; при pagehide порт отзывается. */
 (function(){'use strict';let sequence=0;const pending=new Map(),channel=new MessageChannel(),port=channel.port1,send=port.postMessage.bind(port),close=port.close.bind(port);
 const request=(method,payload)=>new Promise((resolve,reject)=>{const id=++sequence;pending.set(id,{resolve,reject});send({kind:'html-dbms-rpc',id,method,payload});});
 const api=Object.freeze({read:(ref='')=>request('read',{ref}),patch:(document,operations)=>request('patch',{document,operations}),createDocument:(name,state)=>request('createDocument',{name,state}),getHead:()=>request('getHead',{})});

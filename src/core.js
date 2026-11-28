@@ -1,4 +1,4 @@
-/* HTML_DBMS/4 — standalone JSON temporal store. No legacy compatibility. */
+/* HTML_DBMS/4: автономное хранилище версий JSON. Поддерживается только действующий протокол. */
 const VERSION = 'HTML_DBMS/4';
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', {fatal:true});
 const subtle = globalThis.crypto.subtle;
@@ -31,6 +31,8 @@ function decodeHead(h){ensure(validHead(h),'INVALID_HEAD','Invalid HEAD');return
 function splitHead(head){const bytes=decodeHead(head),idBytes=bytes.subarray(0,16),hashBytes=bytes.subarray(16);return {bytes,idBytes,hashBytes,id:encode64(idBytes)};}
 function unpackHead(head){const {idBytes,hashBytes,id}=splitHead(head);return {idBytes,hashBytes,id,hash:encode64(hashBytes)};}
 function physicalId(h){return splitHead(h).id;}
+// Адрес есть первые 16 байт SHA-256; ключ есть полный SHA-256 байтов записи.
+// HEAD объединяет адрес и ключ до Base64url, поэтому predecessor восстанавливается из plaintext.
 async function sha(b){return new Uint8Array(await subtle.digest('SHA-256',b));}
 async function address(bytes){return (await sha(bytes)).subarray(0,16);}
 async function rootId(hash){return encode64(await address(componentBytes(hash,32)));}
@@ -53,8 +55,8 @@ function validateStore(s){
  if(own(s,'publicHeads'))for(const n of dataKeys(s.publicHeads))validPublication(n,s.publicHeads[n]);
  const ids=dataKeys(s.records);ensure(ids.length<=MAX_RECORDS,'RESOURCE_LIMIT','Too many records');for(const id of ids)validCipher(id,s.records[id]);return s;
 }
-// Only these controlled stores are mutable. External containers are adopted once.
-// Overlay reads are revision-bound; a stale transaction cannot read a mixed snapshot.
+// Только управляемые ядром хранилища допускают мутацию; внешний снимок принимается один раз.
+// Overlay привязан к ревизии: устаревшая транзакция не может читать смесь двух снимков.
 const stores=new WeakMap(),REMOVED=Symbol('removed');
 function meta(s){const m=stores.get(s);ensure(m,'UNMANAGED_STORE','Adopt external storage before mutation');ensure(!m.closed&&(!m.base||m.base.rev===m.baseRev),'STALE_TRANSACTION','Store revision changed');return m;}
 function revision(s){return meta(s).rev;}
@@ -89,8 +91,8 @@ function snapshot(s){
 }
 function storeInfo(s){const m=meta(s),header={format:VERSION};if(m.catalog)header.publicHeads=m.catalog;header.records={};return {count:m.count,published:m.catalog?Object.keys(m.catalog).length:0,bytes:encoder.encode(JSON.stringify(header)).length+m.bytes+Math.max(0,m.count-1)};}
 function iso(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString()===s;}
-// Compact v4 format: genesis = [null,{name,parent,state}], patch = [ISO-time,previousHEAD,RFC6902-operations].
-// Sequence is derived from verified ancestry; it is NEVER serialized.
+// Формат /4: genesis = [null,{name,parent,state}], patch = [ISO-время,previousHEAD,операции RFC 6902].
+// Номер события выводится из проверенной цепочки, а не хранится в физической записи.
 function isGenesis(r){return Array.isArray(r)&&r.length===2&&r[0]===null;}
 function validateRecord(r){
  assertJson(r);ensure(Array.isArray(r),'INVALID_EVENT','Record must be array');
@@ -134,6 +136,8 @@ function patch(json,ops){assertJson(json);assertJson(ops);ensure(Array.isArray(o
 function remove(out,tokens){if(!tokens.length)return null;const [p,k]=parentAndKey(out,tokens);if(Array.isArray(p))p.splice(indexOfToken(k,p.length),1);else{ensure(plain(p)&&own(p,k),'INVALID_POINTER','Missing remove target');delete p[k];}return out;}
 function diagnose(e,head,events=[]){return {status:'broken',code:e.code||'INVALID_CHAIN',message:e.message||String(e),sourceHead:validHead(head)?head:null,tailIds:events.map(x=>physicalId(x.head))};}
 async function inspect(s,head,limit=MAX_RECORDS){return inspectChain(s,head,limit);}
+// Сначала аутентифицированный обход от выбранного HEAD к genesis, затем прямое replay JSON Patch.
+// Отсутствие записи, несовпадение адреса/хеша или некорректный patch не дают полного состояния.
 async function inspectChain(s,head,limit=MAX_RECORDS,visit){try{if(!stores.has(s))s=adoptStore(s);const revisionAtStart=beginRead(s);ensure(validHead(head),'INVALID_HEAD','Head required');const rev=[],seen=new Set();let h=head,decoded=splitHead(h);while(true){ensure(!seen.has(decoded.id),'CYCLE','Cycle in physical chain');seen.add(decoded.id);ensure(rev.length<limit,'RESOURCE_LIMIT','Chain too long');let r,previous;try{({record:r,previous}=await readDecoded(s,decoded));unchanged(s,revisionAtStart);}catch(e){const d=diagnose(e,head,rev);d.invalid=h;d.tailIds=[decoded.id,...d.tailIds];d.recoveryHead=null;return d;}
  rev.push({head:h,r});if(!previous)break;h=r[1];decoded=previous;}
 const events=rev.reverse();let state=clone(events[0].r[1].state);if(visit)visit(state,events[0].head,false);for(let i=1;i<events.length;i++){try{state=patch(state,events[i].r[2]);}catch(e){const d=diagnose(e,head,events.slice(i));d.invalid=events[i].head;return d;}if(visit)visit(state,events[i-1].head,true);}
@@ -154,13 +158,13 @@ async function patchRoot(s,head,operations,options={}){
 function pointer(value,path){return clone(atPath(value,parts(path)));}
 function escapePtr(k){return k.replace(/~/g,'~0').replace(/\//g,'~1');}
 function getRootRefs(root){if(!plain(root))return {};if(!own(root,'$refs'))return {};ensure(plain(root.$refs),'INVALID_ROOT','$refs must be an object');for(const [k,h] of Object.entries(root.$refs))ensure(k.length>0&&!k.includes('/')&&validHead(h),'INVALID_ROOT','Invalid $refs: '+k);return root.$refs;}
-// A reference has exactly one field: {$ref:"/local/pointer"} or {$ref:"alias/path"}.
+// Ссылка содержит ровно одно поле: {$ref:"/local/pointer"} или {$ref:"alias/path"}.
 async function resolve(s,rootHead,currentHead,reference,{maxDepth=16}={}){ensure(validHead(rootHead)&&validHead(currentHead),'INVALID_HEAD','Need root and current heads');if(!stores.has(s))s=adoptStore(s);let ref=clone(reference);const rev=beginRead(s),proof=stores.get(s)?.proof;const root=await stateFor(s,rootHead,proof);const refs=getRootRefs(root);const visited=new Set();let here=currentHead;
  for(let depth=0;depth<maxDepth;depth++){ensure(plain(ref)&&Object.keys(ref).length===1&&typeof ref.$ref==='string','INVALID_REF','Expected {$ref: string}');const source=ref.$ref;let h,p;if(source.startsWith('/')){h=here;p=source;}else{const i=source.indexOf('/');ensure(i>0,'INVALID_REF','External ref must contain /');const name=source.slice(0,i);ensure(own(refs,name),'UNKNOWN_DOCUMENT','Unknown document '+name);h=refs[name];p=source.slice(i);if(p==='/')p='';}
  const signature=h+' '+p;ensure(!visited.has(signature),'REF_CYCLE','Reference cycle');visited.add(signature);const value=pointer(await stateFor(s,h,proof),p);if(plain(value)&&Object.keys(value).length===1&&own(value,'$ref')){ref=value;here=h;continue;}unchanged(s,rev);return {head:h,pointer:p,value};}
  throw error('REF_DEPTH','Reference resolution depth exceeded');}
-// Proofs never escape the core. A physical write invalidates them; a checked
-// commit installs a proof of the new revision. Independent verification ignores them.
+// Proof не покидает ядро: физическая запись отзывает его, проверенный commit устанавливает новый.
+// Независимая проверка не доверяет кэшу proof.
 function stateFor(s,head,proof){
  if(proof?.head===head)return proof.state;
  if(proof)for(const child of proof.children.values())if(child.head===head)return child.state;
@@ -172,8 +176,8 @@ async function checkedProof(s,head){
  return (await verifySnapshot(s,head)).proof;
 }
 async function checkChange(tx,proof,root,known,overwritten){
- // Occupied-slot replacement can destroy dependencies elsewhere in this graph.
- // Never use old proofs across such a replacement.
+ // Перезапись занятого слота может разрушить зависимости в других цепочках.
+ // Старый proof нельзя использовать после такой перезаписи.
  if(overwritten){await openDatabase(tx,root.head);return;}
  const rev=revision(tx),children=new Map(proof.children);
  for(const [alias,head] of Object.entries(getRootRefs(root.state))){
@@ -214,16 +218,14 @@ async function patchDocument(s,rootHead,alias,operations,options={}){
  await checkChange(tx,proof,r,{alias,head:p.head,state:p.state,previous:refs[alias]},p.overwritten||r.overwritten);
  return {store:tx,rootHead:r.head,documentHead:p.head};
 }
-// Validate a database snapshot, including the historical references published by its root.
-// The independent verifier checks root history and all historical references.
+// Проверка снимка включает всю историю корня и все когда-либо зарегистрированные ссылки.
 async function verifyDatabase(s, rootHead, options={}) {
   return (await openDatabase(s,rootHead,options)).report;
 }
 async function openDatabase(s,rootHead,options={}) {const {chain,report}=await verifySnapshot(s,rootHead,options);return {chain,report};}
 async function verifySnapshot(s,rootHead,{anchorHead}={}) {
   if(!stores.has(s))s=adoptStore(s);const rev=beginRead(s);
-  // NEVER forget an alias when it disappears from an effective root state.
-  // A removal does not erase earlier references or reset the rollback baseline.
+  // Удаление alias из текущего корня не стирает прежние ссылки и не сбрасывает запрет отката.
   const history=new Map(), warnings=[];
   const checks={rootEvents:0,documents:0,activeDocuments:0,historicalReferences:0,causalOrigins:0};
   function scan(references, beforeHead, introduced) {
@@ -241,9 +243,8 @@ async function verifySnapshot(s,rootHead,{anchorHead}={}) {
   checks.rootEvents=root.events.length;
   const activeRefs=getRootRefs(root.state),documents={},children=new Map(),loaded=new Map();
   for(const [name,meta] of history){
-    // The most recently referenced head must descend from EVERY earlier head,
-    // including ones removed and subsequently reintroduced. Loading it checks
-    // the entire authenticated child ancestry (genesis, patches, ciphertext).
+    // Последний HEAD alias обязан наследовать все прежние HEAD, включая удалённые и возвращённые.
+    // Загрузка последнего HEAD проверяет всю аутентифицированную историю документа.
     const lastHead=meta.heads.at(-1);let child=loaded.get(lastHead);if(!child){child=await load(s,lastHead);loaded.set(lastHead,child);}children.set(name,{head:lastHead,state:child.state});
     const indices=new Map(child.events.map((e,i)=>[e.head,i]));
     let previousIndex=-1;
@@ -272,28 +273,26 @@ async function verifySnapshot(s,rootHead,{anchorHead}={}) {
   }
   unchanged(s,rev);const proof={head:rootHead,state:clone(root.state),children};if(stores.has(s))meta(s).proof=proof;return {chain:root,proof,report:{status:'complete',rootHead,checks,documents,warnings}};
 }
-// Recovery is explicitly destructive. Never remove a physical slot whose contents
-// were overwritten: it might belong to a different branch of history.
+// Восстановление явно разрушительно. Занятый перезаписанный слот может принадлежать другой истории;
+// его содержимое удалять нельзя.
 async function truncateInvalidTail(s,diagnosis,recoveryHead) {
   const rev=revision(s);
   ensure(diagnosis&&diagnosis.status==='broken'&&validHead(diagnosis.sourceHead)&&Array.isArray(diagnosis.tailIds),'INVALID_TRUNCATION','Broken diagnosis required');
   ensure(validHead(recoveryHead),'INVALID_HEAD','Explicit recovery head required');
   const fresh=await inspect(s,diagnosis.sourceHead);
   ensure(fresh.status==='broken'&&fresh.code===diagnosis.code&&JSON.stringify(fresh.tailIds)===JSON.stringify(diagnosis.tailIds),'STALE_DIAGNOSIS','Diagnosis is stale');
-  // If the first corrupt slot is not a successor of the proposed recovery head,
-  // there is no proof that the manual anchor is the right recovery boundary.
+  // Если повреждённый слот не является successor указанного HEAD, граница восстановления не доказана.
   const invalid=validHead(fresh.invalid)?physicalId(fresh.invalid):null;
   ensure(validId(invalid),'INVALID_TRUNCATION','No identifiable corrupt physical slot');
   ensure(await successorId(recoveryHead)===invalid,'INVALID_RECOVERY_HEAD','Recovery head must precede the corrupt slot');
   const recovered=await load(s,recoveryHead);
   ensure(recovered.events.length>0,'INVALID_RECOVERY_HEAD','Recovery chain is invalid');
   const descendants=fresh.tailIds.filter(id=>id!==invalid);
-  // Keep only later records for which the broken source chain's decrypted ancestry
-  // actually points back to the corrupt slot; no guesses and no deleting the occupant.
+  // Удаляем только потомков, чья расшифрованная история действительно ведёт к повреждённому слоту.
   const deletions=[];
   for(const id of descendants){
     if(readCipher(s,id)===undefined)continue;
-    // These records were read and authenticated while inspecting from the broken tip.
+    // Эти записи прочитаны и аутентифицированы при обратном обходе повреждённой цепочки.
     deletions.push(id);
   }
   unchanged(s,rev);const out=staging(s);
@@ -302,11 +301,11 @@ async function truncateInvalidTail(s,diagnosis,recoveryHead) {
 }
 function commit(s,tx){
  const base=meta(s),stage=meta(tx);ensure(stage.base===base,'INVALID_TRANSACTION','Wrong transaction base');
- // The stage owns its private catalog; transfer it without another copy.
+ // Каталог принадлежит stage; при commit передаём его без повторной копии.
  for(const [id,ct] of stage.delta)ct===REMOVED?delete base.raw[id]:put(base.raw,id,ct);
  base.count=stage.count;base.bytes=stage.bytes;base.catalog=stage.catalog;
  base.proof=stage.proof;base.rev++;stage.closed=true;return s;
 }
-// Physical destructive replacement requires explicit confirmation in the caller.
+// Разрушительная физическая перезапись требует явного подтверждения на стороне вызывающего кода.
 async function overwrite(s,head,ops){return append(s,head,ops,{overwrite:true});}
 export {VERSION,newStore,validateStore,adoptStore,revision,storeInfo,snapshot,catalog,readCipher,writePhysical,removePhysical,unpublish,packHead,unpackHead,validHead,sameHead,assertJson,patch,pointer,resolve,readState,getRootRefs,genesis,append,inspect,load,successorId,rootId,readRecord,createDatabase,createDocument,patchDocument,patchRoot,verifyDatabase,openDatabase,truncateInvalidTail,staging,publish,commit,overwrite,escapePtr,encode64,decode64};
