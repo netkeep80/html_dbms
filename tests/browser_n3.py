@@ -7,12 +7,16 @@ import json
 ROOT=Path(__file__).resolve().parents[1]
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
-    ctx=browser.new_context(accept_downloads=True);network=[]
-    ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) else None)
+    ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
+    ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) and r.url!=probe_url else None)
     ctx.route('http**/*',lambda r:r.abort())
     block_service_workers(ctx,network)
     for kind in ('html','xml'):
-        page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
+        page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
+        def probe(route):
+            probe_frames.append(route.request.frame)
+            route.fulfill(content_type='text/html',body='<script>const c=new MessageChannel();parent.postMessage({kind:"html-dbms-ready"},"*",[c.port2]);parent.postMessage({kind:"html-dbms-rpc",id:901,method:"patch",payload:{operations:[{op:"add",path:"/FORGED",value:true}]}},"*");</script>')
+        page.route(probe_url,probe)
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri());page.wait_for_function('!!globalThis.HTML_DBMS')
         assert page.evaluate('isSecureContext && !!crypto.subtle && HTML_DBMS.VERSION==="HTML_DBMS/5"')
         page.locator('#patch-text').fill('{"a":[1],"b":{"":null},"entry":null}')
@@ -70,13 +74,25 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         before=page.locator('#head').evaluate('e=>e.value')
         page.evaluate("""()=>{const sub=crypto.subtle,original=sub.encrypt;window.gate={};sub.encrypt=async function(...args){const out=await original.apply(this,args);window.gate.entered=true;await new Promise(r=>window.gate.release=r);window.gate.returned=true;return out;};window.restoreEncrypt=()=>{sub.encrypt=original;};}""")
         child.locator('#app').click();page.wait_for_function('window.gate.entered')
-        child.evaluate("()=>{setTimeout(()=>location.replace('about:blank'),0)}")
+        n=len(probe_frames)
+        with page.expect_request(probe_url) as requested:
+            child.evaluate("url=>{setTimeout(()=>location.replace(url),0)}",probe_url)
+        assert requested.value.frame==child
         expect(page.locator('#entry-area iframe')).to_have_count(0)
+        assert len(probe_frames)==n+1 and probe_frames[-1]==child
+        # The replacement session can read the unchanged active head before the old promise finishes.
+        page.locator('#launch-entry').click()
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        expect(children[0].locator('#app')).to_have_text('ready')
         page.evaluate('window.gate.release()');page.wait_for_function('window.gate.returned')
         page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
         page.evaluate('window.restoreEncrypt()')
         assert page.locator('#head').evaluate('e=>e.value')==before
-        assert 'stale' not in json.loads(page.locator('#value').inner_text())
+        assert not {'stale','FORGED'} & json.loads(page.locator('#value').inner_text()).keys()
         # Commit that removes the executable entry must resolve the genuine RPC before revocation.
         page.evaluate("""()=>{window.successHead=null;addEventListener('message',e=>{if(e.data?.kind==='n31-success')window.successHead=e.data.head;});}""")
         # Explicitly launch the replacement after applying it in the host.
@@ -145,6 +161,52 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(page.locator('#current-root')).to_have_text(full['head'])
         page.evaluate('window.restoreDecrypt()')
         assert json.loads(page.locator('#value').inner_text())['secret']=='N3_PRIVATE_SENTINEL_728193'
+        assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
+        # Inert import, duplicate store rejection, external XML declaration rejection.
+        def upload(raw,name):
+            page.locator('#input-html').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'raw':raw,'name':name})
+            page.wait_for_function("document.getElementById('input-html').files.length===0")
+        packed=json.dumps(full,separators=(',',':'))
+        node='<script id="db-store" type="application/json">'+packed+'</script>'
+        upload('<!doctype html><html><body><script>window.evil=true</script><img src="https://n31.invalid/evil">'+node+'</body></html>','inert.html')
+        expect(page.locator('#status')).to_contain_text('БД проверена')
+        assert page.evaluate('typeof window.evil')=='undefined' and page.locator('#db-store').text_content()==''
+        upload('<html><body>'+node+'<template>'+node+'</template></body></html>','duplicate.html')
+        expect(page.locator('#status')).to_contain_text('единственный')
+        upload('<?xml version="1.0"?><!DOCTYPE html SYSTEM "https://n31.invalid/evil"><html xmlns="http://www.w3.org/1999/xhtml">'+node+'</html>','external.xml')
+        expect(page.locator('#status')).to_contain_text('Внешние XML декларации')
+        # Oversize is rejected before reading a File, without allocating a large fixture.
+        page.evaluate("""()=>{const p=Blob.prototype,d=Object.getOwnPropertyDescriptor(p,'size'),original=p.arrayBuffer;window.sizeGate={read:false};Object.defineProperty(p,'size',{configurable:true,get:()=>HTML_DBMS.LIMITS.containerBytes+1});p.arrayBuffer=function(){window.sizeGate.read=true;return original.apply(this,arguments)};window.restoreSize=()=>{Object.defineProperty(p,'size',d);p.arrayBuffer=original;};}""")
+        upload('<html></html>','oversize.html')
+        expect(page.locator('#status')).to_contain_text('RESOURCE_LIMIT')
+        assert not page.evaluate('window.sizeGate.read');page.evaluate('window.restoreSize()')
+        assert page.locator('#current-root').text_content()==full['head']
+        stable=Path(tmp)/f'stable-{kind}.{kind}';download('#save',stable);assert physical(stable,kind)==full
+        # An independent native GCM event with valid address/hash and impossible U is limited, not broken.
+        bad=page.evaluate(r"""async data=>{
+          const b64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+          const p=Uint8Array.from(atob(data.head.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+          const M=new Uint8Array(78);M[0]=1;M.set(p,1);M.set(new TextEncoder().encode('2026-01-01T00:00:00.000Z'),49);new DataView(M.buffer).setUint32(74,0xffffffff);
+          const H=new Uint8Array(await crypto.subtle.digest('SHA-256',M)),id=new Uint8Array(await crypto.subtle.digest('SHA-256',p)).slice(0,16);
+          const key=await crypto.subtle.importKey('raw',H,'AES-GCM',false,['encrypt']),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:id.slice(0,12),tagLength:128},key,M));
+          const head=new Uint8Array(48);head.set(id);head.set(H,16);data.records[b64(id)]=b64(ct);data.head=b64(head);return data;
+        }""",full)
+        def fixture_file(data,name):
+            packed=json.dumps(data,separators=(',',':'))
+            if kind=='xml':packed='<![CDATA['+packed+']]>'
+            path=Path(tmp)/f'{name}-{kind}.{kind}'
+            path.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
+            return path
+        limited=fixture_file(bad,'limited')
+        page.goto(limited.as_uri());expect(page.locator('#status')).to_contain_text('limited: RESOURCE_LIMIT')
+        assert page.locator('#launch-entry').count()==0 and page.locator('#entry-area iframe').count()==0
+        page.locator('#validation-toggle').click();expect(page.locator('#validation-report')).to_contain_text('"status": "limited"')
+        page.locator('#recovery-head').fill(full['head']);before_dialogs=len(dialogs)
+        page.locator('#recover').click();expect(page.locator('#status')).to_contain_text('RECOVERY_DENIED')
+        assert len(dialogs)==before_dialogs
+        limited_saved=Path(tmp)/f'limited-saved-{kind}.{kind}';download('#save',limited_saved);assert physical(limited_saved,kind)==bad
+        page.locator('#head').fill(full['head']);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(full['head'])
+        print('N3.1 NATIVE RESOURCE/INERT IMPORT PASS',kind,flush=True)
         # Approved synthetic cash, actual browser RPC and UI, native crypto.
         import subprocess
         cash=json.loads(subprocess.check_output(['node','-e',"""const {syntheticFixture}=require('./examples/cash/synthetic-pages.cjs'),{createModel}=require('./examples/cash/import-model.cjs'),{entrySource}=require('./examples/cash/entry-source.cjs');const f=syntheticFixture();require('assert/strict').equal(f.sourceSha256,require('./examples/cash/pages-approval.json').fixtureSha256);const {transactions,catalogs}=createModel(f);process.stdout.write(JSON.stringify({entry:{type:'application/javascript',source:entrySource()},transactions,...catalogs}));"""],cwd=ROOT))
