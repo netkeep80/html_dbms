@@ -36,7 +36,12 @@ function instrument(root,output,ref){
    const re=/(['"])\/\* SANDBOX_DOCUMENT \*\/\1/g;assert.equal([...code.matchAll(re)].length,1,'sandbox seam');
    code=code.replace(re,"'/* SANDBOX_DOCUMENT */'");
   }
-  meta.files[file]={sha256:sha(original),coverage:tool.lastFileCoverage(),lines:original.split('\n').length};
+  // Istanbul adds the runtime hash when initializing coverageData, not
+  // to lastFileCoverage(). Bind the report to that exact generated hash.
+  const hash=/\b(?:var|let|const)\s+hash\s*=\s*['"]([a-f0-9]{40})['"]\s*;/.exec(code);
+  assert.ok(hash,'Missing Istanbul runtime hash '+file);
+  const coverage=tool.lastFileCoverage();coverage.hash=hash[1];
+  meta.files[file]={sha256:sha(original),coverage,lines:original.split('\n').length};
   fs.writeFileSync(p,prefix+code+suffix);
  }
  fs.writeFileSync(output,JSON.stringify(meta,null,2));
@@ -76,7 +81,7 @@ function elements(data){
  const result={statements:[],lines:[],functions:[],branches:[]};
  const add=(kind,id,loc,count,group=loc,label='')=>result[kind].push({id,loc,group,label,hit:count>0});
  for(const [k,v] of Object.entries(data.statementMap))add('statements',k,v,data.s[k]);
- for(const [k,v] of Object.entries(data.fnMap))add('functions',k,v.loc,data.f[k],v.loc,v.name);
+ for(const [k,v] of Object.entries(data.fnMap))add('functions',k,v.loc,data.f[k],v.loc,/^\(anonymous_\d+\)$/.test(v.name)?'anonymous':v.name);
  for(const [k,v] of Object.entries(data.branchMap))for(let i=0;i<v.locations.length;i++)add('branches',k+':'+i,v.locations[i],data.b[k][i],v.loc||v.locations[i],v.type+':'+i);
  for(const [k,v] of Object.entries(createFileCoverage(data).getLineCoverage())){const loc={start:{line:Number(k),column:0},end:{line:Number(k),column:0}};add('lines',k,loc,v);}
  return result;
