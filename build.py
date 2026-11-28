@@ -5,8 +5,6 @@ No protocol encoding/serialization, encryption, or runtime JS is changed by this
 from html import escape
 from html.parser import HTMLParser
 import re
-import json
-import subprocess
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -25,6 +23,42 @@ def html_script_safe(code):
     literals; the XML/XHTML output always retains the exact original source.
     """
     return re.sub(r'</script(?=[\s/>])', lambda m: '<\\/'+m.group(0)[2:], code, flags=re.I)
+
+
+
+def replace_once(source, marker, value):
+    if source.count(marker) != 1:
+        raise ValueError('Expected exactly one marker: ' + marker)
+    return source.replace(marker, value)
+
+
+def literal(text):
+    """Многострочный JS template literal, сохраняющий исходный текст как значение."""
+    return '\x60' + text.replace('\\', '\\\\').replace('\x60', '\\\x60').replace('\x24{', '\\\x24{') + '\x60'
+
+
+def compile_sources():
+    """Один ограниченный модульный стык; никакого произвольного JS-компилятора."""
+    read = lambda name: (SOURCE / name).read_text(encoding='utf-8')
+    core = read('core.js')
+    browser = read('browser-core.js')
+    # Явно поддерживаем только фактическую форму двух модулей: один завершающий
+    # export списка имён и один import этого подмножества. При смене формы отказ.
+    exports = re.search(r'^export \{([A-Za-z0-9_,]+)\};\n?\Z', core, re.M)
+    imports = re.search(r"^import \{([A-Za-z0-9_,]+)\} from '\./core\.js';\n", browser, re.M)
+    if not exports or not imports or not set(imports[1].split(',')) <= set(exports[1].split(',')):
+        raise ValueError('Unsupported core module boundary')
+    body = core[:exports.start()]
+    surface = browser[:imports.start()] + browser[imports.end():]
+    core = "(function(){\n'use strict';\n" + body + surface + "\n})();"
+    sandbox = replace_once(read('sandbox.html'), '/* SANDBOX_JS */', read('sandbox.js').rstrip('\n'))
+    app = replace_once(read('app.js'), "'/* SANDBOX_DOCUMENT */'", literal(sandbox))
+    starter = replace_once(read('starter.js'), "'/* STARTER_CSS */'", literal(read('starter.css')))
+    architecture = read('architecture.txt') + '\nЛИЦЕНЗИЯ (оригинал):\n' + (ROOT / 'LICENSE').read_text(encoding='utf-8')
+    if '--' in architecture or architecture.endswith('-'):
+        raise ValueError('Invalid architectural XML comment')
+    template = replace_once(read('index.html'), '<!-- ARCHITECTURE_TEXT -->', '<!--\n' + architecture + '-->')
+    return {'template': template, 'app.js': app.strip(), 'starter.js': starter.strip(), 'core.js': core.strip()}
 
 
 def sources(compiled):
@@ -107,7 +141,7 @@ class XHTMLBuilder(HTMLParser):
 def build():
     # Convert the template BEFORE inserting JS, so HTMLParser never treats
     # JavaScript '<', '&' or literal script-looking strings as HTML syntax.
-    compiled = json.loads(subprocess.check_output(['node', str(ROOT / 'tools/compile.cjs')], cwd=ROOT))
+    compiled = compile_sources()
     source_template = compiled['template']
     parser = XHTMLBuilder()
     parser.feed(source_template)

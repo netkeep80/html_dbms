@@ -1,4 +1,4 @@
-/* Default application template. This source is stored in the newly created root JSON entry. */
+/* Стартовый редактор: его исходный текст сохраняется в entry нового genesis. */
 export async function main(db, mount) {
   const css = document.createElement('style');
   css.textContent = '/* STARTER_CSS */';
@@ -8,6 +8,7 @@ export async function main(db, mount) {
   let current = '';
   const msg=(text,bad=false)=>{$('message').textContent=text;$('message').style.color=bad?'#ffa4a4':'#9bd9b8';};
   const nav = $('document-nav');
+  // Интерфейс читает материализованные JSON через RPC, не владея физическими записями.
   async function draw() {
     const root=await db.read('');
     $('db-title').textContent=root.name||'JSON DB';

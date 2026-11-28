@@ -84,6 +84,27 @@ def store_from_output(kind,text):
     return json.loads(m.group(1))
 
 
+def assert_architecture(kind,text):
+    """Сравниваем фактические script/style/comment после штатного экспорта."""
+    from dual_build import ExtractHTML
+    def extract(kind,source):
+        if kind=='html':
+            parser=ExtractHTML();parser.feed(source);parser.close()
+            return parser.scripts,parser.styles,parser.comments
+        import xml.etree.ElementTree as ET
+        root=ET.fromstring(source,parser=ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)))
+        ns='{http://www.w3.org/1999/xhtml}'
+        return ({n.attrib['id']:n.text or '' for n in root.iter(ns+'script')},
+                [n.text or '' for n in root.iter(ns+'style')],
+                [n.text for n in root.iter() if n.tag is ET.Comment])
+    scripts,styles,comments=extract(kind,text)
+    expected,expected_styles,expected_comments=extract(kind,(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'))
+    assert {k:v for k,v in scripts.items() if k!='db-store'}=={k:v for k,v in expected.items() if k!='db-store'}
+    assert styles==expected_styles
+    assert comments==expected_comments
+    assert any('API ДОВЕРЕННОЙ ОБОЛОЧКИ' in c and 'ЛИЦЕНЗИЯ' in c for c in comments)
+
+
 def scenario(browser,kind,tmp_path):
     page=browser.new_page(accept_downloads=True,viewport={'width':1440,'height':900})
     errors=[];page.on('pageerror',lambda err:errors.append(str(err)))
@@ -119,6 +140,7 @@ def scenario(browser,kind,tmp_path):
     assert saved.suffix==('.xml' if kind=='xml' else '.html')
     saved_text=saved.read_text(encoding='utf8')
     assert 'DECRYPTED_UI_PRIVATE_SENTINEL_742' not in saved_text
+    assert_architecture(kind,saved_text)
     data=store_from_output(kind,saved_text)
     assert data['format']=='HTML_DBMS/4' and len(data['records'])>=3
     assert len(data.get('publicHeads',{}))==1
@@ -164,6 +186,7 @@ def main():
             out=Path(tmp)/('cross.xml' if kind=='xml' else 'cross.html')
             dl.value.save_as(str(out))
             assert store_from_output(kind,out.read_text(encoding='utf8'))==src
+            assert_architecture(kind,out.read_text('utf8'))
             page.close()
         browser.close()
     print('BROWSER DUAL PASS: HTML + XML, real iframe RPC, save/load and byte-identical physical store (INSECURE SHIM)')
