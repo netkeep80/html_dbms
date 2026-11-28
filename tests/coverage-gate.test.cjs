@@ -23,7 +23,7 @@ function run(base,head,oldCases,newCases,options={}){
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'coverage-maps-'));
  try{
   maps(path.join(d,'base'),base,oldCases);maps(path.join(d,'head'),head,newCases,options);
-  const output=path.join(d,'report.json'),r=cp.spawnSync(process.execPath,[tool,'report',path.join(d,'base'),path.join(d,'head'),output],{cwd:root,encoding:'utf8'});
+  const output=path.join(d,'report.json'),r=cp.spawnSync(process.execPath,[options.tool||tool,'report',path.join(d,'base'),path.join(d,'head'),output],{cwd:root,encoding:'utf8'});
   assert.equal(r.status,options.pass?0:1,'case '+(++caseId)+'\n'+r.stdout+'\n'+r.stderr);
   if(options.wrongHash){assert.match(r.stderr,/AssertionError/);return;}
   const report=JSON.parse(fs.readFileSync(output,'utf8'));assert.equal(report.pass,!!options.pass);return report;
@@ -48,6 +48,48 @@ try{
  r=run(base,moved,[[true,true],[false,false]],[[true,true],[false,false]],{missing:true});
  assert.ok(r.modules[files[0]].regressions.some(x=>x.reason==='production module not observed in coverage run'));
  run(base,moved,[[true,true],[false,false]],[[true,true],[false,false]],{wrongHash:true});
+ // A04.1: reproduce the actual old gate on identical deletion-only refs/maps.
+ // The parent spans the deleted line, but no HEAD line is added. Another
+ // implicit else compensates the lost coverage, so ratios alone cannot detect it.
+ const oldTool=path.join(__dirname,'.coverage-a04-old-'+process.pid+'.cjs');
+ fs.writeFileSync(oldTool,cp.execFileSync('git',['show','16a92660ab72e5a1d6e9028327de02da5bb9aa3e:tests/coverage-structural.cjs']));
+ try{
+  const casesA=[[false,true],[true,true]],casesB=[[true,false],[true,true]],all=[[false,false],[true,true]];
+  const multiline='function f(a,b){let x=0;\nif(a){\n// delete inside\nx++;\n}\nif(b)x+=2;\nreturn x;}\nfor(const args of cases)f(...args);\n';
+  const writeAll=s=>{for(const file of files)fs.writeFileSync(path.join(root,file),s);return commit('fixture');};
+  const before=writeAll(multiline),after=writeAll(multiline.replace('// delete inside\n',''));
+  let old=run(before,after,casesA,casesB,{pass:true,tool:oldTool});
+  assert.equal(old.modules[files[0]].metrics.branches.base.covered,old.modules[files[0]].metrics.branches.head.covered);
+  assert.equal(old.modules[files[0]].metrics.branches.changed.total,0);
+  console.log('N49-A04 OLD GATE FALSE PASS',before,after,JSON.stringify(old.modules[files[0]].metrics.branches));
+  r=run(before,after,casesA,casesB);
+  assert.ok(r.modules[files[0]].uncoveredChanged.some(x=>x.kind==='branches'&&x.label==='if:1:implicit'));
+  console.log('N49-A04 FIXED GATE FAIL',before,after,JSON.stringify(r.modules[files[0]].uncoveredChanged));
+  const complete=run(before,after,all,all,{pass:true});
+  for(const mod of Object.values(complete.modules))for(const metric of Object.values(mod.metrics)){
+   assert.equal(metric.head.total,metric.changed.total+metric.unchanged.total);
+  }
+  // Beginning, middle, end of parent range; nested branch; full element deletion.
+  // Delete statements/comments only, never insert a line.
+  for(const [name,src,cut] of [
+   ['begin','function f(a,b){\nlet x=0;\nif(a){\nx++;\n}\nif(b)x+=2;\nreturn x;}\nfor(const args of cases)f(...args);\n','let x=0;\n'],
+   ['middle',multiline,'// delete inside\n'],
+   ['end',multiline.replace('x++;\n}','x++;\n// end\n}'),'// end\n'],
+   ['nested',multiline.replace('x++;','if(b){\n// nested\nx++;\n}'),'// nested\n'],
+   ['whole',multiline,'if(b)x+=2;\n']
+  ]){
+   // The first fixture needs a retained declaration after deletion.
+   const actual=name==='begin'?src.replace('let x=0;\n','// begin\nlet x=0;\n'):src;
+   const remove=name==='begin'?'// begin\n':cut;
+   const b1=writeAll(actual),b2=writeAll(actual.replace(remove,''));
+   const rr=run(b1,b2,[[false,false],[true,true]],[[false,false],[true,true]],{pass:true});
+   for(const mod of Object.values(rr.modules))for(const metric of Object.values(mod.metrics))assert.equal(metric.head.total,metric.changed.total+metric.unchanged.total);
+   assert.ok(Object.values(rr.modules).every(m=>m.metrics.functions.changed.total>0),name+' enclosing function changed');
+  }
+  // Restore the original shifted fixture used for the new-module check below.
+  for(const file of files)fs.writeFileSync(path.join(root,file),'// added\n'+source);
+  commit('restore shifted fixture');
+ }finally{fs.rmSync(oldTool,{force:true});}
  fs.writeFileSync(path.join(root,'src/new.js'),'function uncovered(){return 1;}\n');
  const added=commit('new production');r=run(base,added,[[true,true],[false,false]],[[true,true],[false,false]]);
  assert.deepEqual(r.unmeasuredChanged,['src/new.js']);

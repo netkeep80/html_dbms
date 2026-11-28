@@ -116,16 +116,33 @@ function report(baseDir,headDir,output){
   // Require original source identity; instrumented copies are never shipped.
   for(const m of [base,head])assert.equal(m.files[file].sha256,sha(cp.execFileSync('git',['show',m.ref+':'+file])));
   const item={baselineSha256:old.sha256,headSha256:now.sha256,samples:{base:base.observed[file],head:head.observed[file]},metrics:{},uncoveredChanged:[],regressions:[]};
+  const inverse=new Map([...mapping].map(([o,n])=>[n,o]));
   for(const kind of Object.keys(a)){
-   const selected=b[kind].filter(x=>intersects(x.group,changed)||intersects(x.loc,changed));
+   const prior=new Map();
+   for(const x of a[kind]){
+    const key=elementKey(kind,x),group=prior.get(key)||[];group.push(x);prior.set(key,group);
+   }
+   const selected=[],unchanged=[];
+   for(const x of b[kind]){
+    const loc=translate(x.loc,inverse),group=translate(x.group,inverse);
+    // A HEAD element is unchanged only if its entire location AND parent
+    // map contiguously to BASE and the original structural identity exists.
+    const candidates=loc&&group?prior.get(elementKey(kind,x,loc,group)):undefined;
+    const old=candidates?.find(y=>sig(y.loc,y.group,y.label)===sig(loc,group,x.label));
+    if(old&&!intersects(x.group,changed)&&!intersects(x.loc,changed))unchanged.push({x,old});
+    else selected.push(x);
+   }
+   assert.equal(selected.length+unchanged.length,b[kind].length,'complete HEAD partition');
+
    const oldCount=count(a[kind]),newCount=count(b[kind]),changedCount=count(selected);
-   item.metrics[kind]={base:oldCount,head:newCount,changed:changedCount};
+   item.metrics[kind]={base:oldCount,head:newCount,changed:changedCount,unchanged:count(unchanged.map(v=>v.x))};
+   for(const {x,old} of unchanged)if(old.hit&&!x.hit)item.regressions.push({kind,old,expected:{loc:x.loc,group:x.group},reason:'not hit'});
    for(const x of selected.filter(x=>!x.hit))item.uncoveredChanged.push({kind,...x});
    const index=new Map();for(const x of b[kind]){const key=elementKey(kind,x);if(kind==='branches')assert.ok(!index.has(key),'ambiguous branch identity '+key);index.set(key,x);}
    for(const x of a[kind].filter(x=>x.hit)){
     const loc=translate(x.loc,mapping),group=translate(x.group,mapping);if(!group||kind!=='branches'&&!loc)continue;
     const match=index.get(elementKey(kind,x,loc,group));
-    if(!match||!match.hit)item.regressions.push({kind,old:x,expected:{loc,group},reason:match?'not hit':'no matching unchanged element'});
+    if(!match)item.regressions.push({kind,old:x,expected:{loc,group},reason:'no matching unchanged element'});
    }
    if(newCount.covered*oldCount.total<oldCount.covered*newCount.total)item.regressions.push({kind,reason:'module coverage ratio decreased',base:oldCount,head:newCount});
   }

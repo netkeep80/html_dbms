@@ -118,5 +118,32 @@ function payload(s,h,priorD){
   const p=db.previewText(bidir.stage,0,'new',pos);assert.equal(p.text,exact.slice(p.offset,p.next??exact.length));
  }
  db.cancel(bidir.stage);
+ // A04.2: canonical boundaries independently derived from the exact JSON.
+ // Both old 4096 split and new 4095-grid split; repeated forward/back,
+ // escaped characters, empty/end cases. Test previous REQUEST offsets,
+ // not an externally saved page index supplied to the production code.
+ for(const v of [
+  'x'.repeat(4094)+'😀'+'y'.repeat(4093)+'😀'+'\\\n"'.repeat(5000),
+  'x'.repeat(4093)+'😀'+'y'.repeat(4093)+'😀'+'\\\n"'.repeat(5000),
+  {['😀'+'x'.repeat(4092)]:['',{},[],null,true,1,'😀'.repeat(7000),'\\\n"'.repeat(3000)]},
+  '', '😀'
+ ]){
+  const r=await db.preparePatch(e.s,eh,[{op:'add',path:'/symmetry',value:v}],opts),exact=JSON.stringify(v),pages=[];
+  const boundary=k=>{const p=Math.min(k*4095,exact.length);return p>0&&p<exact.length&&/[\uDC00-\uDFFF]/.test(exact[p])?p-1:p;};
+  let request=0;
+  for(let k=0;;k++){
+   const p=db.previewText(r.stage,0,'new',request),start=boundary(k),end=boundary(k+1);
+   assert.equal(p.offset,start);assert.equal(p.text,exact.slice(start,end));assert.ok(p.text.length<=4096);
+   assert.equal(p.next,end===exact.length?null:end);assert.equal(p.previous,Math.max(0,(k-1)*4095));
+   pages.push(p);if(p.next===null)break;request=p.next;
+  }
+  for(let round=0;round<3;round++){
+   let p=pages.at(-1);
+   for(let k=pages.length-2;k>=0;k--){p=db.previewText(r.stage,0,'new',p.previous);assert.deepEqual(p,pages[k]);}
+   for(let k=1;k<pages.length;k++){p=db.previewText(r.stage,0,'new',p.next);assert.deepEqual(p,pages[k]);}
+  }
+  db.cancel(r.stage);
+ }
+ console.log('N49-A04 NODE UNICODE SYMMETRY PASS');
  console.log('N49 STAGE/PREVIEW WITNESS PASS: six RFC operations, immutable P, ordered effects, Unicode paging, authenticated ciphertext, occupied, stale, resource and counter parity');
 })().catch(e=>{console.error(e);process.exitCode=1;});

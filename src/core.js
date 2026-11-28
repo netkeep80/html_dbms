@@ -297,7 +297,7 @@ function escapePtr(s){return scalar(s).replace(/~/g,'~0').replace(/\//g,'~1');}
 // Preview — локальная, ненормативная часть stage. Ссылки ведут только на
 // неизменяемые значения COW; никакой второй копии S и повторного Patch.
 // Консервативно резервируем даже разделяемые поддеревья и рабочую страницу.
-const PREVIEW_PAGE=4096,PREVIEW_VIEW_RESERVE=16*LIMITS.recordNodes+256*1024;
+const PREVIEW_PAGE=4096,PREVIEW_STRIDE=PREVIEW_PAGE-1,PREVIEW_VIEW_RESERVE=16*LIMITS.recordNodes+256*1024;
 function reservePreview(local,n){
  resource(Number.isSafeInteger(n)&&n>=0,'Preview reservation');
  // Preview существует только после установки local.retained в prepareInternal.
@@ -566,7 +566,7 @@ function previewText(stage,index,field,offset=0,effect=0){
   ensure(Number.isSafeInteger(effect)&&effect>=0&&effect<item.effects.length,'INVALID_PREVIEW','Effect index');
   v=field==='old'?item.effects[effect].oldValue:item.effects[effect].newValue;
  }else throw error('INVALID_PREVIEW','Unknown field');
- if(v===undefined)return {present:false,text:'',offset:0,next:null};
+ if(v===undefined)return {present:false,text:'',offset:0,next:null,previous:0};
  temporary(t.preview.resident,PREVIEW_VIEW_RESERVE);
  let c=t.preview.cursor;
  if(!c||c.value!==v){
@@ -577,16 +577,21 @@ function previewText(stage,index,field,offset=0,effect=0){
  // Для того же значения перемещаемся на расстояние между позициями, не от начала.
  while(offset<c.pos){c.piece=previewStep(c,-1);c.pos-=c.piece.length;}
  while(offset>=c.pos+c.piece.length){
-  if(!previewForward(c))return {present:true,text:'',offset,next:null};
+  if(!previewForward(c))return {present:true,text:'',offset,next:null,previous:Math.max(0,offset-PREVIEW_STRIDE)};
  }
  let text='',start=offset,from=offset-c.pos;
  if(from>0&&low(c.piece.charCodeAt(from))){from--;start--;}
+ // Каноническая сетка 4095 UTF-16: граница сдвигается максимум на одну
+ // позицию влево, если попала между половинами surrogate. Поэтому любая
+ // страница <=4096, а предыдущая граница вычисляется без истории страниц.
+ const grid=Math.floor((start+Number(high(c.piece.charCodeAt(from))))/PREVIEW_STRIDE)*PREVIEW_STRIDE;
+ const limit=grid+PREVIEW_STRIDE,previous=Math.max(0,grid-PREVIEW_STRIDE);
  for(;;){
-  const piece=c.piece;let end=Math.min(piece.length,from+PREVIEW_PAGE-text.length);
+  const piece=c.piece;let end=Math.min(piece.length,from+limit-start-text.length);
   if(end>from&&end<piece.length&&high(piece.charCodeAt(end-1)))end--;
   text+=piece.slice(from,end);
-  if(end<piece.length)return {present:true,text,offset:start,next:c.pos+end};
-  if(!previewForward(c))return {present:true,text,offset:start,next:null};
+  if(end<piece.length)return {present:true,text,offset:start,next:c.pos+end,previous};
+  if(!previewForward(c))return {present:true,text,offset:start,next:null,previous};
   from=0;
  }
 }

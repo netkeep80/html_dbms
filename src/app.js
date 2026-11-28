@@ -55,13 +55,13 @@ function jsonView(parent,label,read,id,collapse){
  const row=makeElement('div');row.className='row';details.appendChild(row);
  const status=appendText(row,'span','');status.className='meta';
  const prev=appendText(row,'button','← Фрагмент','tx-'+id+'-prev'),next=appendText(row,'button','Фрагмент →','tx-'+id+'-next');
- let offset=0,nextOffset=null;
+ let offset=0,nextOffset=null,previousOffset=0;
  function render(){
   const v=read(offset);pre.textContent=v.present?v.text:'(значение отсутствует)';
-  offset=v.offset;nextOffset=v.next;status.textContent=v.present?(v.offset||v.next!==null?'Ограниченный просмотр: позиция '+v.offset+'; '+(v.next!==null?'есть продолжение':'конец JSON'):'Полное JSON-значение'):'Отсутствует (не null)';
+  offset=v.offset;nextOffset=v.next;previousOffset=v.previous;status.textContent=v.present?(v.offset||v.next!==null?'Ограниченный просмотр: позиция '+v.offset+'; '+(v.next!==null?'есть продолжение':'конец JSON'):'Полное JSON-значение'):'Отсутствует (не null)';
   prev.disabled=offset===0;next.disabled=v.next===null;
  }
- prev.onclick=()=>{try{offset=Math.max(0,offset-4096);render();}catch(e){abortPreview(e);}};
+ prev.onclick=()=>{try{offset=previousOffset;render();}catch(e){abortPreview(e);}};
  next.onclick=()=>{try{if(nextOffset!==null){offset=nextOffset;render();}}catch(e){abortPreview(e);}};
  // Закрытое представление не означает пропущенные данные: первый фрагмент
  // уже точен, а summary явно сообщает о доступных деталях.

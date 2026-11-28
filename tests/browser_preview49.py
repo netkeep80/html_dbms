@@ -136,6 +136,32 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         page.locator('#tx-new-0-prev').click()
         assert page.locator('#tx-preview img').count()==0
         page.locator('#tx-cancel').click();expect(page.locator('#status')).to_contain_text('Отменено')
+        # A04.2: the old subtraction of 4096 loses a boundary after a
+        # surrogate-shortened page. Check exact DOM text AND displayed offsets.
+        for v in ['x'*4094+'😀'+'y'*4093+'😀'+'\\\n"'*5000,
+                  'x'*4093+'😀'+'y'*4093+'😀'+'\\\n"'*5000]:
+            prepare(page,[{'op':'add','path':'/symmetry','value':v}])
+            pre=page.locator('#tx-new-0')
+            pre.locator('..').locator('summary').click()
+            prev=page.locator('#tx-new-0-prev');nxt=page.locator('#tx-new-0-next')
+            def fragment():
+                return (pre.text_content(),pre.locator('..').locator('.meta').text_content())
+            pages=[fragment()]
+            assert prev.is_disabled()
+            while nxt.is_enabled():
+                nxt.click();pages.append(fragment())
+            assert json.loads(''.join(p[0] for p in pages))==v
+            assert len(pages)>3 and nxt.is_disabled()
+            for _ in range(3):
+                for expected in pages[-2::-1]:
+                    prev.click();assert fragment()==expected
+                assert prev.is_disabled()
+                for expected in pages[1:]:
+                    nxt.click();assert fragment()==expected
+                assert nxt.is_disabled()
+            page.locator('#tx-cancel').click();expect_cancel(page,h,'Отменено')
+            assert 'symmetry' not in value(page,'#value')
+        print('N49-A04 NATIVE UNICODE SYMMETRY PASS',kind,flush=True)
         # Copy root exposes the whole-source marker, not a fabricated document name.
         prepare(page,[{'op':'copy','from':'','path':'/whole'}])
         expect(page.locator('#tx-preview')).to_contain_text('Источник: весь корень')
