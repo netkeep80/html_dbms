@@ -25,6 +25,10 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: N0 numeric design only — unchanged production and independent oracle
+        run: |
+          git diff --exit-code 6cc2c401e1fe6262cf811ff40e54a4e02b36c733 -- src dist examples build.py package.json package-lock.json LICENSE
+          node tests/numeric47.test.cjs
       - run: node tests/core.test.cjs
       - run: node tests/core-equivalence.test.cjs
       - run: node tests/stability.test.cjs
@@ -77,6 +81,9 @@ jobs:
       - name: Native resource integrity HTML/XML
         if: ${{ !cancelled() }}
         run: .venv/bin/python tests/browser_resource_integrity.py
+      - name: Native numeric baseline witness HTML/XML (N0, not a fix)
+        if: ${{ !cancelled() }}
+        run: .venv/bin/python tests/browser_numeric47.py
       - name: Native UI smoke
         if: ${{ !cancelled() }}
         run: .venv/bin/python tests/browser_smoke.py
