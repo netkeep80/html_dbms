@@ -1,4 +1,4 @@
-/* HTML_DBMS/4 minimal physical shell. All database UI is provided by the JSON entry. */
+/* Системная оболочка HTML_DBMS/4. Прикладной интерфейс определяется JSON entry. */
 (function(){
 'use strict';
 const db=HTML_DBMS, $=id=>document.querySelector('[id="'+id+'"]');
@@ -6,7 +6,7 @@ const XHTML_NS='http://www.w3.org/1999/xhtml';
 const XML_CONTAINER=/\b(?:xml|xhtml\+xml)\b/i.test(document.contentType||'');
 const makeElement=tag=>XML_CONTAINER?document.createElementNS(XHTML_NS,tag):document.createElement(tag);
 function makeOption(label,value){const e=makeElement('option');e.textContent=label;e.value=value;return e;}
-// Export from a pristine template: never copy decrypted application DOM into saved HTML.
+// Экспорт из чистого шаблона: расшифрованный DOM приложения не сохраняется.
 let exportTemplate, templateBytes;
 const STARTER_SOURCE=$('starter-source').textContent,demoNode=$('cash-demo-source'),DEMO_SOURCE=demoNode?JSON.parse(demoNode.textContent):undefined;
 let pendingRpc=0,debugBusy=false;
@@ -51,7 +51,7 @@ function syncCatalog(){
  sel.add(empty);
  for(const name of names)sel.add(makeOption(name,name));
  sel.disabled=names.length===0;
- // The select is an ACTION, not the currently opened database's state.
+ // Выбор в каталоге подставляет HEAD, но не меняет открытую версию.
  sel.value='';
 }
 function selectAlias(alias){
@@ -150,13 +150,15 @@ async function retryOccupied(operation,perform){
 function stagedUpdate(result,previous){
  if(activePublished())db.publish(result.store,publicName,result.rootHead,previous);
  commitStage(result.store);rootHead=result.rootHead;
- // Commit is complete. Presentation failures must not turn a successful write
- // into a rejected RPC or invite the user to repeat an already committed patch.
+ // Commit завершён. Ошибка отображения не должна превращать запись в отказ RPC
+ // или побуждать повторять уже записанный patch.
  try{syncUrl(rootHead);setFields(rootHead);syncCatalog();notice('Изменение записано · новый root: '+format(rootHead)+' · сохраните контейнер.');}
  catch(e){if(location.hash&&location.hash!=='#head='+rootHead)clearEntry();notice('Изменение записано; ошибка интерфейса: '+e.message,true);}
  if(debugVisible()){const c=context();showDebug().catch(e=>{if(current(c)&&debugVisible())notice('Изменение записано; ошибка отладки: '+e.message,true);});}
 }
 async function authorizeWrite(promptText){if(!confirm(promptText+'\nИзменение будет сохранено только в рабочей копии HTML DBMS, не на сервере. Продолжить?'))throw Error('Запись отменена пользователем');}
+// MessagePort принадлежит текущему документу; epoch, HEAD и ревизия проверяются после await.
+// Параметры ограничены JSON-бюджетом, одновременно выполняется не более восьми RPC.
 async function runRpc(message,s){
  needRoot();const c=context();
  const guard=()=>{requireCurrent(c);if(session!==s)throw Error('Сессия entry завершена');};
@@ -223,19 +225,22 @@ async function verifyAnchor(){
  catch(e){if(current(c)){validationOutput({status:e.code==='RESOURCE_LIMIT'?'limited':'failed',code:e.code||'ANCHOR_FAILED',message:e.message});err(e);}}
 }
 const MAX_CONTAINER_BYTES=256*1024*1024;
-function checkSize(bytes){if(bytes>MAX_CONTAINER_BYTES)throw Error('Превышен размер контейнера (256 МиБ)');}
-// Ciphertext and IDs are ASCII; only publication names need an escaping allowance.
-// A conservative six-byte bound per escaped character also covers XML entities.
+function checkSize(bytes){if(bytes>MAX_CONTAINER_BYTES)throw Object.assign(Error('Превышен размер контейнера (256 МиБ)'),{code:'RESOURCE_LIMIT'});}
+// Ciphertext и ID состоят из ASCII; запас на escaping нужен для имён публикаций.
+// Консервативная оценка в шесть байт на экранируемый символ учитывает XML entities.
 function assertFits(candidate){
- const {bytes}=db.storeInfo(candidate),catalog=JSON.stringify(db.catalog(candidate)),encoder=new TextEncoder();
- const extra=encoder.encode(catalog.replace(/[<&>\u2028\u2029]/g,'xxxxxx')).length-encoder.encode(catalog).length;
- checkSize(templateBytes+bytes+extra);
+ const {bytes}=db.storeInfo(candidate);let total=templateBytes+bytes;checkSize(total);
+ // HEAD и ciphertext ASCII; только ключи каталога требуют запаса. Не сериализуем каталог для оценки.
+ for(const name of Object.keys(db.catalog(candidate))){
+  for(let i=0;i<name.length;i++){const c=name.charCodeAt(i);if(c===60||c===38||c===62)total+=5;else if(c===0x2028||c===0x2029)total+=3;}
+  checkSize(total);
+ }
 }
 function commitStage(tx){assertFits(tx);db.commit(store,tx);}
 async function containerText(file){checkSize(file.size);return file.text();}
 function readStoreFromDocument(raw){
- // XML declarations/entities/processing instructions may have external effects.
- // Reject them before parsing, ignoring literal source text in CDATA/comments.
+ // XML declarations/entities/processing instructions могут иметь внешние эффекты.
+ // Запрещаем их до парсинга, исключая буквальный текст внутри CDATA и комментариев.
  const xml=/^\s*(?:<\?xml\b|<html\b[^>]*\bxmlns\s*=)/i.test(raw);
  let scope;
  if(xml){
@@ -246,9 +251,8 @@ function readStoreFromDocument(raw){
   scope=parsed;
  }else{
   if(!/^\s*(?:<!doctype html\s*>|<html(?:\s|>))/i.test(raw))throw Error('Некорректный HTML контейнер');
-  // A template in a detached HTML document has inert template contents:
-  // no custom element activation, scripts, iframe documents or image fetches.
-  // It works even when the owner container is an XML document.
+  // Template отдельного HTML-документа инертен: не активирует custom elements, скрипты,
+  // iframe и загрузку изображений. Это применимо и из XML-контейнера.
   const inert=document.implementation.createHTMLDocument(''),template=inert.createElement('template');
   template.innerHTML=raw;scope=template.content;
  }
@@ -287,18 +291,18 @@ async function copyText(t,label){const c=context();try{await navigator.clipboard
 async function copyHead(){needRoot();await copyText(rootHead,'HEAD открытой версии');}
 async function copyLink(){needRoot();await copyText(accessUrl(rootHead),'Ссылка доступа');}
 async function loadHtml(file){if(!file)return;const c=context(),raw=await containerText(file);if(!current(c))return;const candidate=readStoreFromDocument(raw);assertFits(candidate);clearOpened();store=candidate;syncUrl(null);await openInitial(false);if(store===candidate&&!location.hash&&!$('status').classList.contains('error'))notice('Контейнер загружен. '+(rootHead?'БД открыта.':'Опубликованных БД: '+db.storeInfo(store).published));}
-// Convert the pristine XHTML template to HTML, never the live application DOM.
+// В HTML преобразуется чистый XHTML-шаблон, а не рабочий DOM.
 function htmlSerialize(node){if(node.nodeType===3||node.nodeType===4)return node.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');if(node.nodeType===8)return '<!--'+node.data+'-->';if(node.nodeType!==1)return '';const tag=node.localName;const attrs=Array.from(node.attributes).filter(a=>a.name!=='xmlns').map(a=>' '+a.name+'="'+a.value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'"').join('');const start='<'+tag+attrs+'>';if(/^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(tag))return start;const content=tag==='script'?node.textContent.replace(/<\/script/gi,'<\\/script'):tag==='style'?node.textContent:Array.from(node.childNodes).map(htmlSerialize).join('');return start+content+'</'+tag+'>';}
 function exportDocument(data,asXML=XML_CONTAINER){
   const doc=exportTemplate.cloneNode(true);
   const storeNode=doc.querySelector('#db-store');
-  // DOM textContent is safely serialized by each container's native serializer.
-  // This clone is pristine; no app iframe, debug output or decrypted DOM is copied.
+  // Сериализатор получает textContent физического хранилища в чистой копии;
+  // iframe, вывод диагностики и расшифрованный DOM не попадают в файл.
   storeNode.textContent=JSON.stringify(data).replace(/</g,'\\u003c')
     .replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
   if(asXML){
     const xml='<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(doc);
-    // Defensive reparse: fail closed if XML could not be round-tripped.
+    // Повторный парсинг: некорректный XML не экспортируется.
     const parsed=new DOMParser().parseFromString(xml,'application/xml');
     if(parsed.getElementsByTagName('parsererror').length)throw Error('Экспорт XML некорректен');
     return xml;
@@ -318,7 +322,7 @@ function save(publishSite=false){
 }
 async function init(){
  const node=$('db-store'),candidate=db.parseStore(node.textContent);
- // Adopt once, then discard the original ciphertext before cloning the pristine shell.
+ // Принимаем хранилище один раз и очищаем db-store перед клонированием оболочки.
  node.textContent='';exportTemplate=document.documentElement.cloneNode(true);
  const envelope=asXML=>new Blob([exportDocument({},asXML)]).size-2;
  templateBytes=XML_CONTAINER?Math.max(envelope(true),envelope(false)):envelope(false);

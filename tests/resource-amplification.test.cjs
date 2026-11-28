@@ -72,6 +72,64 @@ async function scaledReplay(){
   throw Error('Cumulative budget never reached');
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
+// Малые лимиты только в отдельном тестовом ESM; production не имеет режима compatibility/scale.
+async function scaled(replacements){
+ const fs=require('node:fs'),path=require('node:path');
+ let source=fs.readFileSync(path.join(__dirname,'../src/core.js'),'utf8');
+ for(const [a,b] of replacements){assert.equal(source.split(a).length,2);source=source.replace(a,b);}
+ return import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+}
+async function aggregateAndAtomic(){
+ const small=await scaled([['stateBytes:8*MiB','stateBytes:256']]);
+ const s=small.newStore(),g=await small.createDatabase(s,'Atomic',{entry:'x'.repeat(180)});small.commit(s,g.store);
+ const before=small.snapshot(s),rev=small.revision(s),info=small.storeInfo(s);
+ const subtle=globalThis.crypto.subtle,encrypt=subtle.encrypt,decrypt=subtle.decrypt;
+ let enc=0,dec=0;subtle.encrypt=function(...args){enc++;return encrypt.apply(this,args);};subtle.decrypt=function(...args){dec++;return decrypt.apply(this,args);};
+ try{
+  await assert.rejects(small.createDocument(s,g.rootHead,'doc',{}),code);
+  assert.equal(enc,1,'child encrypted before second step refusal');assert.equal(dec,0);
+  assert.deepEqual(small.snapshot(s),before);assert.equal(small.revision(s),rev);assert.deepEqual(small.storeInfo(s),info);
+  assert.equal((await small.readState(s,g.rootHead)).entry.length,180);assert.equal(dec,0,'proof lost on refusal');
+  const p=await small.patchRoot(s,g.rootHead,[{op:'replace',path:'/entry',value:null}]);small.commit(s,p.store);
+  const good=await small.createDocument(s,p.rootHead,'doc',{});small.commit(s,good.store);
+  assert.equal((await small.verifyDatabase(s,good.rootHead)).status,'complete');
+ }finally{subtle.encrypt=encrypt;subtle.decrypt=decrypt;}
+ // Положительный move и отказ до вставки с длинным ключом; последующий remove не спасает транзакцию.
+ const seed={a:'x'.repeat(220)},key='b'.repeat(50);
+ assert.deepEqual(small.patch(seed,[{op:'move',from:'/a',path:'/b'}]),{b:seed.a});
+ assert.throws(()=>small.patch(seed,[{op:'move',from:'/a',path:'/'+key},{op:'remove',path:'/'+key}]),code);
+ // Каждая ссылка в каждой версии расходует бюджет, даже если HEAD не менялся.
+ const refs=await scaled([['replayRefs:250000','replayRefs:3']]),rs=refs.newStore(),rg=await refs.createDatabase(rs,'Refs');refs.commit(rs,rg.store);
+ const rd=await refs.createDocument(rs,rg.rootHead,'doc',{});refs.commit(rs,rd.store);
+ let head=rd.rootHead;
+ for(let i=0;i<2;i++){const p=await refs.patchRoot(rs,head,[{op:'add',path:'/n',value:i}]);refs.commit(rs,p.store);head=p.rootHead;}
+ const snap=refs.snapshot(rs),revision=refs.revision(rs);
+ await assert.rejects(refs.patchRoot(rs,head,[{op:'replace',path:'/n',value:3}]),code);
+ assert.deepEqual(refs.snapshot(rs),snap);assert.equal(refs.revision(rs),revision);
+ const raw=db.adoptStore(snap),bad=patchEvent(raw,head,[{op:'replace',path:'/n',value:3}]);
+ await assert.rejects(refs.verifyDatabase(refs.adoptStore(db.snapshot(raw)),bad),code);
+ assert.equal((await refs.verifyDatabase(rs,head)).status,'complete');
+ // Один HEAD под несколькими alias не обходит retained proof.
+ const aliases=await scaled([['proofNodes:250000','proofNodes:20']]),as=aliases.newStore(),ag=await aliases.createDatabase(as,'Aliases');aliases.commit(as,ag.store);
+ const ad=await aliases.createDocument(as,ag.rootHead,'doc',Array(8).fill(0));aliases.commit(as,ad.store);
+ await assert.rejects(aliases.patchRoot(as,ad.rootHead,[{op:'add',path:'/$refs/other',value:ad.documentHead}]),code);
+ const ar=db.adoptStore(aliases.snapshot(as)),ah=patchEvent(ar,ad.rootHead,[{op:'add',path:'/$refs/other',value:ad.documentHead}]);
+ await assert.rejects(aliases.verifyDatabase(aliases.adoptStore(db.snapshot(ar)),ah),code);
+ // Returned stats are not an authority: mutate a public result then use the private proof.
+ console.log('RESOURCE AGGREGATE PASS: second-step refusal after one encrypt, historical repeated refs, shared alias, move, proof retained');
+}
+async function proofIsolation(){
+ const s=db.newStore(),g=await db.createDatabase(s,'Isolation');g.genesis.stats.work=Number.MAX_SAFE_INTEGER;db.commit(s,g.store);
+ const first=await db.patchRoot(s,g.rootHead,[{op:'add',path:'/n',value:1}]);db.commit(s,first.store);
+ const opened=await db.openDatabase(s,first.rootHead);opened.chain.stats.work=Number.MAX_SAFE_INTEGER;
+ opened.chain.state.n=999;
+ const next=await db.patchRoot(s,first.rootHead,[{op:'replace',path:'/n',value:2}]);db.commit(s,next.store);
+ assert.equal((await db.readState(s,next.rootHead)).n,2);
+ const stale=await db.patchRoot(s,next.rootHead,[{op:'replace',path:'/n',value:3}]);
+ const win=await db.patchRoot(s,next.rootHead,[{op:'replace',path:'/n',value:4}]);db.commit(s,win.store);
+ const before=state(s);assert.throws(()=>db.commit(s,stale.store),{code:'STALE_TRANSACTION'});assert.deepEqual(state(s),before);
+ console.log('RESOURCE PROOF ISOLATION PASS: returned counters and state cannot mutate proof; stale commit atomic');
+}
 async function main(){
  // Independent UTF-8 oracle, including malformed surrogate sequences and escaping.
  const values=[null,true,false,0,-0,1e-7,1e21,1.2345,'',' !#[]~\x7f','ascii'.repeat(13000),'\u0000\b\t\n\f\r"\\éЖ😀\ud800\udc00\ud800',{'\udc00😀\n':[null,'é',-123.4]}];
@@ -151,6 +209,8 @@ async function main(){
  await assert.rejects(db.verifyDatabase(detached,badProof),code);
  assert.equal((await db.verifyDatabase(db.adoptStore(db.snapshot(ps)),h)).status,'complete');
  await scaledReplay();
+ await proofIsolation();
+ await aggregateAndAtomic();
  await sizing();
  console.log('RESOURCE REGRESSION PASS: exact UTF8, before-clone controls, transient/work/node/depth limits, atomic write, authenticated limited replay, non-destructive diagnosis, historical proof budget');
 }

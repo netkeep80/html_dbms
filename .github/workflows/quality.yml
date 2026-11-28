@@ -16,11 +16,17 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
+      - name: Production build without Node or npm
+        run: |
+          env PATH='' /usr/bin/python3 build.py
+          git diff --exit-code -- dist/html_dbms.html dist/html_dbms.xml
+          sha256sum dist/html_dbms.html dist/html_dbms.xml
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node tests/core.test.cjs
+      - run: node tests/core-equivalence.test.cjs
       - run: node tests/stability.test.cjs
       - run: node tests/metrics.test.cjs
       - run: node tests/differential.test.cjs
@@ -52,6 +58,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'

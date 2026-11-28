@@ -25,34 +25,19 @@ import browser_stability
 import browser_head_url
 import browser_rpc_session
 
-# The source map is rebuilt only for the coverage report, never shipped.
-# Require exact code identity before attributing mangled functions to source.
+# Identifiers are read directly from the exact production script; no source map.
 SHELL_NAMES=r"""
-const fs=require('node:fs'),acorn=require('acorn'),esbuild=require('esbuild'),assert=require('node:assert/strict');
-const {TraceMap,originalPositionFor}=require('@jridgewell/trace-mapping');
-const input=JSON.parse(fs.readFileSync(0,'utf8'));
-const source=fs.readFileSync('src/app.js','utf8').replace("'/* SANDBOX_DOCUMENT */'",()=>JSON.stringify(input.sandbox));
-const generated=esbuild.transformSync(source,{minify:true,legalComments:'none',charset:'utf8',target:'es2022',loader:'js',format:'iife',sourcemap:'external',sourcefile:'src/app.js'});
-assert.equal(generated.code.trim(),input.code,'Diagnostic source map must match exact shipped code');
-const map=new TraceMap(generated.map),original=[],compiled=[];
-function declarations(source,list){
- const ast=acorn.parse(source,{ecmaVersion:'latest',locations:true});
- function visit(n){
-  if(!n||typeof n!=='object')return;
-  if(n.type==='FunctionDeclaration'&&n.id)list.push(n);
-  for(const v of Object.values(n)){if(Array.isArray(v))v.forEach(visit);else if(v&&typeof v==='object'&&v.type)visit(v);}
- }
- visit(ast);
+const fs=require('node:fs'),acorn=require('acorn'),assert=require('node:assert/strict');
+const input=JSON.parse(fs.readFileSync(0,'utf8')),out={};
+const ast=acorn.parse(input.code,{ecmaVersion:'latest',locations:true});
+function visit(n){
+ if(!n||typeof n!=='object')return;
+ if(n.type==='FunctionDeclaration'&&n.id)out[n.id.name]={name:n.id.name,start:n.start,end:n.end,sourceLine:n.loc.start.line};
+ for(const v of Object.values(n)){if(Array.isArray(v))v.forEach(visit);else if(v&&typeof v==='object'&&v.type)visit(v);}
 }
-declarations(source,original);declarations(input.code,compiled);
-const out={};
-for(const n of compiled){
- const p=originalPositionFor(map,{line:n.id.loc.start.line,column:n.id.loc.start.column});
- const match=original.find(f=>f.id.name===p.name)||original.find(f=>f.id.loc.start.line===p.line&&f.id.loc.start.column<=p.column&&f.id.loc.end.column>=p.column);
- if(match)out[match.id.name]={name:n.id.name,start:n.start,end:n.end,sourceLine:match.loc.start.line};
-}
+visit(ast);
 const critical=['launchSandbox','runRpc','stagedUpdate','commitStage','assertFits','showDebug','verify','verifyStore','verifyAnchor','verifyFile','truncate','readStoreFromDocument','htmlSerialize','exportDocument','save','init'];
-for(const name of critical)assert.ok(out[name],'Missing mapping for '+name);
+for(const name of critical)assert.ok(out[name],'Missing production function '+name);
 console.log(JSON.stringify(Object.fromEntries(critical.map(name=>[name,out[name]]))));
 """
 def source_reports():

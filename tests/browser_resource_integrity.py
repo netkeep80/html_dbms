@@ -93,6 +93,8 @@ def run(context,tmp,kind):
  with page.expect_download() as dl:page.locator('#save').click()
  out=tmp/f'saved-limited.{kind}';dl.value.save_as(out)
  assert store_from_output(kind,out.read_text('utf8'))==bad['data']
+ from browser_dual import assert_architecture
+ assert_architecture(kind,out.read_text('utf8'))
  page.locator('#head').fill(fixture['root']);page.locator('#open-head').click()
  expect(page.locator('.entry-launch')).to_be_visible()
  assert not errors,errors

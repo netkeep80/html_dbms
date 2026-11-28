@@ -76,6 +76,8 @@ def scenario(browser, kind, tmp):
     assert page.locator('#db-store').text_content()==''
     assert save(page,kind,tmp/f'imported.{kind}')==data
     assert save(page,kind,tmp/f'imported-again.{kind}')==data
+    from browser_dual import assert_architecture
+    assert_architecture(kind,(tmp/f'imported-again.{kind}').read_text('utf8'))
     # Check size BEFORE reading the blob without allocating a huge fixture.
     page.evaluate('''()=>{const p=Blob.prototype;window.sizeGate={descriptor:Object.getOwnPropertyDescriptor(p,'size'),text:p.text,read:false};
       Object.defineProperty(p,'size',{configurable:true,get:()=>256*1024*1024+1});

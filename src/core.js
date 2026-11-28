@@ -1,8 +1,9 @@
-/* HTML_DBMS/4 — standalone JSON temporal store. No legacy compatibility. */
+/* HTML_DBMS/4: автономное хранилище версий JSON. Только действующий протокол. */
 const VERSION = 'HTML_DBMS/4';
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', {fatal:true});
 const subtle = globalThis.crypto.subtle;
 const MAX_RECORDS = 200000, MAX_BYTES = 12 * 1024 * 1024, MAX_PATCH = 10000, MAX_DEPTH = 32;
+// Лимиты — политика выполнения /4, не изменение байтового протокола и не квота heap.
 const MiB=1024*1024;
 const LIMITS=Object.freeze({stateBytes:8*MiB,stateNodes:100000,depth:MAX_DEPTH,recordBytes:MAX_BYTES,recordNodes:200000,patchWork:128*MiB,replayWork:1024*MiB,replayBytes:64*MiB,replayNodes:500000,replayEvents:20000,replayRefs:250000,replayRefBytes:32*MiB,proofBytes:32*MiB,proofNodes:250000,aliases:4096,publicHeads:20000,containerBytes:256*MiB,debugBytes:16*MiB,debugNodes:250000});
 const STATE={bytes:LIMITS.stateBytes,nodes:LIMITS.stateNodes,depth:LIMITS.depth},RECORD={bytes:LIMITS.recordBytes,nodes:LIMITS.recordNodes,depth:LIMITS.depth};
@@ -11,6 +12,7 @@ function error(code, message, more={}) { return Object.assign(new Error(message)
 function ensure(ok, code, message) { if (!ok) throw error(code, message); }
 function plain(x) { return x !== null && typeof x === 'object' && !Array.isArray(x) && (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null); }
 function resource(ok,message){ensure(ok,'RESOURCE_LIMIT',message);}
+// Скалярная оценка работы: сериализованные байты и 16 единиц на значение, плюс учёт отдельных операций.
 const units=m=>m.bytes+16*m.nodes;
 function budget(prior){return {work:0,bytes:0,nodes:0,events:0,refs:0,refBytes:0,...prior};}
 function spend(b,n){if(!b)return;resource(b.work+n<=(b.limit??LIMITS.replayWork),'JSON work budget exceeded');if(b.parent)spend(b.parent,n);b.work+=n;}
@@ -22,10 +24,10 @@ function mergeStats(b,a,sign=1){
 }
 function recordCharge(b,bytes,nodes,events=0){if(b)mergeStats(b,{work:bytes+16*nodes,bytes,nodes,events});}
 function sizeCheck(m,limits=STATE){resource(m.bytes<=limits.bytes,'Materialized JSON byte limit exceeded');resource(m.nodes<=limits.nodes,'JSON node limit exceeded');resource(m.depth<=limits.depth,'JSON depth exceeded');}
-// Exact UTF-8 length of JSON.stringify(string), without allocating its escaped form.
+// Точный размер JSON-строки в UTF-8 без выделения экранированной копии.
 function quotedBytes(s,max,b){
  resource(s.length+2<=max,'JSON byte limit exceeded');spend(b,s.length+2);
- // Measured long ASCII payloads need no per-code-unit escaping branch.
+ // Неэкранируемый ASCII измеряется быстрым проходом без посимвольной ветки.
  if(/^[\x20-\x21\x23-\x5b\x5d-\x7f]*$/.test(s))return s.length+2;
  let n=2;for(let i=0;i<s.length;i++){
   const c=s.charCodeAt(i);
@@ -62,7 +64,7 @@ function assertJson(x){measureJson(x);}
 function cloneMeasured(x,m,b){spend(b,units(m));return JSON.parse(JSON.stringify(x));}
 function clone(x,b,limits=STATE){return cloneMeasured(x,measureJson(x,limits,b),b);}
 function cloneOps(ops){if(Array.isArray(ops))ensure(ops.length<=MAX_PATCH,'INVALID_PATCH','Too many patch operations');return clone(ops,undefined,RECORD);}
-// Lexical preflight bounds value count/nesting before JSON.parse; native parser validates syntax.
+// Лексический проход ограничивает число значений и вложенность до JSON.parse; синтаксис проверяет штатный парсер.
 function preflightText(text,b,maxNodes=LIMITS.recordNodes,maxDepth=MAX_DEPTH){
  let nodes=0,depth=0;const white=c=>c===' '||c==='\n'||c==='\r'||c==='\t';
  const node=()=>{resource(++nodes<=maxNodes&&(!b||b.nodes+nodes<=LIMITS.replayNodes),'Record/replay node limit exceeded');};
@@ -88,6 +90,7 @@ function decodeHead(h){ensure(validHead(h),'INVALID_HEAD','Invalid HEAD');return
 function splitHead(head){const bytes=decodeHead(head),idBytes=bytes.subarray(0,16),hashBytes=bytes.subarray(16);return {bytes,idBytes,hashBytes,id:encode64(idBytes)};}
 function unpackHead(head){const {idBytes,hashBytes,id}=splitHead(head);return {idBytes,hashBytes,id,hash:encode64(hashBytes)};}
 function physicalId(h){return splitHead(h).id;}
+// Ключ H = SHA-256 plaintext; адрес = первые 16 байт SHA-256(H или predecessor HEAD).
 async function sha(b){return new Uint8Array(await subtle.digest('SHA-256',b));}
 async function address(bytes){return (await sha(bytes)).subarray(0,16);}
 async function rootId(hash){return encode64(await address(componentBytes(hash,32)));}
@@ -104,8 +107,22 @@ function dataKeys(o){
  ensure(plain(o),'INVALID_JSON','Expected object');
  const keys=Reflect.ownKeys(o);for(const k of keys){const d=Object.getOwnPropertyDescriptor(o,k);ensure(typeof k==='string'&&d.enumerable&&own(d,'value'),'INVALID_JSON','Non-data property');}return keys;
 }
+// Измеряем исходный физический текст без выделения второго UTF-8 буфера.
+function boundedUtf8(text,max){
+ resource(typeof text==='string'&&text.length<=max,'Physical JSON input too large');
+ if(/^[\x00-\x7f]*$/.test(text))return text.length;
+ let bytes=0;
+ for(let i=0;i<text.length;i++){
+  const c=text.charCodeAt(i);
+  if(c<128)bytes++;else if(c<2048)bytes+=2;
+  else if(c>=0xd800&&c<=0xdbff&&text.charCodeAt(i+1)>=0xdc00&&text.charCodeAt(i+1)<=0xdfff){bytes+=4;i++;}
+  else bytes+=3;
+  resource(bytes<=max,'Physical JSON input too large');
+ }
+ return bytes;
+}
 function parseStore(text){
- resource(typeof text==='string'&&text.length<=LIMITS.containerBytes,'Physical JSON input too large');
+ boundedUtf8(text,LIMITS.containerBytes);
  preflightText(text,undefined,MAX_RECORDS+LIMITS.publicHeads+4,2);
  return adoptStore(JSON.parse(text));
 }
@@ -115,8 +132,8 @@ function validateStore(s){
  if(own(s,'publicHeads')){const names=dataKeys(s.publicHeads);resource(names.length<=LIMITS.publicHeads,'Too many published heads');for(const n of names)validPublication(n,s.publicHeads[n]);}
  const ids=dataKeys(s.records);ensure(ids.length<=MAX_RECORDS,'RESOURCE_LIMIT','Too many records');for(const id of ids)validCipher(id,s.records[id]);return s;
 }
-// Only these controlled stores are mutable. External containers are adopted once.
-// Overlay reads are revision-bound; a stale transaction cannot read a mixed snapshot.
+// Только управляемые ядром хранилища допускают мутацию. Внешний снимок принимается один раз.
+// Overlay привязан к ревизии: устаревшая транзакция не читает смешанный снимок.
 const stores=new WeakMap(),REMOVED=Symbol('removed');
 function meta(s){const m=stores.get(s);ensure(m,'UNMANAGED_STORE','Adopt external storage before mutation');ensure(!m.closed&&(!m.base||m.base.rev===m.baseRev),'STALE_TRANSACTION','Store revision changed');return m;}
 function revision(s){return meta(s).rev;}
@@ -149,10 +166,10 @@ function snapshot(s){
  if(m.delta)for(const [id,ct] of m.delta)ct===REMOVED?delete records[id]:put(records,id,ct);
  out.records=records;return out;
 }
-function storeInfo(s){const m=meta(s),header={format:VERSION};if(m.catalog)header.publicHeads=m.catalog;header.records={};return {count:m.count,published:m.catalog?Object.keys(m.catalog).length:0,bytes:encoder.encode(JSON.stringify(header)).length+m.bytes+Math.max(0,m.count-1)};}
+function storeInfo(s){const m=meta(s),header={format:VERSION};if(m.catalog)header.publicHeads=m.catalog;header.records={};return {count:m.count,published:m.catalog?Object.keys(m.catalog).length:0,bytes:measureJson(header,{bytes:LIMITS.containerBytes,nodes:LIMITS.publicHeads+4,depth:2}).bytes+m.bytes+Math.max(0,m.count-1)};}
 function iso(s){return typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)&&!Number.isNaN(Date.parse(s))&&new Date(s).toISOString()===s;}
-// Compact v4 format: genesis = [null,{name,parent,state}], patch = [ISO-time,previousHEAD,RFC6902-operations].
-// Sequence is derived from verified ancestry; it is NEVER serialized.
+// Формат /4: genesis = [null,{name,parent,state}], patch = [ISO-время,previousHEAD,операции RFC 6902].
+// Номер события выводится из проверенной ancestry и не сериализуется.
 function isGenesis(r){return Array.isArray(r)&&r.length===2&&r[0]===null;}
 function validateRecord(r){
  measureJson(r,RECORD);ensure(Array.isArray(r),'INVALID_EVENT','Record must be array');
@@ -189,6 +206,7 @@ function patch(json,ops,parent){
  ensure(Array.isArray(ops)&&ops.length>=1&&ops.length<=MAX_PATCH,'INVALID_PATCH','Patch must contain an operation');
  const b={work:0,limit:LIMITS.patchWork,parent},total=measureJson(json,STATE,b);measureJson(ops,RECORD,b);
  let out=cloneMeasured(json,total,b);
+ // Прогнозируем размер каждого промежуточного результата до копирования или изменения массива.
  function change(tokens,value,m,kind,copy){
   const removing=kind==='remove',replace=kind==='replace';
   if(tokens.length===0){if(removing){out=null;Object.assign(total,{bytes:4,nodes:1});return;}sizeCheck(m);out=copy?cloneMeasured(value,m,b):value;Object.assign(total,m);return;}
@@ -224,14 +242,15 @@ function patch(json,ops,parent){
 }
 function diagnose(e,head,events=[]){if(e?.code==='RESOURCE_LIMIT')return {status:'limited',code:e.code,message:e.message,sourceHead:validHead(head)?head:null};return {status:'broken',code:e.code||'INVALID_CHAIN',message:e.message||String(e),sourceHead:validHead(head)?head:null,tailIds:events.map(x=>physicalId(x.head))};}
 async function inspect(s,head,limit=MAX_RECORDS){return inspectChain(s,head,limit);}
+// Обратный аутентифицированный обход, затем прямой replay; один накопительный бюджет.
 async function inspectChain(s,head,limit=MAX_RECORDS,visit,b=budget()){const start=budget(b);try{if(!stores.has(s))s=adoptStore(s);const revisionAtStart=beginRead(s);ensure(validHead(head),'INVALID_HEAD','Head required');const rev=[],seen=new Set();let h=head,decoded=splitHead(h);while(true){ensure(!seen.has(decoded.id),'CYCLE','Cycle in physical chain');seen.add(decoded.id);ensure(rev.length<limit,'RESOURCE_LIMIT','Chain too long');let r,previous;try{({record:r,previous}=await readDecoded(s,decoded,b));unchanged(s,revisionAtStart);}catch(e){const d=diagnose(e,head,rev);if(d.status==='limited')return d;d.invalid=h;d.tailIds=[decoded.id,...d.tailIds];d.recoveryHead=null;return d;}
  rev.push({head:h,r});if(!previous)break;h=r[1];decoded=previous;}
-const events=rev.reverse();let state=clone(events[0].r[1].state,b);if(visit)visit(state,events[0].head,false);for(let i=1;i<events.length;i++){try{state=patch(state,events[i].r[2],b);}catch(e){const d=diagnose(e,head,events.slice(i));if(d.status==='limited')return d;d.invalid=events[i].head;return d;}if(visit)visit(state,events[i-1].head,true);}
+const events=rev.reverse();let state=clone(events[0].r[1].state,b);if(visit)visit(state,events[0].head,false);for(let i=1;i<events.length;i++){try{state=patch(state,events[i].r[2],b);}catch(e){if(e?.code==='RESOURCE_LIMIT')return diagnose(e,head);const d=diagnose(e,head,events.slice(i));d.invalid=events[i].head;return d;}if(visit)visit(state,events[i-1].head,true);}
 unchanged(s,revisionAtStart);return {status:'complete',chain:{head,genesis:clone(events[0].r[1],undefined,RECORD),state,events,stats:deltaStats(b,start),size:measureJson(state)}};
 }catch(e){return diagnose(e,head);}}
 function diagnosticCost(value,offset=0){
  const m=measureJson(value,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+8});
- // Conservative bound for two-space indentation, including closing lines.
+ // Верхняя оценка отступов pretty JSON, включая закрывающие строки.
  const bytes=m.bytes+(4*(m.depth+offset)+8)*m.nodes;
  resource(bytes<=LIMITS.debugBytes,'Diagnostic output budget exceeded');return {bytes,nodes:m.nodes};
 }
@@ -268,13 +287,13 @@ async function patchRoot(s,head,operations,options={}){
 function pointer(value,path,b){return clone(atPath(value,parts(path)),b);}
 function escapePtr(k){return k.replace(/~/g,'~0').replace(/\//g,'~1');}
 function getRootRefs(root){if(!plain(root))return {};if(!own(root,'$refs'))return {};ensure(plain(root.$refs),'INVALID_ROOT','$refs must be an object');const keys=Object.keys(root.$refs);resource(keys.length<=LIMITS.aliases,'Too many references');for(const k of keys)ensure(k.length>0&&!k.includes('/')&&validHead(root.$refs[k]),'INVALID_ROOT','Invalid $refs: '+k);return root.$refs;}
-// A reference has exactly one field: {$ref:"/local/pointer"} or {$ref:"alias/path"}.
-async function resolve(s,rootHead,currentHead,reference,{maxDepth=16}={}){ensure(validHead(rootHead)&&validHead(currentHead),'INVALID_HEAD','Need root and current heads');if(!stores.has(s))s=adoptStore(s);let ref=clone(reference);const rev=beginRead(s),proof=stores.get(s)?.proof,b=budget();resource(Number.isSafeInteger(maxDepth)&&maxDepth>=0&&maxDepth<=MAX_DEPTH,'Reference depth budget exceeded');const root=await stateFor(s,rootHead,proof,b);const refs=getRootRefs(root);const visited=new Set();let here=currentHead;
- for(let depth=0;depth<maxDepth;depth++){ensure(plain(ref)&&Object.keys(ref).length===1&&typeof ref.$ref==='string','INVALID_REF','Expected {$ref: string}');const source=ref.$ref;let h,p;if(source.startsWith('/')){h=here;p=source;}else{const i=source.indexOf('/');ensure(i>0,'INVALID_REF','External ref must contain /');const name=source.slice(0,i);ensure(own(refs,name),'UNKNOWN_DOCUMENT','Unknown document '+name);h=refs[name];p=source.slice(i);if(p==='/')p='';}
+// Ссылка имеет ровно одно поле: {$ref:"/local/pointer"} или {$ref:"alias/path"}.
+async function resolve(s,rootHead,currentHead,reference,{maxDepth=16}={}){ensure(validHead(rootHead)&&validHead(currentHead),'INVALID_HEAD','Need root and current heads');if(!stores.has(s))s=adoptStore(s);const b=budget();let ref=clone(reference,b);const rev=beginRead(s),proof=stores.get(s)?.proof;resource(Number.isSafeInteger(maxDepth)&&maxDepth>=0&&maxDepth<=MAX_DEPTH,'Reference depth budget exceeded');const root=await stateFor(s,rootHead,proof,b);const refs=getRootRefs(root);const visited=new Set();let here=currentHead;
+ for(let depth=0;depth<maxDepth;depth++){ensure(plain(ref)&&Object.keys(ref).length===1&&typeof ref.$ref==='string','INVALID_REF','Expected {$ref: string}');const source=ref.$ref;mergeStats(b,{work:2*source.length,bytes:0,nodes:0,events:0,refs:1,refBytes:quotedBytes(source,LIMITS.replayRefBytes-b.refBytes,b)+64});let h,p;if(source.startsWith('/')){h=here;p=source;}else{const i=source.indexOf('/');ensure(i>0,'INVALID_REF','External ref must contain /');const name=source.slice(0,i);ensure(own(refs,name),'UNKNOWN_DOCUMENT','Unknown document '+name);h=refs[name];p=source.slice(i);if(p==='/')p='';}
  const signature=h+' '+p;ensure(!visited.has(signature),'REF_CYCLE','Reference cycle');visited.add(signature);const value=pointer(await stateFor(s,h,proof,b),p,b);if(plain(value)&&Object.keys(value).length===1&&own(value,'$ref')){ref=value;here=h;continue;}unchanged(s,rev);return {head:h,pointer:p,value};}
  throw error('REF_DEPTH','Reference resolution depth exceeded');}
-// Proofs never escape the core. A physical write invalidates them; a checked
-// commit installs a proof of the new revision. Independent verification ignores them.
+// Proof не покидает ядро. Физическая мутация отзывает proof; проверенный commit устанавливает новый.
+// Независимый verifier не доверяет кэшу.
 function stateFor(s,head,proof,b){
  if(proof?.head===head)return proof.state;
  if(proof){spend(b,16*proof.children.size);for(const child of proof.children.values())if(child.head===head)return child.state;}
@@ -288,6 +307,7 @@ async function checkedProof(s,head){
 function refCost(refs,b){
  const m=measureJson(refs,STATE,b);resource(m.nodes-1<=LIMITS.aliases,'Too many references');mergeStats(b,{work:64*(m.nodes-1),bytes:0,nodes:0,events:0,refs:m.nodes-1,refBytes:m.bytes});
 }
+// Считаем даже удалённые из корня исторические alias; общие HEAD учитываются консервативно по alias.
 function retain(p,alias,size){
  const bytes=p.bytes+size.bytes+quotedBytes(alias,LIMITS.proofBytes)+64,nodes=p.nodes+size.nodes+1;
  resource(p.count<LIMITS.aliases,'Too many historical aliases');resource(bytes<=LIMITS.proofBytes&&nodes<=LIMITS.proofNodes,'Retained proof budget exceeded');
@@ -321,7 +341,7 @@ function publish(s,alias,newHead,oldHead=null){
 }
 function unpublish(s,alias){const m=meta(s);if(!m.catalog||!own(m.catalog,alias))return;delete m.catalog[alias];if(!Object.keys(m.catalog).length)m.catalog=null;m.rev++;}
 
-async function createDatabase(s,name,{visible=true,entry=null}={}){const tx=staging(s);ensure(!visible||!own(meta(tx).catalog||{},name),'DUPLICATE_DB','DB alias already exists');const root={name,entry:clone(entry),$refs:{}};const g=await genesis(tx,name,root,null);if(visible)publish(tx,name,g.head);refCost(getRootRefs(root),g.stats);meta(tx).proof={head:g.head,state:root,rootStats:g.stats,children:new Map()};return {store:tx,rootHead:g.head,genesis:g};}
+async function createDatabase(s,name,{visible=true,entry=null}={}){const tx=staging(s);ensure(!visible||!own(meta(tx).catalog||{},name),'DUPLICATE_DB','DB alias already exists');const root={name,entry:clone(entry),$refs:{}};const g=await genesis(tx,name,root,null);if(visible)publish(tx,name,g.head);refCost(getRootRefs(root),g.stats);meta(tx).proof={head:g.head,state:root,rootStats:budget(g.stats),children:new Map()};return {store:tx,rootHead:g.head,genesis:g};}
 async function createDocument(s,rootHead,name,initial,alias=null,options={}){
  const state=clone(initial),overwriteRoot=!!options.overwriteRoot,tx=staging(s),proof=await checkedProof(s,rootHead),refs=getRootRefs(proof.state),n=alias||name;
  ensure(typeof n==='string'&&n.length>0&&!n.includes('/')&&!own(refs,n),'DUPLICATE_DOCUMENT','Name already exists');
@@ -339,8 +359,7 @@ async function patchDocument(s,rootHead,alias,operations,options={}){
  await checkChange(tx,proof,r,{alias,head:p.head,state:p.state,previous:refs[alias],stats:p.stats,size:p.size},p.overwritten||r.overwritten);
  return {store:tx,rootHead:r.head,documentHead:p.head};
 }
-// Validate a database snapshot, including the historical references published by its root.
-// The independent verifier checks root history and all historical references.
+// Независимый verifier проверяет всю историю корня и все исторически зарегистрированные ссылки.
 async function verifyCatalog(s){
  if(!stores.has(s))s=adoptStore(s);const rev=revision(s),b=budget(),all=Object.create(null);let bytes=2,nodes=1;
  for(const [alias,head] of Object.entries(catalog(s))){
@@ -356,8 +375,7 @@ async function verifyDatabase(s, rootHead, options={}) {
 async function openDatabase(s,rootHead,options={}) {const {chain,report}=await verifySnapshot(s,rootHead,options);return {chain,report};}
 async function verifySnapshot(s,rootHead,{anchorHead,install=true}={},b=budget()) {
   if(!stores.has(s))s=adoptStore(s);const rev=beginRead(s);
-  // NEVER forget an alias when it disappears from an effective root state.
-  // A removal does not erase earlier references or reset the rollback baseline.
+  // Удаление alias из текущего корня не стирает прежние ссылки и запрет rollback.
   const history=new Map(), warnings=[];
   const checks={rootEvents:0,documents:0,activeDocuments:0,historicalReferences:0,causalOrigins:0};
   function scan(references, beforeHead, introduced) {
@@ -376,9 +394,8 @@ async function verifySnapshot(s,rootHead,{anchorHead,install=true}={},b=budget()
   checks.rootEvents=root.events.length;
   const activeRefs=getRootRefs(root.state),documents={},children=new Map(),loaded=new Map(),rootHeads=new Set(root.events.map(e=>e.head)),retained=proofSize(root.size,children);
   for(const [name,meta] of history){
-    // The most recently referenced head must descend from EVERY earlier head,
-    // including ones removed and subsequently reintroduced. Loading it checks
-    // the entire authenticated child ancestry (genesis, patches, ciphertext).
+    // Последний HEAD alias наследует все ранее зарегистрированные HEAD, даже после удаления и возврата alias.
+    // Загрузка проверяет всю аутентифицированную историю документа.
     const lastHead=meta.heads.at(-1);let child=loaded.get(lastHead);if(!child){child=await loadChain(s,lastHead,undefined,b);loaded.set(lastHead,child);}else mergeStats(b,child.stats);retain(retained,name,child.size);children.set(name,{head:lastHead,state:child.state,stats:child.stats,size:child.size});
     const indices=new Map(child.events.map((e,i)=>[e.head,i]));
     let previousIndex=-1;
@@ -405,30 +422,29 @@ async function verifySnapshot(s,rootHead,{anchorHead,install=true}={},b=budget()
     ensure(index>=0,'ANCHOR_MISMATCH','Trusted HEAD is not in the root ancestry');
     checks.anchorIndex=index;
   }
-  unchanged(s,rev);const proof={head:rootHead,state:clone(root.state),rootStats:root.stats,children};if(install&&stores.has(s))meta(s).proof=proof;return {chain:root,proof,report:{status:'complete',rootHead,checks,documents,warnings}};
+  // Возвращаемая chain доступна вызывающему коду: счётчики proof должны быть отдельным объектом.
+  unchanged(s,rev);const proof={head:rootHead,state:clone(root.state),rootStats:budget(root.stats),children};if(install&&stores.has(s))meta(s).proof=proof;return {chain:root,proof,report:{status:'complete',rootHead,checks,documents,warnings}};
 }
-// Recovery is explicitly destructive. Never remove a physical slot whose contents
-// were overwritten: it might belong to a different branch of history.
+// Восстановление явно разрушительно. Перезаписанный слот может принадлежать другой истории;
+// его содержимое не удаляется.
 async function truncateInvalidTail(s,diagnosis,recoveryHead) {
   const rev=revision(s);
   ensure(diagnosis&&diagnosis.code!=='RESOURCE_LIMIT'&&diagnosis.status==='broken'&&validHead(diagnosis.sourceHead)&&Array.isArray(diagnosis.tailIds),'INVALID_TRUNCATION','Broken diagnosis required');
   ensure(validHead(recoveryHead),'INVALID_HEAD','Explicit recovery head required');
   const fresh=await inspect(s,diagnosis.sourceHead);
   ensure(fresh.status==='broken'&&fresh.code===diagnosis.code&&JSON.stringify(fresh.tailIds)===JSON.stringify(diagnosis.tailIds),'STALE_DIAGNOSIS','Diagnosis is stale');
-  // If the first corrupt slot is not a successor of the proposed recovery head,
-  // there is no proof that the manual anchor is the right recovery boundary.
+  // Если повреждённый слот не successor выбранного recovery HEAD, граница не доказана.
   const invalid=validHead(fresh.invalid)?physicalId(fresh.invalid):null;
   ensure(validId(invalid),'INVALID_TRUNCATION','No identifiable corrupt physical slot');
   ensure(await successorId(recoveryHead)===invalid,'INVALID_RECOVERY_HEAD','Recovery head must precede the corrupt slot');
   const recovered=await load(s,recoveryHead);
   ensure(recovered.events.length>0,'INVALID_RECOVERY_HEAD','Recovery chain is invalid');
   const descendants=fresh.tailIds.filter(id=>id!==invalid);
-  // Keep only later records for which the broken source chain's decrypted ancestry
-  // actually points back to the corrupt slot; no guesses and no deleting the occupant.
+  // Удаляются только доказанные потомки повреждённого слота; occupant остаётся.
   const deletions=[];
   for(const id of descendants){
     if(readCipher(s,id)===undefined)continue;
-    // These records were read and authenticated while inspecting from the broken tip.
+    // Эти записи аутентифицированы при обратном обходе повреждённой цепочки.
     deletions.push(id);
   }
   unchanged(s,rev);const out=staging(s);
@@ -437,11 +453,11 @@ async function truncateInvalidTail(s,diagnosis,recoveryHead) {
 }
 function commit(s,tx){
  const base=meta(s),stage=meta(tx);ensure(stage.base===base,'INVALID_TRANSACTION','Wrong transaction base');
- // The stage owns its private catalog; transfer it without another copy.
+ // Stage владеет каталогом; commit передаёт его без повторной копии.
  for(const [id,ct] of stage.delta)ct===REMOVED?delete base.raw[id]:put(base.raw,id,ct);
  base.count=stage.count;base.bytes=stage.bytes;base.catalog=stage.catalog;
  base.proof=stage.proof;base.rev++;stage.closed=true;return s;
 }
-// Physical destructive replacement requires explicit confirmation in the caller.
+// Разрушительная перезапись требует явного подтверждения вызывающей оболочки.
 async function overwrite(s,head,ops){return append(s,head,ops,{overwrite:true});}
 export {VERSION,LIMITS,measureJson,newStore,validateStore,parseStore,adoptStore,revision,storeInfo,snapshot,catalog,readCipher,writePhysical,removePhysical,unpublish,packHead,unpackHead,validHead,sameHead,assertJson,patch,pointer,resolve,readState,getRootRefs,genesis,append,inspect,debugDatabase,diagnosticText,load,successorId,rootId,readRecord,createDatabase,createDocument,patchDocument,patchRoot,verifyDatabase,verifyCatalog,openDatabase,truncateInvalidTail,staging,publish,commit,overwrite,escapePtr,encode64,decode64};
