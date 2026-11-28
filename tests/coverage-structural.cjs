@@ -1,0 +1,113 @@
+'use strict';
+// Test-only Istanbul: original source locations, no counters in shipped dist.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),cp=require('node:child_process'),assert=require('node:assert/strict');
+if(require.main!==module){
+ const dir=process.env.HDBMS_COVERAGE_NODE;
+ if(dir)process.on('exit',()=>{if(globalThis.__coverage__)fs.writeFileSync(path.join(dir,'node-'+process.pid+'.json'),JSON.stringify(globalThis.__coverage__));});
+ return;
+}
+const {createInstrumenter}=require('istanbul-lib-instrument'),{createFileCoverage}=require('istanbul-lib-coverage');
+const files=['src/core.js','src/browser-core.js','src/app.js','src/sandbox.js'];
+const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
+function instrument(root,output,ref){
+ const meta={ref,files:{}};
+ for(const file of files){
+  const p=path.join(root,file),original=fs.readFileSync(p,'utf8');
+  let input=original,prefix='',suffix='';
+  if(file==='src/core.js'){
+   const m=/^export \{[A-Za-z0-9_,]+\};\n?$/.exec(original.slice(original.lastIndexOf('\nexport ')+1));
+   assert.ok(m&&original.endsWith(m[0]),'core ESM seam');
+   suffix='\n'+m[0];input=original.slice(0,-m[0].length);
+  }else if(file==='src/browser-core.js'){
+   const m=/^import \{[A-Za-z0-9_,]+\} from '\.\/core\.js';\n/m.exec(original);
+   assert.ok(m,'browser seam');prefix=m[0];input=original.slice(0,m.index)+m[0].replace(/[^\n]/g,' ')+original.slice(m.index+m[0].length);
+  }
+  const tool=createInstrumenter({esModules:true,compact:false,preserveComments:true,coverageGlobalScope:'globalThis',coverageGlobalScopeFunc:false});
+  let code=tool.instrumentSync(input,file);
+  if(file==='src/app.js'){
+   const re=/(['"])\/\* SANDBOX_DOCUMENT \*\/\1/g;assert.equal([...code.matchAll(re)].length,1,'sandbox seam');
+   code=code.replace(re,"'/* SANDBOX_DOCUMENT */'");
+  }
+  meta.files[file]={sha256:sha(original),coverage:tool.lastFileCoverage(),lines:original.split('\n').length};
+  fs.writeFileSync(p,prefix+code+suffix);
+ }
+ fs.writeFileSync(output,JSON.stringify(meta,null,2));
+}
+function load(dir){
+ const meta=JSON.parse(fs.readFileSync(path.join(dir,'meta.json'),'utf8')),observed={};
+ for(const name of Object.keys(meta.files))observed[name]=0;
+ for(const file of fs.readdirSync(dir).filter(n=>/^(node-|browser-).*\.json$/.test(n))){
+  const sample=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));
+  for(const [name,data] of Object.entries(sample)){
+   assert.ok(meta.files[name],'unexpected coverage source '+name);
+   const target=meta.files[name].coverage;assert.equal(data.hash,target.hash,'instrumentation hash mismatch');
+   observed[name]++;
+   for(const type of ['s','f','b']){
+    assert.deepEqual(Object.keys(data[type]).sort(),Object.keys(target[type]).sort(),name+' '+type+' IDs');
+    for(const k of Object.keys(target[type])){
+     if(type==='b'){assert.equal(data.b[k].length,target.b[k].length);target.b[k]=target.b[k].map((v,i)=>Math.max(v,data.b[k][i]));}
+     else target[type][k]=Math.max(target[type][k],data[type][k]);
+    }
+   }
+  }
+ }
+ meta.observed=observed;return meta;
+}
+function hunks(base,head,file,oldLines,newLines){
+ const diff=cp.execFileSync('git',['diff','--unified=0',base,head,'--',file],{encoding:'utf8'}),changed=new Set(),mapping=new Map();let o=1,n=1;
+ for(const m of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)){
+  const oc=m[2]===undefined?1:Number(m[2]),nc=m[4]===undefined?1:Number(m[4]),os=Number(m[1])+Number(oc===0),ns=Number(m[3])+Number(nc===0);
+  while(o<os&&n<ns){mapping.set(o++,n++);}assert.equal(o,os);assert.equal(n,ns);
+  for(let i=0;i<nc;i++)changed.add(n+i);
+  o+=oc;n+=nc;
+ }
+ while(o<=oldLines&&n<=newLines)mapping.set(o++,n++);
+ return {changed,mapping};
+}
+function elements(data){
+ const result={statements:[],lines:[],functions:[],branches:[]};
+ const add=(kind,id,loc,count,group=loc,label='')=>result[kind].push({id,loc,group,label,hit:count>0});
+ for(const [k,v] of Object.entries(data.statementMap))add('statements',k,v,data.s[k]);
+ for(const [k,v] of Object.entries(data.fnMap))add('functions',k,v.loc,data.f[k],v.loc,v.name);
+ for(const [k,v] of Object.entries(data.branchMap))for(let i=0;i<v.locations.length;i++)add('branches',k+':'+i,v.locations[i],data.b[k][i],v.loc||v.locations[i],v.type+':'+i);
+ for(const [k,v] of Object.entries(createFileCoverage(data).getLineCoverage())){const loc={start:{line:Number(k),column:0},end:{line:Number(k),column:0}};add('lines',k,loc,v);}
+ return result;
+}
+const count=arr=>({covered:arr.filter(x=>x.hit).length,total:arr.length});
+const intersects=(loc,set)=>{for(let line=loc.start.line;line<=loc.end.line;line++)if(set.has(line))return true;return false;};
+function translate(loc,map){
+ const a=map.get(loc.start.line),b=map.get(loc.end.line);if(!a||!b||b-a!==loc.end.line-loc.start.line)return null;
+ for(let i=loc.start.line;i<=loc.end.line;i++)if(map.get(i)!==a+i-loc.start.line)return null;
+ return {start:{...loc.start,line:a},end:{...loc.end,line:b}};
+}
+const sig=(loc,group,label)=>JSON.stringify([loc,group,label]);
+function report(baseDir,headDir,output){
+ const base=load(baseDir),head=load(headDir),result={base:base.ref,head:head.ref,method:'Istanbul instrumented test-only original JS locations; exact production artifacts verified separately',scope:files,modules:{},pass:true};
+ for(const file of files){
+  const old=base.files[file],now=head.files[file],a=elements(old.coverage),b=elements(now.coverage),{changed,mapping}=hunks(base.ref,head.ref,file,old.lines,now.lines);
+  // Require original source identity; instrumented copies are never shipped.
+  for(const m of [base,head])assert.equal(m.files[file].sha256,sha(cp.execFileSync('git',['show',m.ref+':'+file])));
+  const item={baselineSha256:old.sha256,headSha256:now.sha256,samples:{base:base.observed[file],head:head.observed[file]},metrics:{},uncoveredChanged:[],regressions:[]};
+  for(const kind of Object.keys(a)){
+   const selected=b[kind].filter(x=>intersects(x.group,changed)||intersects(x.loc,changed));
+   const oldCount=count(a[kind]),newCount=count(b[kind]),changedCount=count(selected);
+   item.metrics[kind]={base:oldCount,head:newCount,changed:changedCount};
+   for(const x of selected.filter(x=>!x.hit))item.uncoveredChanged.push({kind,...x});
+   const index=new Map(b[kind].map(x=>[sig(x.loc,x.group,x.label),x]));
+   for(const x of a[kind].filter(x=>x.hit)){
+    const loc=translate(x.loc,mapping),group=translate(x.group,mapping);if(!loc||!group)continue;
+    const match=index.get(sig(loc,group,x.label));
+    if(!match||!match.hit)item.regressions.push({kind,old:x,expected:{loc,group},reason:match?'not hit':'no matching unchanged element'});
+   }
+   if(newCount.covered*oldCount.total<oldCount.covered*newCount.total)item.regressions.push({kind,reason:'module coverage ratio decreased',base:oldCount,head:newCount});
+  }
+  if(!item.samples.base||!item.samples.head)item.regressions.push({reason:'production module not observed in coverage run'});
+  result.modules[file]=item;if(item.uncoveredChanged.length||item.regressions.length)result.pass=false;
+  console.log('STRUCTURAL COVERAGE',file,JSON.stringify(item.metrics),'uncoveredChanged',item.uncoveredChanged.length,'regressions',item.regressions.length);
+ }
+ fs.writeFileSync(output,JSON.stringify(result,null,2));
+ console.log('STRUCTURAL CHANGED CODE GATE',result.pass?'PASS':'FAIL');
+ if(!result.pass)process.exitCode=1;
+}
+const [mode,...args]=process.argv.slice(2);
+if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else throw Error('coverage mode');

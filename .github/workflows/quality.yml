@@ -15,13 +15,6 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
-      - name: Resolve pinned test-only coverage tool lock (draft bootstrap)
-        run: |
-          mkdir "$RUNNER_TEMP/coverage-lock"
-          cp package.json package-lock.json "$RUNNER_TEMP/coverage-lock/"
-          cd "$RUNNER_TEMP/coverage-lock"
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --save-dev --save-exact istanbul-lib-instrument@6.0.3 istanbul-lib-coverage@3.2.2
-          node -e "for(const name of ['package.json','package-lock.json'])console.log('COVERAGE_LOCK_'+name+' '+require('fs').readFileSync(name).toString('base64'))"
       - name: Deterministic Python stdlib build
         run: |
           env PATH='' /usr/bin/python3 build.py
@@ -82,3 +75,28 @@ jobs:
           path: ${{ runner.temp }}/cash-delivery/
           if-no-files-found: error
           retention-days: 90
+  structural-coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Install locked test-only coverage tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare native Chromium for structural coverage
+        run: bash tools/ci-browser.sh
+      - name: Measure baseline and candidate, enforce changed code coverage
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bash tests/coverage-structural.sh "$COVERAGE_BASE"
+      - name: Preserve exact coverage maps and gaps
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: structural-coverage
+          path: ${{ runner.temp }}/structural-coverage/
+          if-no-files-found: error
