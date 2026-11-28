@@ -122,14 +122,15 @@ function report(baseDir,headDir,output){
    for(const x of a[kind]){
     const key=elementKey(kind,x),group=prior.get(key)||[];group.push(x);prior.set(key,group);
    }
-   const selected=[],unchanged=[];
+   const selected=[],unchanged=[],headIdentities=new Map();
+   for(const x of b[kind]){const key=elementKey(kind,x);headIdentities.set(key,(headIdentities.get(key)||0)+1);}
    for(const x of b[kind]){
     const loc=translate(x.loc,inverse),group=translate(x.group,inverse);
     // A HEAD element is unchanged only if its entire location AND parent
     // map contiguously to BASE and the original structural identity exists.
     const candidates=loc&&group?prior.get(elementKey(kind,x,loc,group)):undefined;
-    const old=candidates?.find(y=>sig(y.loc,y.group,y.label)===sig(loc,group,x.label));
-    if(old&&!intersects(x.group,changed)&&!intersects(x.loc,changed))unchanged.push({x,old});
+    const old=candidates?.length===1&&sig(candidates[0].loc,candidates[0].group,candidates[0].label)===sig(loc,group,x.label)?candidates[0]:undefined;
+    if(old&&headIdentities.get(elementKey(kind,x))===1&&!intersects(x.group,changed)&&!intersects(x.loc,changed))unchanged.push({x,old});
     else selected.push(x);
    }
    assert.equal(selected.length+unchanged.length,b[kind].length,'complete HEAD partition');

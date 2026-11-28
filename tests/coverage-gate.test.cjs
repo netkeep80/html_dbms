@@ -82,7 +82,8 @@ try{
    const actual=name==='begin'?src.replace('let x=0;\n','// begin\nlet x=0;\n'):src;
    const remove=name==='begin'?'// begin\n':cut;
    const b1=writeAll(actual),b2=writeAll(actual.replace(remove,''));
-   const rr=run(b1,b2,[[false,false],[true,true]],[[false,false],[true,true]],{pass:true});
+   const full=[[false,false],[false,true],[true,false],[true,true]];
+   const rr=run(b1,b2,full,full,{pass:true});
    for(const mod of Object.values(rr.modules))for(const metric of Object.values(mod.metrics))assert.equal(metric.head.total,metric.changed.total+metric.unchanged.total);
    assert.ok(Object.values(rr.modules).every(m=>m.metrics.functions.changed.total>0),name+' enclosing function changed');
   }
