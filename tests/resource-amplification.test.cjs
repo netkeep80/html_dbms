@@ -130,6 +130,67 @@ async function proofIsolation(){
  const before=state(s);assert.throws(()=>db.commit(s,stale.store),{code:'STALE_TRANSACTION'});assert.deepEqual(state(s),before);
  console.log('RESOURCE PROOF ISOLATION PASS: returned counters and state cannot mutate proof; stale commit atomic');
 }
+// Независимо считаем фактические record bytes/nodes/events на фиксированном допустимом снимке.
+async function individualBudgets(){
+ const s=db.newStore(),g=await db.createDatabase(s,'Budgets');db.commit(s,g.store);
+ const d=await db.createDocument(s,g.rootHead,'doc',{a:1,b:[2,3]});db.commit(s,d.store);
+ const root=(await db.inspect(s,d.rootHead)).chain,child=(await db.inspect(s,d.documentHead)).chain;
+ const events=[...root.events,...child.events],cost=events.reduce((a,e)=>{const m=measure(e.r);return {bytes:a.bytes+m.bytes,nodes:a.nodes+m.nodes,events:a.events+1};},{bytes:0,nodes:0,events:0});
+ const raw=db.snapshot(s);
+ for(const [literal,key] of [['replayBytes:64*MiB','bytes'],['replayNodes:500000','nodes'],['replayEvents:20000','events']]){
+  const name=literal.split(':')[0],limit=cost[key],exact=await scaled([[literal,name+':'+limit]]),es=exact.adoptStore(raw);
+  assert.equal((await exact.verifyDatabase(es,d.rootHead)).status,'complete',name+' exact positive');
+  const before=exact.snapshot(es),rev=exact.revision(es);
+  await assert.rejects(exact.patchRoot(es,d.rootHead,[{op:'add',path:'/n',value:0}]),code);
+  assert.deepEqual(exact.snapshot(es),before);assert.equal(exact.revision(es),rev);
+  const below=await scaled([[literal,name+':'+(limit-1)]]),bs=below.adoptStore(raw);
+  await assert.rejects(below.verifyDatabase(bs,d.rootHead),code);
+  assert.deepEqual(below.snapshot(bs),raw);assert.equal(below.revision(bs),0);
+ }
+ const alias=await scaled([['aliases:4096','aliases:1']]),as=alias.newStore(),ag=await alias.createDatabase(as,'History');alias.commit(as,ag.store);
+ const ad=await alias.createDocument(as,ag.rootHead,'a',{});alias.commit(as,ad.store);
+ const rm=await alias.patchRoot(as,ad.rootHead,[{op:'remove',path:'/$refs/a'}]);alias.commit(as,rm.store);
+ const before=alias.snapshot(as),rev=alias.revision(as);
+ await assert.rejects(alias.createDocument(as,rm.rootHead,'b',{}),code);
+ assert.deepEqual(alias.snapshot(as),before);assert.equal(alias.revision(as),rev);
+ const detached=db.adoptStore(before),newDoc=await db.genesis(detached,'b',{},rm.rootHead);
+ const bad=patchEvent(detached,rm.rootHead,[{op:'add',path:'/$refs/b',value:newDoc.head}]);
+ await assert.rejects(alias.verifyDatabase(alias.adoptStore(db.snapshot(detached)),bad),code);
+ assert.equal((await alias.verifyDatabase(as,rm.rootHead)).status,'complete');
+ console.log('RESOURCE INDIVIDUAL BUDGETS PASS',JSON.stringify(cost),'exact positive and one-below negative bytes/nodes/events; historical alias refusal');
+}
+async function resolveAndDebug(){
+ const s=db.newStore(),g=await db.createDatabase(s,'Resolve');db.commit(s,g.store);
+ const d=await db.createDocument(s,g.rootHead,'doc',{r0:{$ref:'/r1'},r1:{$ref:'/r2'},r2:{done:true}});db.commit(s,d.store);
+ const raw=db.snapshot(s),reference={$ref:'doc/r0'};
+ const cost=['doc/r0','/r1','/r2'].reduce((n,x)=>n+Buffer.byteLength(JSON.stringify(x))+64,0);
+ const exact=await scaled([['replayRefBytes:32*MiB','replayRefBytes:'+cost]]),es=exact.adoptStore(raw);
+ await exact.openDatabase(es,d.rootHead);
+ for(let i=0;i<12;i++){const v=await exact.resolve(es,d.rootHead,d.rootHead,reference);assert.deepEqual(v.value,{done:true});v.value.done=false;}
+ assert.deepEqual(exact.snapshot(es),raw);
+ const below=await scaled([['replayRefBytes:32*MiB','replayRefBytes:'+(cost-1)]]),bs=below.adoptStore(raw);
+ await below.openDatabase(bs,d.rootHead);
+ for(let i=0;i<3;i++)await assert.rejects(below.resolve(bs,d.rootHead,d.rootHead,reference),code);
+ assert.deepEqual(below.snapshot(bs),raw);assert.deepEqual(await below.readState(bs,d.documentHead),{r0:{$ref:'/r1'},r1:{$ref:'/r2'},r2:{done:true}});
+ const debug=await scaled([['debugBytes:16*MiB','debugBytes:4096']]),ds=debug.adoptStore(raw);
+ const big=await db.patchDocument(s,d.rootHead,'doc',[{op:'add',path:'/payload',value:'x'.repeat(4096)}]);db.commit(s,big.store);
+ const bsnap=db.snapshot(s),large=debug.adoptStore(bsnap);
+ const native=JSON.stringify;let serializations=0;JSON.stringify=function(v,...args){if(v&&typeof v==='object'&&Object.hasOwn(v,'rootHead')&&Object.hasOwn(v,'children'))serializations++;return native(v,...args);};
+ try{
+  assert.match(await debug.debugDatabase(ds,g.rootHead),/"rootHead"/);assert.equal(serializations,1);serializations=0;
+  await assert.rejects(debug.debugDatabase(large,big.rootHead),code);assert.equal(serializations,0,'oversized diagnostic reached final serialization');
+  assert.deepEqual(debug.snapshot(large),bsnap);
+ }finally{JSON.stringify=native;}
+ const physical=await scaled([['containerBytes:256*MiB','containerBytes:256']]);
+ const text=native({format:'HTML_DBMS/4',records:{},publicHeads:{['Ж'.repeat(90)]:'A'.repeat(64)}});
+ assert.ok(text.length<256&&Buffer.byteLength(text)>256);
+ const parse=JSON.parse;let calls=0;JSON.parse=function(...args){calls++;return parse.apply(this,args);};
+ try{
+  physical.parseStore('{"format":"HTML_DBMS/4","records":{}}');assert.equal(calls,1);calls=0;
+  assert.throws(()=>physical.parseStore(text),code);assert.equal(calls,0,'oversized UTF-8 reached JSON.parse');
+ }finally{JSON.parse=parse;}
+ console.log('RESOURCE RESOLVE DEBUG PASS',JSON.stringify({refBytes:cost,repeatedCalls:12,limitedCalls:3,debugBytes:4096,physicalUtf8:Buffer.byteLength(text)}));
+}
 async function main(){
  // Independent UTF-8 oracle, including malformed surrogate sequences and escaping.
  const values=[null,true,false,0,-0,1e-7,1e21,1.2345,'',' !#[]~\x7f','ascii'.repeat(13000),'\u0000\b\t\n\f\r"\\éЖ😀\ud800\udc00\ud800',{'\udc00😀\n':[null,'é',-123.4]}];
@@ -211,6 +272,8 @@ async function main(){
  await scaledReplay();
  await proofIsolation();
  await aggregateAndAtomic();
+ await individualBudgets();
+ await resolveAndDebug();
  await sizing();
  console.log('RESOURCE REGRESSION PASS: exact UTF8, before-clone controls, transient/work/node/depth limits, atomic write, authenticated limited replay, non-destructive diagnosis, historical proof budget');
 }
