@@ -1,24 +1,28 @@
 format: repo-guard/requirement-v1
 id: HDBMS-18
 normative: |
-  ### HDBMS-18 — N1/P0 проект единого HTML_DBMS/5 (#47/#57/#59)
-  Нормативный проект docs/protocol-5-design.md включает принятый N0, одно RFC1951 raw DEFLATE представление, hash сжатых bytes до inflate, условную идентичность C, строгий framing/UTF-8/JSON/root/refs, ресурсные бюджеты и недеструктивную диагностику. Production не изменяется до отдельного утверждения. Обязательны внешние независимые fixed-C crypto vectors, cross-runtime strict oracle, native HTML/XML witnesses и синтетические измерения; nonconforming runtime явно блокирует активацию, не fallback. /4 HDBMS-01 сохраняет силу до единого /5, все будущие implementation gates явно перечислены, #47/#57/#59 остаются open. N0 Z/F утверждены; N1/P0 и D подлежат отдельной приёмке. Никаких legacy, #58/#60 implementation или merge.
+  ### HDBMS-18 — N1 проект единого HTML_DBMS/5 (#47/#59)
+  Нормативный проект docs/protocol-5-design.md включает утверждённый N0 Z/F, прежнюю формулу B=UTF8(JSON.stringify(record)), H=SHA256(B), AES-256-GCM(B), прежние ID/IV/tag/HEAD64 и детерминированность для одинакового B и predecessor; строгий UTF-8/Unicode/JSON, запрет повторяющихся декодированных ключей, root/refs, ресурсные инварианты #46 и неразрушительную диагностику. /5 без обязательного или опционального сжатия, дополнительных физических форматов, legacy, fallback или миграторов. #57 закрыта not_planned. Production не изменяется до отдельного утверждения; HDBMS-01 /4 сохраняет силу до единого перехода. Обязательны внешние strict JSON/root witnesses, baseline authenticated defects, независимые fixed-byte crypto witnesses, существующие numeric oracle и native HTML/XML/crypto/resource regression gates. N1 не является реализацией. #47/#59 остаются open, никакого merge или #58/#60 implementation до отдельной приёмки.
 relations:
   - predicates: [documents]
     target: {kind: artifact, path: 'docs/protocol-5-design.md'}
   - predicates: [documents]
     target: {kind: artifact, path: 'docs/numeric-policy-47.md'}
   - predicates: [implemented_by]
-    target: {kind: artifact, path: 'tests/protocol5-stream.cjs'}
-  - predicates: [implemented_by]
     target: {kind: artifact, path: 'tests/protocol5-json-prototype.cjs'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/protocol5-oracle.py'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/protocol5-golden.json'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/protocol5.test.cjs'}
   - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/browser_protocol5.py'}
+    target: {kind: artifact, path: 'tests/numeric47-oracle.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/numeric47.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_numeric47.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/core-equivalence.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_native_crypto.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/resource-amplification.test.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: '.github/workflows/quality.yml'}

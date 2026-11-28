@@ -1,7 +1,7 @@
 'use strict';
-// N1/P0 isolated lexical witness. Not production preflight; final grammar is native JSON.parse.
+// N1 isolated lexical witness. Not production preflight; final grammar is native JSON.parse.
 const {classify,validNumber}=require('./numeric47-prototype.cjs');
-const fail=(code)=>{throw Object.assign(Error(code),{code});};
+const fail=(code,reason)=>{throw Object.assign(Error(reason||code),{code,...(reason?{reason}:{})});};
 const white=c=>c===' '||c==='\t'||c==='\r'||c==='\n';
 function scalar(s){
  for(let i=0;i<s.length;i++){
@@ -30,7 +30,7 @@ function parse(text,{maxBytes=12*1024*1024,maxNodes=200000,maxDepth=32,maxKeys=m
    else value();
    let s;try{s=JSON.parse(text.slice(start,i+1));}catch{fail('INVALID_JSON');}
    if(!scalar(s))fail('INVALID_JSON');
-   if(key){if(scope.keys.has(s))fail('DUPLICATE_KEY');scope.keys.add(s);}
+   if(key){if(scope.keys.has(s))fail('INVALID_JSON','DUPLICATE_KEY');scope.keys.add(s);}
   }else if(c==='{'||c==='['){value();stack.push({kind:c,keys:c==='{'?new Set():null});}
   else if(c==='}'||c===']'){if(stack.pop()?.kind!==(c==='}'?'{':'['))fail('INVALID_JSON');}
   else{
