@@ -38,7 +38,7 @@ function transition(S,D,v,stats={},limit=codec.MAX){
  const nextD=applyDelta(D,v.A);stats.decodes=(stats.decodes||0)+1;
  const B=decode(v.C,nextD,limit,stats);const P=j.parseBytes(B,{maxBytes:limit,maxNodes:600000,maxDepth:32});
  let next;if(v.previous===null){need(S===undefined,'INVALID_EVENT');next=P;}
- else{need(Array.isArray(P)&&P.length>0&&P.length<=10000,'INVALID_PATCH');next=db.patch(S,P);}
+ else{need(Array.isArray(P)&&P.length>0&&P.length<=10000,'INVALID_PATCH');for(const op of P)need(!(op.op==='remove'&&op.path==='')&&!(op.op==='move'&&op.from===''),'INVALID_PATCH');next=db.patch(S,P);}
  j.root(next);return {S:next,D:nextD,bytes:B.length};
 }
 async function replay(records,head,{maxReverse=128*1024*1024,maxForward=128*1024*1024,stats={}}={}){
@@ -54,13 +54,13 @@ async function replay(records,head,{maxReverse=128*1024*1024,maxForward=128*1024
  stats.forwardMs=performance.now()-start;return {head,S,D,reverseBytes:n,forwardBytes:u,events:events.length};
 }
 async function prepare(context,P,stamp='2026-01-01T00:00:00.000Z'){
- const rev=context.rev,prev=context.proof;const stats={headDecode:prev?1:0,decrypt:0,scans:0};
+ const rev=context.rev,prev=context.proof;const stats={headDecode:0,decrypt:0,scans:0};if(!prev)need(Object.keys(context.records).length===0,'INVALID_EVENT');
  // Bounded baseline measurement is conservative for research; future root cap is separate.
  db.assertJson(P);
  function materialized(v){if(typeof v==='number')need(j.validNumber(v),'INVALID_NUMBER');else if(typeof v==='string')need(j.scalar(v),'INVALID_JSON');else if(v!==null&&typeof v==='object')for(const [key,x] of Object.entries(v)){need(j.scalar(key),'INVALID_JSON');materialized(x);}}
  materialized(P);
  const B=new TextEncoder().encode(JSON.stringify(P)),A=delta(prev?.D||empty(),B,stats),D=applyDelta(prev?.D||empty(),A),C=encode(B,D,stats);
- const previous=prev?raw(prev.head):null,M=message(previous,stamp,A,C);
+ const previous=prev?raw(prev.head):null;if(previous)stats.headDecode++;const M=message(previous,stamp,A,C);
  // Validate candidate against exact bytes, reuse stage; this is a research witness,
  // not optimized production writer. Decode here accounts extra local work, not AES decrypt.
  const result=transition(prev?.S,prev?.D||empty(),header(M),{},codec.MAX);

@@ -33,6 +33,9 @@ jobs:
         run: node tests/protocol5.test.cjs
       - name: N2 external codec, two-pass replay, independent oracle and synthetic comparisons
         run: node tests/n2.test.cjs
+      - name: N2 isolated proposed root and codec boundary measurements
+        run: |
+          for case in bytes nodes raw; do node --max-old-space-size=384 tests/n2-resources.cjs "$case"; done
       - run: node tests/core.test.cjs
       - run: node tests/core-equivalence.test.cjs
       - run: node tests/stability.test.cjs

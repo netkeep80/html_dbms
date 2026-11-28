@@ -14,7 +14,7 @@ async function vectorsTest(){
   assert.equal(hex(s.M),v.M);assert.equal(s.sealed.head,v.head);
   assert.deepEqual(s.sealed,r.independentSeal(bytes(v.M),ctx.proof?r.raw(ctx.proof.head):null));
   gold.push({...v,ciphertext:s.sealed.ct,tag:hex(r.raw(s.sealed.ct).slice(-16)),S:s.proof.S});
-  assert.equal(s.stats.sha,2);assert.equal(s.stats.encrypt,1);assert.equal(s.stats.decrypt,0);assert.equal(s.stats.scans,0);
+  assert.equal(s.stats.sha,2);assert.equal(s.stats.encrypt,1);assert.equal(s.stats.decrypt,0);assert.equal(s.stats.scans,0);assert.equal(s.stats.headDecode,ctx.proof?1:0);
   r.commit(ctx,s);const opened=await r.replay(ctx.records,ctx.proof.head);assert.deepEqual(opened.S,ctx.proof.S);assert.equal(hex(opened.D),hex(ctx.proof.D));
  }
  console.log('N2 GOLDEN',JSON.stringify(gold));
@@ -27,7 +27,8 @@ async function vectorsTest(){
  const before=JSON.stringify(ctx),proof=ctx.proof;
  const ops=[{op:'add',path:'/a/-',value:5}],s=await r.prepare(ctx,ops,stamp),t=await r.prepare(ctx,ops,stamp);
  assert.deepEqual(s.sealed,t.sealed);assert.equal(JSON.stringify(ctx),before);assert.equal(ctx.proof,proof); // cancel by discard
- await assert.rejects(r.prepare(ctx,[{op:'replace',path:'',value:null}],stamp),{code:'INVALID_ROOT'});assert.equal(JSON.stringify(ctx),before);
+ await assert.rejects(r.prepare(ctx,[{op:'replace',path:'',value:null}],stamp),{code:'INVALID_ROOT'});
+ await assert.rejects(r.prepare(ctx,[{op:'remove',path:''},{op:'add',path:'',value:{}}],stamp),{code:'INVALID_PATCH'});assert.equal(JSON.stringify(ctx),before);
  r.commit(ctx,s);const committed=JSON.stringify(ctx);assert.throws(()=>r.commit(ctx,t),{code:'STALE_TRANSACTION'});assert.equal(JSON.stringify(ctx),committed);
  // historical open with independent dictionary, overwrite same canonical slot, old head fails
  const old=ctx.proof.head,h=vectors[1].head,at=await r.replay(ctx.records,h),historical={records:ctx.records,rev:ctx.rev,proof:{head:h,S:at.S,D:at.D}};
@@ -114,6 +115,29 @@ function measure(label,payloads){
  console.log('N2 COMPARISON',JSON.stringify({label,events:payloads.length,maxState,maxNodes,maxDepth,sizes}));
  return sizes;
 }
+// Old architecture comparison for synthetic payloads. Split cross-document operation
+// into sequential child operations only for A; that is not an atomic /4 equivalent.
+async function oldBaseline(label,payloads){
+ const s=db.newStore(),g=await db.createDatabase(s,'Synthetic A');db.commit(s,g.store);let h=g.rootHead,S=payloads[0];
+ for(const [name,v] of Object.entries(S)){const t=await db.createDocument(s,h,name,v);db.commit(s,t.store);h=t.rootHead;}
+ const parts=p=>p.slice(1).split('/').map(x=>x.replace(/~1/g,'/').replace(/~0/g,'~'));
+ const val=(x,p)=>parts(p).reduce((v,k)=>v[k],x);
+ for(const ops of payloads.slice(1)){
+  for(const op of ops){
+   const i=op.path.indexOf('/',1),name=parts(op.path)[0],p=i<0?'':op.path.slice(i);
+   let t;
+   if(op.op==='add'&&p===''&&!Object.hasOwn(S,name))t=await db.createDocument(s,h,name,op.value);
+   else if(op.op==='copy')t=await db.patchDocument(s,h,name,[{op:'add',path:p,value:val(S,op.from)}]);
+   else t=await db.patchDocument(s,h,name,[{...op,path:p}]);
+   db.commit(s,t.store);h=t.rootHead;S=db.patch(S,[op]);
+  }
+ }
+ db.publish(s,'Synthetic A',h,g.rootHead);
+ const v=await db.openDatabase(s,h);assert.equal(v.report.status,'complete');
+ for(const [name,child] of Object.entries(v.chain.state.$refs))assert.deepEqual((await db.load(s,child)).state,S[name]);
+ assert.equal(Object.keys(v.chain.state.$refs).length,Object.keys(S).length);
+ console.log('N2 A ACTUAL BASELINE',JSON.stringify({label,records:db.storeInfo(s).count,bytes:db.storeInfo(s).bytes}));
+}
 async function datasets(){
  const {syntheticFixture}=require('../examples/cash/synthetic-pages.cjs'),{createModel,SHEETS}=require('../examples/cash/import-model.cjs');
  const f=syntheticFixture();assert.equal(f.sourceSha256,require('../examples/cash/pages-approval.json').fixtureSha256);
@@ -125,15 +149,15 @@ async function datasets(){
  for(const [name,v] of docs){const p=await db.createDocument(s,h,name,v);db.commit(s,p.store);h=p.rootHead;cash.push([{op:'add',path:'/'+db.escapePtr(name),value:v}]);}
  db.publish(s,'Synthetic',h,g.rootHead);console.log('N2 A ACTUAL BASELINE',JSON.stringify({label:'cash',records:db.storeInfo(s).count,bytes:db.storeInfo(s).bytes}));measure('approved synthetic cash',cash);
  const components=Array.from({length:256},(_,i)=>({id:'demo-'+i,type:['sensor','relay','motor','cable'][i%4],ports:['in','out'],rating:i%5+1,position:{x:i%16,y:i>>4}}));
- measure('synthetic engineering',[{},[{op:'add',path:'/components',value:components}],...Array.from({length:100},(_,i)=>[{op:'replace',path:'/components/'+i+'/rating',value:7}])]);
+ const engineering=[{},[{op:'add',path:'/components',value:components}],...Array.from({length:100},(_,i)=>[{op:'replace',path:'/components/'+i+'/rating',value:7}])];await oldBaseline('synthetic engineering',engineering);measure('synthetic engineering',engineering);
  const long=[{doc:{payload:'x'.repeat(65536),n:0}},...Array.from({length:500},(_,i)=>[{op:'replace',path:'/doc/n',value:i+1}])];
  const ls=db.newStore(),lg=await db.createDatabase(ls,'Long synthetic');db.commit(ls,lg.store);const child=await db.createDocument(ls,lg.rootHead,'doc',long[0].doc);db.commit(ls,child.store);h=child.rootHead;
  for(let i=0;i<500;i++){const p=await db.patchDocument(ls,h,'doc',[{op:'replace',path:'/n',value:i+1}]);db.commit(ls,p.store);h=p.rootHead;}
  console.log('N2 A ACTUAL BASELINE',JSON.stringify({label:'long (genesis and doc separate in A)',records:db.storeInfo(ls).count,bytes:db.storeInfo(ls).bytes}));measure('500 writes',long);
- measure('small documents and interdocument',[{},...Array.from({length:200},(_,i)=>[{op:'add',path:'/doc'+i,value:{type:'Учебный',name:'sensor',settings:{voltage:400}}}]),[{op:'replace',path:'/doc0/settings/voltage',value:380},{op:'copy',from:'/doc0/settings',path:'/doc1/settings'}]]);
+ const small=[{},...Array.from({length:200},(_,i)=>[{op:'add',path:'/doc'+i,value:{type:'Учебный',name:'sensor',settings:{voltage:400}}}]),[{op:'replace',path:'/doc0/settings/voltage',value:380},{op:'copy',from:'/doc0/settings',path:'/doc1/settings'}]];await oldBaseline('small documents (cross-doc split in A)',small);measure('small documents and interdocument',small);
  let seed=6263;const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed>>>0;};const str=Array.from({length:65536},()=>String.fromCharCode(32+random()%95)).join('');
- measure('incompressible JSON proxy',[{random:str}]);
- measure('large diverse Unicode',[{a:str,b:'Учебный 🧪'.repeat(8192)},[{op:'replace',path:'/a',value:str.split('').reverse().join('')}], [{op:'replace',path:'/b',value:'新しい'.repeat(40000)}]]);
+ const randomData=[{random:str}];await oldBaseline('incompressible JSON proxy',randomData);measure('incompressible JSON proxy',randomData);
+ const large=[{a:str,b:'Учебный 🧪'.repeat(8192)},[{op:'replace',path:'/a',value:str.split('').reverse().join('')}], [{op:'replace',path:'/b',value:'新しい'.repeat(40000)}]];await oldBaseline('large diverse Unicode',large);measure('large diverse Unicode',large);
  // Larger codec-only random byte witness; no JSON or production cap claim.
  const randomBytes=new Uint8Array(1024*1024);for(let i=0;i<randomBytes.length;i++)randomBytes[i]=random()&255;
  const incompressible=k.encode(randomBytes);assert.deepEqual(k.decode(incompressible),randomBytes);
