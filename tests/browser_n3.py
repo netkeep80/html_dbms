@@ -36,7 +36,12 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         page.locator('#patch-text').fill(json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':code}}]))
         page.locator('#apply-patch').click();page.locator('#launch-entry').wait_for();assert page.locator('iframe').count()==0
         page.locator('#launch-entry').click();page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
-        iframe=page.locator('#entry-area iframe').element_handle();f=iframe.content_frame();assert f is not None
+        for _ in range(200):
+            children=[f for f in page.frames if f!=page.main_frame and not f.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1,[(f.url,f.name) for f in page.frames]
+        f=children[0]
         f.wait_for_function("document.getElementById('app')?.textContent.includes('blocked')")
         v=json.loads(f.locator('#app').inner_text());assert v['keys']==['getHead','patch','read'] and v['blocked'] and v['v']==[1,2]
         assert json.loads(page.locator('#value').inner_text())['a']==[1,2,3]

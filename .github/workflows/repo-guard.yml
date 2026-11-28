@@ -15,3 +15,8 @@ jobs:
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
+      - name: Explain causal diagnostics on failure
+        if: failure()
+        run: |
+          node "$RUNNER_WORKSPACE/../_actions/netkeep80/repo-guard/74db97791e6da8a75287164f0d0b41579108f114/dist/repo-guard.mjs" --repo-root "$GITHUB_WORKSPACE" check --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.event.pull_request.head.sha }}" --format json > /tmp/rg-diagnostic.json || true
+          python3 -c 'import json; r=json.load(open("/tmp/rg-diagnostic.json")); print(json.dumps(r.get("diagnostics"),ensure_ascii=False,indent=2))'
