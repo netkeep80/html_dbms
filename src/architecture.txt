@@ -1,0 +1,141 @@
+HTML DBMS 4.0.0 / протокол HTML_DBMS/4
+Происхождение: netkeep80/html_dbms, исходная реализация /4; архитектурная открытость #55.
+Лицензия: Unlicense, полный оригинальный текст приведён ниже.
+
+АРХИТЕКТУРА И ГРАНИЦЫ ДОВЕРИЯ
+Один автономный контейнер: HTML либо XML с XHTML namespace. Внутри есть системная
+оболочка app-source, ядро core-source, стартовая программа starter-source, вложенный
+sandbox bootstrap и физический JSON db-store. Ядро не зависит от DOM и npm.
+Оболочка принимает инертный снимок, открывает HEAD, управляет правами и сериализацией.
+Прикладной entry есть JSON-значение или ссылка; программа имеет type application/javascript,
+source (ESM-текст), export (имя функции, по умолчанию main). Она получает только RPC и mount.
+Встроенный неизменённый starter и специально доверенный demo имеют право автозапуска;
+произвольная программа требует команды. Это не доказательство универсальной изоляции.
+Оболочка доверенная, iframe sandbox allow-scripts без общего origin; CSP запрещает connect,
+формы, внешние скрипты и вложенные frame. Одноразовый handshake передаёт MessagePort,
+права связаны с документом, epoch, HEAD и ревизией; навигация отзывает порт.
+Browser API виден доверенной оболочке, но не предоставляется entry напрямую.
+
+ФИЗИЧЕСКИЙ ФОРМАТ И МАТЕМАТИКА
+db-store = {"format":"HTML_DBMS/4","publicHeads":{...},"records":{...}}.
+publicHeads необязателен: имя -> HEAD; это каталог публикаций, не ACL.
+records: canonical Base64url(ID из 16 байт) -> canonical Base64url(ciphertext || GCM tag).
+Все Base64url без padding, алфавит A-Z a-z 0-9 _ и дефис, нулевые остаточные биты.
+HEAD = Base64url(ID[16] || H[32]), 48 байт, ровно 64 ASCII символа.
+Genesis = [null,{"name":имя,"parent":null или HEAD,"state":JSON}].
+Patch = [timestamp, previousHEAD, operations]; timestamp UTC ISO с миллисекундами,
+operations = непустой массив RFC 6902, пути RFC 6901. seq не хранится.
+P = UTF-8(JSON.stringify(record)); H = SHA-256(P).
+ID genesis = SHA-256(H)[0:16]; ID patch = SHA-256(decode64(previousHEAD))[0:16].
+AES-256-GCM: raw key H, IV = ID[0:12], tag 128 бит, без additionalData.
+Результат Web Crypto encrypt (ciphertext и tag) кодируется Base64url.
+При чтении HEAD декодируется один раз; по ID извлекается ciphertext, GCM проверяет tag,
+затем SHA-256 plaintext сравнивается с H побайтно. UTF-8 fatal decode, JSON.parse,
+проверка структуры записи, пересчёт ID из H или predecessor и сравнение ID.
+Движение назад по predecessor до genesis с обнаружением отсутствия, цикла и лимита;
+затем прямое применение patch для получения состояния. Позиции событий выводятся
+из цепочки. Замена canonical successor физически возможна: другой HEAD может
+перестать открываться, потомки не переписываются и не удаляются автоматически.
+HEAD должен быть известен извне, чтобы обнаружить подмену выбранной истории.
+SHA-256 plaintext как ключ допускает офлайн-подбор предсказуемых данных;
+HEAD раскрывает ключ, каталог не является авторизацией, timestamp не доверенная метка времени.
+Нет подписи автора, внешнего консенсуса, гарантии полноты всех возможных историй.
+
+ЛОГИЧЕСКИЕ ДОКУМЕНТЫ И ПРОВЕРКА
+Корень новой БД: {name,entry,$refs:{}}. $refs отображает alias в HEAD цепочки.
+Локальная ссылка {"$ref":"/path"} применяет JSON Pointer к текущему документу;
+{"$ref":"alias/path"} использует каталог выбранной версии корня; alias/ означает весь документ.
+Рекурсивное разрешение только одно-полевых объектов; цикл, отсутствующий путь,
+неизвестный alias и глубина дают отказ. Независимый verifier обходит корневую цепочку,
+собирает исторические $refs, для каждого alias проверяет последнюю дочернюю цепь
+и неубывание позиции всех прежде зарегистрированных HEAD даже после удаления alias.
+Genesis.parent хранит контекст создания; несовпадение origin в оговорённых случаях
+даёт warnings, а не обязательный отказ. Доверенный anchorHead должен входить в ancestry.
+Низкоуровневый inspect возвращает complete/chain либо broken/diagnosis;
+не следует трактовать любой отказ как криптографическое доказательство повреждения.
+
+ТРАНЗАКЦИИ
+adoptStore проверяет и копирует внешнее хранилище, возвращает непрозрачный handle.
+WeakMap хранит закрытые records, catalog, revision, proof. Stage есть overlay дельты
+физических слотов, частный каталог, привязка к base revision. Nested stage запрещён.
+Обычная запись создаёт stage, проверяет patch и исторические зависимости до commit.
+Создание/изменение child одновременно добавляет/заменяет его HEAD в root.$refs;
+оба события фиксируются одним commit. При отказе stage отбрасывается.
+Proof: проверенный root HEAD/state и последние HEAD/state всех исторических alias.
+Свободный append проверяется инкрементально; overwrite требует полного verifier.
+Физическая мутация отзывает proof. Независимый verifier не доверяет старому proof.
+Commit проверяет identity base и актуальность ревизии, переносит delta/catalog/proof,
+увеличивает revision и закрывает stage. Сам commit не является verifier произвольной stage.
+Каталог публикаций обновляет вызывающая оболочка в той же stage, используя oldHead CAS.
+Файл на диске не меняется до явного сохранения новой копии.
+
+API ДОВЕРЕННОЙ ОБОЛОЧКИ (globalThis.HTML_DBMS)
+Аргумент s: управляемый handle для мутаций; проверки/чтения могут принять raw snapshot
+с последующим adopt. HEAD всегда 64-символьная строка; JSON передаётся значениями.
+Promise-операции помечены async. Ошибки ядра Error.code, иногда diagnosis/phase/id.
+VERSION: строка протокола.
+validateStore(raw): проверяет структуру и canonical ciphertext, возвращает raw, не доказывает историю.
+adoptStore(raw): handle после структурной проверки; snapshot(s): отдельный physical JSON.
+catalog(s): копия публичных имён; revision(s): номер ревизии; storeInfo(s): {count,published,bytes}.
+assertJson(value): проверяет допустимость JSON, возвращает undefined либо выбрасывает ошибку.
+validHead(h): boolean; sameHead(a,b): boolean, строгое равенство корректных HEAD.
+getRootRefs(root): объект $refs или {}, проверяет alias и HEAD.
+async createDatabase(s,name,{visible=true,entry=null}={}): {store:stage,rootHead,genesis};
+создаёт корень, при visible добавляет публикацию; дубликат имени отклоняется.
+async createDocument(s,rootHead,name,initial,alias=null,options={}):
+{store:stage,rootHead,documentHead}, создаёт child и root patch; overwriteRoot явно.
+async patchRoot(s,head,operations,options={}): {store:stage,rootHead};
+options overwrite, timestamp; проверяет изменение root и исторические ссылки.
+async patchDocument(s,rootHead,alias,operations,options={}):
+{store:stage,rootHead,documentHead}; options overwriteChild/overwriteRoot.
+Ошибки patch, ссылки, занятого слота и устаревшей ревизии не коммитят stage.
+async readState(s,head): независимая копия материализованного JSON; async resolve(s,rootHead,
+currentHead,reference,{maxDepth=16}={}): {head,pointer,value}.
+async inspect(s,head,limit=200000): диагностика одной цепочки; complete содержит chain.
+async openDatabase(s,rootHead,{anchorHead}={}): {chain,report}, устанавливает проверенный proof.
+async verifyDatabase(s,rootHead,options={}): report {status,rootHead,checks,documents,warnings}.
+chain = {head,genesis,state,events}; events содержат {head,r}, от genesis к tip.
+staging(s): новая stage; publish(s,alias,newHead,oldHead=null): меняет каталог,
+unpublish(s,alias): удаляет публикацию, не records. Эти методы возвращают undefined.
+commit(s,tx): s, применяет актуальную stage; ошибочная или устаревшая stage отклоняется.
+async truncateInvalidTail(s,diagnosis,recoveryHead): {store:stage,recoveryHead,deletedIds,keptInvalidSlot}.
+Разрушительная операция: заново проверяет diagnosis и successor recoveryHead;
+удаляет только доказанных потомков, сохраняет occupant повреждённого слота.
+Требуется явное решение владельца; ядро не является политикой пользовательского подтверждения.
+Физические функции genesis/append/writePhysical/removePhysical/overwrite и вспомогательные
+функции кодирования остаются внутренними, не расширяют глобальный browser API.
+
+RPC НЕДОВЕРЕННОЙ ПРОГРАММЫ
+Все четыре операции возвращают Promise, ошибки RPC отклоняют Promise.
+read(ref=''): корень для пустой строки, иначе разрешённое значение ссылки.
+getHead(): открытый корневой HEAD. patch(document,operations): {rootHead};
+document='' означает root, иначе alias. createDocument(name,state): {rootHead,documentHead}.
+Оболочка проверяет параметры, активный контекст и спрашивает подтверждение записи;
+занятый successor требует отдельного решения. Физический overwrite/commit/export не входят в RPC.
+Ошибка отображения после успешного commit не должна представляться как отказ записи.
+
+ОТКАЗЫ И ПРЕДЕЛЫ РЕАЛИЗАЦИИ
+Максимум 200000 records и длина цепочки; 12 МиБ plaintext записи и 16 байт tag;
+10000 операций в patch; глубина JSON 32 (проверка рекурсивных значений);
+по умолчанию глубина ссылок 16; оболочка 256 МиБ контейнера, максимум 10000 template.
+Эти пределы не являются общей гарантией RAM/CPU или точной десятичной арифметики:
+Number конечный IEEE754, JSON.parse может округлять. В частности, лимит отдельной записи
+не ограничивает суммарное amplification материализованного JSON; #46 отдельная работа.
+RESOURCE_LIMIT, INVALID_JSON/PATCH/POINTER/HEAD, MISSING_RECORD, INVALID_GCM,
+HASH_MISMATCH, ADDRESS_MISMATCH, REFERENCE_ROLLBACK, SUCCESSOR_OCCUPIED,
+STALE_TRANSACTION и другие коды описаны в местах проверок. В данной версии inspect
+может классифицировать ресурсный отказ как broken; это не доказательство порчи.
+Публикация скрывает/открывает HEAD без удаления физической истории.
+Импорт читает только db-store через инертный HTML template или XML DOMParser,
+запрещает DTD/entities/внешние PI, не исполняет импортированную оболочку.
+Экспорт клонирует чистый собственный шаблон, заменяет только db-store, сохраняет
+исходники и эту документацию. Расшифрованный DOM, ввод, debug и iframe не экспортируются.
+XML использует XHTML namespace, CDATA/escaping; HTML raw-text script защищён от
+преждевременного закрытия. Никакого старого протокола, миграции, альтернативной сборки.
+
+СТАНДАРТЫ И СРЕДА
+ECMAScript (JSON, Promise, Map, WeakMap, typed arrays, ESM/dynamic import), UTF-8,
+RFC 4648 Base64url, SHA-256, AES-GCM, RFC 6901/6902, Web Crypto API в secure context,
+HTML, XML/XHTML, DOM, DOMParser, XMLSerializer, MessageChannel/MessagePort,
+sandbox iframe/srcdoc, CSP, Blob и URL, browser file input/download, history/location.
+Сеть для штатной работы не нужна. Будущая исполнимость browser API не обещается.
