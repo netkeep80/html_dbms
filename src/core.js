@@ -348,7 +348,7 @@ function eventApply(prior,D,v,B,parsed,bytesM){
 }
 async function authenticated(s,head,remaining,rev){
  const d=splitHead(head),ct=readCipher(s,d.id);ensure(ct!==undefined,'MISSING_RECORD','Missing physical slot '+d.id);validCipher(d.id,ct);
- const len=Math.floor(ct.length*3/4);resource(len-16<=remaining&&len<=MAXCT,'Reverse byte budget');temporary(len,2*ct.length,len-16);
+ const len=Math.floor(ct.length*3/4);resource(len-16<=remaining&&len<=MAXCT,'Reverse byte budget');temporary(LIMITS.reverseBytes-remaining,len,2*ct.length,len-16);
  const cipher=decodeBytes(ct),key=await subtle.importKey('raw',d.hashBytes,'AES-GCM',false,['decrypt']);instrument('decrypt');let M;
  try{M=new Uint8Array(await subtle.decrypt({name:'AES-GCM',iv:d.idBytes.subarray(0,12),tagLength:128},key,cipher));}catch{unchanged(s,rev);throw error('INVALID_GCM','Authentication failed');}
  unchanged(s,rev);ensure(sameBytes(await sha(M),d.hashBytes),'HASH_MISMATCH','Wrong hash of M');unchanged(s,rev);
@@ -390,7 +390,7 @@ function currentProof(s,head){const m=meta(s),p=m.proof;ensure(p&&p.head===head&
 function readState(s,head,pointer=''){const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
 async function debugDatabase(s,head){const v=await detached(s,head,{debug:true});return JSON.stringify(v.report.status==='complete'?{...v.report,records:v.details}:v.report,null,2);}
-async function prepare(s,head,payload,{timestamp=new Date().toISOString(),overwrite=false,publish=false}={}){
+async function prepare(s,head,payload,{timestamp=new Date().toISOString(),publish=false}={}){
  const m=meta(s),rev=m.rev,prior=head===null?null:currentProof(s,head);
  if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
@@ -399,21 +399,24 @@ async function prepare(s,head,payload,{timestamp=new Date().toISOString(),overwr
  const B=encoder.encode(JSON.stringify(payload)),p=strictBytes(B),oldD=prior?.D||empty();
  const work={limit:LIMITS.encodeWork},A=dictionaryDelta(oldD,B,work),D=applyDelta(oldD,A);
  temporary(prior?.size.bytes||0,2*B.length,4+B.length+Math.ceil(B.length/128),2*W,32768);
- const C=compress(B,D,work),prev=prior?decodeHead(head):null,M=message(prev,timestamp,A,C);
+ const C=compress(B,D,work),prev=prior?decodeHead(head):null;
+ temporary(prior?.size.bytes||0,B.length,4+B.length+Math.ceil(B.length/128),C.length+138,2*W);
+ const M=message(prev,timestamp,A,C);
  const next=eventApply(prior,D,{previous:prev,A,C},B,p,M.length);
  temporary(prior?.size.bytes||0,next.size.bytes,B.length,C.byteLength,M.length,MAXCT< M.length+16?MAXCT:M.length+16,Math.ceil((M.length+16)*4/3),2*W);
  const sealed=await seal(M,prev);unchanged(s,rev);
- ensure(!own(m.raw,sealed.id)||overwrite,'SUCCESSOR_OCCUPIED','Explicit historical overwrite required');
+ const occupied=own(m.raw,sealed.id);
  const publication=publish||m.head===head&&head!==null?sealed.head:m.head;
  const sizeStore=projected(m,sealed.id,sealed.ct,publication);
- const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,M,publication,sizeStore,closed:false});
- return {stage,head:sealed.head,storeBytes:envelopeBytes(publication)+sizeStore.bytes+Math.max(0,sizeStore.count-1)};
+ const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,M,publication,sizeStore,occupied,closed:false});
+ return {stage,head:sealed.head,occupied,slot:sealed.id,storeBytes:envelopeBytes(publication)+sizeStore.bytes+Math.max(0,sizeStore.count-1)};
 }
 function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
 function cancel(stage){const t=stages.get(stage);if(t){t.closed=true;stages.delete(stage);}}
-function commit(s,stage){
+function commit(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);ensure(t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null),'STALE_TRANSACTION','Stage no longer current');
+ ensure(!t.occupied||overwrite===true,'SUCCESSOR_OCCUPIED','Explicit historical overwrite required');
  // Все проверки выполнены до изменения единственного slot. Без await и callback.
  put(m.raw,t.sealed.id,t.sealed.ct);m.count=t.sizeStore.count;m.bytes=t.sizeStore.bytes;m.head=t.publication;m.rev++;m.proof=t.proof;t.closed=true;stages.delete(stage);return t.sealed.head;
 }

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / 'src'
 DIST = ROOT / 'dist'
 XHTML = 'http://www.w3.org/1999/xhtml'
-SCRIPTS = {'/* CORE_JS */': 'core.js', '/* APP_JS */': 'app.js', '/* STARTER_JS */': 'starter.js'}
+SCRIPTS = {'/* CORE_JS */': 'core.js', '/* APP_JS */': 'app.js'}
 VOID = frozenset('area base br col embed hr img input link meta param source track wbr'.split())
 
 
@@ -53,12 +53,11 @@ def compile_sources():
     core = "(function(){\n'use strict';\n" + body + surface + "\n})();"
     sandbox = replace_once(read('sandbox.html'), '/* SANDBOX_JS */', read('sandbox.js').rstrip('\n'))
     app = replace_once(read('app.js'), "'/* SANDBOX_DOCUMENT */'", literal(sandbox))
-    starter = replace_once(read('starter.js'), "'/* STARTER_CSS */'", literal(read('starter.css')))
     architecture = read('architecture.txt') + '\nЛИЦЕНЗИЯ (оригинал):\n' + (ROOT / 'LICENSE').read_text(encoding='utf-8')
     if '--' in architecture or architecture.endswith('-'):
         raise ValueError('Invalid architectural XML comment')
     template = replace_once(read('index.html'), '<!-- ARCHITECTURE_TEXT -->', '<!--\n' + architecture + '-->')
-    return {'template': template, 'app.js': app.strip(), 'starter.js': starter.strip(), 'core.js': core.strip()}
+    return {'template': template, 'app.js': app.strip(), 'core.js': core.strip()}
 
 
 def sources(compiled):

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HTML DBMS 4.0.0</title>
+<title>HTML DBMS 5.0.0</title>
 <style>
 /* Системная панель отделена от прикладного iframe; hidden управляет диагностикой. */
 [hidden]{display:none!important}
@@ -52,48 +52,32 @@ details#recovery-section summary{cursor:pointer}
 }
 </style></head>
 <body>
-<header class="toolbar" aria-label="Базовые операции HTML DBMS">
-  <strong class="brand">HTML DBMS</strong><span class="version">4.0.0</span>
-  <span class="divider"></span>
-  <button id="new-db" class="primary">Новая</button>
-  <select id="databases" aria-label="Выбрать опубликованную БД" title="Выбор подставляет HEAD без открытия"><option value="" disabled selected>— БД отсутствуют —</option></select>
-  <label for="head">HEAD</label><input id="head" placeholder="64 символа Base64url" autocomplete="off" spellcheck="false" aria-label="HEAD версии">
-  <button id="open-head" class="primary">Открыть</button>
-  <button id="save" class="primary">Сохранить</button>
-  <button id="info-toggle" aria-controls="info-panel" aria-expanded="false">Инфо</button>
-  <button id="validation-toggle" aria-controls="validation-panel" aria-expanded="false">Валидация</button>
-  <button id="debug-toggle" aria-controls="debug-panel" aria-expanded="false">Отладка</button>
-  <input id="input-html" type="file" accept=".html,.xml,text/html,text/xml,application/xml" hidden>
+<header class="toolbar">
+ <strong class="brand">HTML DBMS</strong><span class="version">5.0.0</span>
+ <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url">
+ <button id="open-head">Открыть</button><button id="save">Сохранить</button>
+ <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button>
+ <input id="input-html" type="file" accept=".html,.xml,text/html,application/xml" hidden>
 </header>
 <main class="app-main">
-  <div id="status" class="notice" role="status" aria-live="polite"></div>
-  <section id="info-panel" class="pane" aria-label="Информация и операции с контейнером" hidden>
-    <h2>Инфо · HTML DBMS/4</h2>
-    <div class="row"><span id="store-summary" class="meta"></span><span id="current-root" class="meta"></span></div>
-    <p class="meta">Системная оболочка управляет версиями и контейнером. Всё прикладное содержимое определяется полем <code>entry</code> корневого JSON.</p>
-    <div class="row"><button id="import">Загрузить HTML/XML</button><button id="copy-head">Копировать HEAD</button><button id="copy-link">Скопировать ссылку доступа</button><button id="publish-site">Подготовить index.html для публикации</button><button id="publish">Публиковать текущую БД</button><button id="hide-head">Скрыть публикацию</button></div>
-    <p class="meta">Отсутствие имени в publicHeads не удаляет записи. Сохраните HEAD до скрытия публикации. HEAD не обеспечивает авторизацию. Публикация index.html сохраняет все ciphertext; серверный файл не изменяется автоматически.</p>
-  </section>
-  <section id="validation-panel" class="pane" aria-label="Валидация цепочек и хранилища" hidden>
-    <h2>Валидация · проверка версий и целостности</h2>
-    <div class="row"><button id="verify" class="primary">Проверить открытую БД</button><button id="verify-store">Проверить контейнер</button></div>
-    <p class="meta">Проверяются SHA-256, AES-GCM, адреса, ancestry, JSON Patch, ссылки $refs и исторические обновления heads. Указанное время — показание часов, не доверенный timestamp.</p>
-    <div class="row"><label>Доверенный исторический HEAD <input id="anchor" placeholder="64 символа Base64url" autocomplete="off" spellcheck="false"></label><button id="verify-anchor">Проверить исторический HEAD</button></div>
-    <div class="row"><label>Другой HTML/XML <input id="external" type="file" accept=".html,.xml,text/html,text/xml,application/xml"></label><button id="verify-file">Проверить HTML/XML как данные</button></div>
-    <pre id="validation-report" class="diagnostic" aria-live="polite">Проверка ещё не выполнялась.</pre>
-    <details id="recovery-section"><summary>Диагностика разрыва и явное восстановление</summary>
-      <p class="meta">Никаких автоматических удалений. При перезаписи предшественника повреждённые потомки не удаляются сами собой.</p>
-      <div class="row"><label>Recovery HEAD <input id="recovery-head" autocomplete="off" spellcheck="false"></label><button id="truncate" class="danger">Удалить диагностированный хвост</button></div>
-    </details>
-  </section>
-  <section id="debug-panel" class="pane debug" hidden><h2>Отладка · расшифрованная цепочка (read-only)</h2><pre id="debug-raw"></pre></section>
-  <section id="entry-area" class="entry-area" aria-label="Приложение из JSON entry">
-    <div class="placeholder">Выберите опубликованную БД или введите HEAD, затем нажмите «Открыть».</div>
-  </section>
+ <div id="status" class="notice" role="status"></div>
+ <section id="info-panel" class="pane" hidden><h2>Контейнер /5</h2><p id="store-summary"></p><p id="current-root"></p>
+ <div class="row"><button id="import">Загрузить HTML/XML</button><button id="copy-head">Копировать IDH</button><button id="copy-link">Копировать ссылку</button><button id="publish">Публиковать</button><button id="hide-head">Снять публикацию</button></div>
+ <p>IDH доступа открывает всю БД и предыдущую историю. Скрытие публикации не является отзывом доступа.</p></section>
+ <section id="validation-panel" class="pane" hidden><h2>Проверка истории</h2>
+ <button id="verify">Проверить IDH</button><div class="row"><input id="anchor" placeholder="Исторический IDH"><button id="verify-anchor">Проверить anchor</button></div>
+ <div class="row"><input id="external" type="file" accept=".html,.xml"><button id="verify-file">Проверить другой контейнер</button></div>
+ <pre id="validation-report" class="diagnostic"></pre>
+ <div class="row"><input id="recovery-head" placeholder="Независимый recovery IDH"><button id="recover" class="danger">Восстановить доказанную границу</button></div></section>
+ <section id="debug-panel" class="pane debug" hidden><h2>Фактические аутентифицированные данные (read-only)</h2><pre id="debug-raw" class="diagnostic"></pre></section>
+ <section class="pane"><h2>JSON БД</h2><label for="pointer">JSON Pointer</label><input id="pointer" placeholder="Пустой — корень"><button id="read">Прочитать</button><pre id="value" class="diagnostic"></pre>
+ <label for="patch-text">JSON Patch (для «Новая» — исходный JSON object)</label>
+ <textarea id="patch-text" rows="6" style="display:block;width:100%;font:13px monospace" spellcheck="false"></textarea>
+ <button id="apply-patch">Применить Patch</button></section>
+ <section id="entry-area" class="entry-area"></section>
 </main>
 <!-- ARCHITECTURE_TEXT -->
-<script id="db-store" type="application/json">{"format":"HTML_DBMS/4","publicHeads":{},"records":{}}</script>
-<script id="starter-source" type="text/plain">/* STARTER_JS */</script>
+<script id="db-store" type="application/json">{"format":"HTML_DBMS/5","head":null,"records":{}}</script>
 <script id="core-source">/* CORE_JS */</script>
 <script id="app-source">/* APP_JS */</script>
 </body></html>
