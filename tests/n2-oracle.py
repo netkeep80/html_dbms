@@ -1,6 +1,6 @@
-"""Independent N2 byte model: Python, no JS codec invocation. External tests only."""
+"""Independent N3 byte model: Python, no JS codec invocation. External tests only."""
 import json,sys,hashlib,base64
-W=4096
+W=16384
 def patch(d,a):
     if len(a)>64: raise ValueError('delta')
     return (d+a)[-W:]
@@ -86,14 +86,14 @@ def main():
         a=choose(d,b);new=patch(d,a);c=encode(b,new);assert decode(c,new)==b
         cases.append(dict(D=d.hex(),B=b.hex(),delta=a.hex(),nextD=new.hex(),C=c.hex()))
     # Oracle boundary and strict EOF witnesses independent of JS.
-    for d,b in [(b'x'*4096,b'Y'*1000),(b'abcdef'*682+b'0123',b'abcdef'*700),(b'',b''),(b'',bytes(range(256))*10)]:
+    for d,b in [(b'x'*16384,b'Y'*1000),(b'abcdef'*2730+b'0123',b'abcdef'*700),(b'',b''),(b'',bytes(range(256))*10)]:
         a=choose(d,b);new=patch(d,a);c=encode(b,new);assert decode(c,new)==b
         cases.append(dict(D=d.hex(),B=b.hex(),delta=a.hex(),nextD=new.hex(),C=c.hex()))
         for bad in (c+b'\0',c[:3]):
             try:decode(bad,new)
             except ValueError:pass
             else:raise AssertionError('strict EOF')
-    assert patch(b'x'*4096,b'y'*64)==b'x'*4032+b'y'*64
+    assert patch(b'x'*16384,b'y'*64)==b'x'*16320+b'y'*64
     for bad in (bytes([0,0,0,4,129,0,0]),bytes([0,0,0,4,129,0,1]),bytes([0,0,0,4,0,65])):
         try:decode(bad,b'')
         except ValueError:pass
