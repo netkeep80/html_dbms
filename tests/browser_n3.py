@@ -48,6 +48,130 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         v=json.loads(f.locator('#app').inner_text());assert v['keys']==['getHead','patch','read'] and v['blocked'] and v['v']==[1,2]
         assert json.loads(page.locator('#value').inner_text())['a']==[1,2,3]
         assert not errors,errors
-        print('N3 NATIVE PRODUCTION PASS',kind,browser.version,flush=True);page.close()
+        # Active WindowProxy is not the document-bound MessagePort.
+        f.evaluate("""()=>parent.postMessage({kind:'html-dbms-rpc',id:900,method:'patch',payload:{operations:[{op:'add',path:'/FORGED',value:true}]}},'*')""")
+        page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        assert 'FORGED' not in json.loads(page.locator('#value').inner_text())
+        # Delay actual Web Crypto during a write, then navigate that very iframe.
+        def install_entry(code):
+            page.locator('#patch-text').fill(json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':code}}]))
+            page.locator('#apply-patch').click()
+            expect(page.locator('#launch-entry')).to_be_visible()
+            page.locator('#launch-entry').click()
+            page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+            for _ in range(200):
+                children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+                if len(children)==1:break
+                page.wait_for_timeout(50)
+            assert len(children)==1
+            expect(children[0].locator('#app')).to_have_text('ready')
+            return children[0]
+        child=install_entry("export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{try{const r=await db.patch([{op:'add',path:'/stale',value:true}]);mount.textContent=r.head}catch(e){mount.textContent=e.message}}}")
+        before=page.locator('#head').evaluate('e=>e.value')
+        page.evaluate("""()=>{const sub=crypto.subtle,original=sub.encrypt;window.gate={};sub.encrypt=async function(...args){const out=await original.apply(this,args);window.gate.entered=true;await new Promise(r=>window.gate.release=r);window.gate.returned=true;return out;};window.restoreEncrypt=()=>{sub.encrypt=original;};}""")
+        child.locator('#app').click();page.wait_for_function('window.gate.entered')
+        child.evaluate("()=>{setTimeout(()=>location.replace('about:blank'),0)}")
+        expect(page.locator('#entry-area iframe')).to_have_count(0)
+        page.evaluate('window.gate.release()');page.wait_for_function('window.gate.returned')
+        page.evaluate('()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+        page.evaluate('window.restoreEncrypt()')
+        assert page.locator('#head').evaluate('e=>e.value')==before
+        assert 'stale' not in json.loads(page.locator('#value').inner_text())
+        # Commit that removes the executable entry must resolve the genuine RPC before revocation.
+        page.evaluate("""()=>{window.successHead=null;addEventListener('message',e=>{if(e.data?.kind==='n31-success')window.successHead=e.data.head;});}""")
+        # Explicitly launch the replacement after applying it in the host.
+        page.locator('#patch-text').fill(json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':"export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{const r=await db.patch([{op:'replace',path:'/entry',value:null}]);parent.postMessage({kind:'n31-success',head:r.head},'*')}}" }}]))
+        page.locator('#apply-patch').click()
+        page.wait_for_function("h=>document.getElementById('head').value!==h",arg=before)
+        page.locator('#launch-entry').click()
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        expect(children[0].locator('#app')).to_have_text('ready')
+        children[0].locator('#app').click()
+        page.wait_for_function('window.successHead!==null')
+        expect(page.locator('#entry-area iframe')).to_have_count(0)
+        before=page.locator('#head').evaluate('e=>e.value')
+        assert page.evaluate('window.successHead')==before and json.loads(page.locator('#value').inner_text())['entry'] is None
+        # Fragment wins over published head; malformed fragment cannot fall back.
+        page.evaluate('h=>location.hash="head="+h',g)
+        expect(page.locator('#current-root')).to_have_text(g)
+        page.evaluate('location.hash="head=bad"')
+        expect(page.locator('#status')).to_contain_text('Некорректный IDH')
+        page.evaluate('h=>location.hash="head="+h',before)
+        expect(page.locator('#current-root')).to_have_text(before)
+        import re,xml.etree.ElementTree as ET
+        def physical(path,fmt):
+            raw=path.read_text('utf8')
+            if fmt=='xml': return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
+            return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
+        def download(button,path):
+            with page.expect_download() as dl:page.locator(button).click()
+            dl.value.save_as(path)
+        # Atomic resource refusal, followed by an ordinary successful write.
+        page.locator('#patch-text').fill(json.dumps([{'op':'add','path':'/large','value':'x'*(1024*1024)}]))
+        page.locator('#apply-patch').click()
+        page.wait_for_function("h=>document.getElementById('head').value!==h",arg=before)
+        before=page.locator('#head').evaluate('e=>e.value')
+        page.locator('#patch-text').fill(json.dumps([{'op':'copy','from':'/large','path':'/amplify'+str(i)} for i in range(40)]))
+        page.locator('#apply-patch').click()
+        expect(page.locator('#status')).to_contain_text('RESOURCE_LIMIT')
+        assert page.locator('#head').evaluate('e=>e.value')==before
+        page.locator('#patch-text').fill('[{"op":"remove","path":"/large"},{"op":"add","path":"/secret","value":"N3_PRIVATE_SENTINEL_728193"}]')
+        page.locator('#apply-patch').click()
+        page.wait_for_function("document.getElementById('value').textContent.includes('N3_PRIVATE_SENTINEL_728193')")
+        owner=Path(tmp)/f'owner.{kind}';site=Path(tmp)/f'private-{kind}.html';again=Path(tmp)/f'owner-again.{kind}'
+        download('#save',owner);download('#publish-site',site);download('#save',again)
+        full=physical(owner,kind);private=physical(site,'html')
+        assert private['head'] is None and private['records']==full['records'] and physical(again,kind)==full
+        assert 'N3_PRIVATE_SENTINEL_728193' not in owner.read_text('utf8') and 'N3_PRIVATE_SENTINEL_728193' not in site.read_text('utf8')
+        # Import while an explicit historical fragment is present; never switch to the published head.
+        page.evaluate('h=>location.hash="head="+h',g)
+        expect(page.locator('#current-root')).to_have_text(g)
+        page.locator('#input-html').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'raw':owner.read_text('utf8'),'name':owner.name})
+        expect(page.locator('#status')).to_contain_text('БД проверена и открыта')
+        assert page.evaluate('location.hash')=='#head='+g and page.locator('#current-root').inner_text()==g
+        # Approved synthetic cash, actual browser RPC and UI, native crypto.
+        import subprocess
+        cash=json.loads(subprocess.check_output(['node','-e',"""const {syntheticFixture}=require('./examples/cash/synthetic-pages.cjs'),{createModel}=require('./examples/cash/import-model.cjs'),{entrySource}=require('./examples/cash/entry-source.cjs');const f=syntheticFixture();require('assert/strict').equal(f.sourceSha256,require('./examples/cash/pages-approval.json').fixtureSha256);const {transactions,catalogs}=createModel(f);process.stdout.write(JSON.stringify({entry:{type:'application/javascript',source:entrySource()},transactions,...catalogs}));"""],cwd=ROOT))
+        fixture=page.evaluate("""async S=>{const db=HTML_DBMS,s=db.newStore(),r=await db.genesis(s,S,{publish:true});db.commit(s,r.stage);return db.snapshot(s)}""",cash)
+        packed=json.dumps(fixture,separators=(',',':'))
+        if kind=='xml':packed='<![CDATA['+packed+']]>'
+        cashpath=Path(tmp)/f'cash-{kind}.{kind}'
+        cashpath.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
+        page.goto(cashpath.as_uri());page.locator('#launch-entry').click()
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        cf=children[0]
+        expect(cf.locator('#cash-count')).to_contain_text('720')
+        cf.get_by_role('button',name='+ Транзакция',exact=True).click()
+        cf.locator('input[name="amount"]').fill('12.34')
+        cf.locator('textarea').fill('N3_CASH_CRUD_728193')
+        cf.get_by_role('button',name='Записать транзакцию').click()
+        expect(cf.locator('#cash-msg')).to_contain_text('Транзакция добавлена')
+        expect(cf.locator('#cash-count')).to_contain_text('721')
+        cf.get_by_role('button',name='Справочники',exact=True).click()
+        cf.get_by_role('button',name='+ Запись',exact=True).click()
+        cf.locator('input[name="name"]').fill('N3_CASH_FUND_728193')
+        cf.get_by_role('button',name='Добавить запись',exact=True).click()
+        expect(cf.locator('#cash-msg')).to_contain_text('Добавлена запись')
+        row=cf.locator('tr',has_text='N3_CASH_FUND_728193')
+        row.get_by_role('button',name='Изменить').click()
+        cf.locator('input[name="name"]').fill('N3_CASH_FUND_UPDATED_728193')
+        cf.get_by_role('button',name='Сохранить изменения').click()
+        expect(cf.locator('#cash-msg')).to_contain_text('Изменена запись')
+        expect(cf.locator('tr',has_text='N3_CASH_FUND_UPDATED_728193')).to_have_count(1)
+        # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
+        page.locator('#patch-text').fill('[{"op":"remove","path":"/transactions/rows/720"}]')
+        old=page.locator('#head').evaluate('e=>e.value')
+        page.locator('#apply-patch').click();page.wait_for_function("h=>document.getElementById('head').value!==h",arg=old)
+        assert len(json.loads(page.locator('#value').inner_text())['transactions']['rows'])==720
+        assert not errors,errors
+        print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
     assert not network,network
     ctx.close();browser.close()

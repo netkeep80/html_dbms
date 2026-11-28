@@ -1,7 +1,7 @@
 /* HTML_DBMS/5. Единая темпоральная JSON-БД. Никаких старых wire/API режимов. */
 const VERSION='HTML_DBMS/5',MiB=1024*1024,MAX_RECORDS=200000,MAX_PATCH=10000,MAX_DEPTH=32;
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}),subtle=globalThis.crypto.subtle;
-const LIMITS=Object.freeze({stateBytes:32*MiB,stateNodes:500000,depth:MAX_DEPTH,recordBytes:40*MiB,recordNodes:600000,patchWork:128*MiB,replayWork:1024*MiB,reverseBytes:128*MiB,replayBytes:128*MiB,replayNodes:1000000,replayEvents:20000,encodeWork:512*MiB,proofBytes:32*MiB+16384,proofNodes:500000,containerBytes:256*MiB,temporaryBytes:256*MiB,debugBytes:16*MiB,debugNodes:250000,dictionaryBytes:16384});
+const LIMITS=Object.freeze({stateBytes:32*MiB,stateNodes:500000,depth:MAX_DEPTH,recordBytes:40*MiB,recordNodes:600000,patchWork:128*MiB,replayWork:1024*MiB,reverseBytes:128*MiB,replayBytes:128*MiB,replayNodes:1000000,replayEvents:20000,encodeWork:512*MiB,proofBytes:32*MiB+16384,proofNodes:500000,containerBytes:64*MiB,temporaryBytes:256*MiB,debugBytes:16*MiB,debugNodes:250000,dictionaryBytes:16384});
 const STATE={bytes:LIMITS.stateBytes,nodes:LIMITS.stateNodes,depth:MAX_DEPTH},RECORD={bytes:LIMITS.recordBytes,nodes:LIMITS.recordNodes,depth:MAX_DEPTH};
 const units=m=>m.bytes+16*m.nodes;
 // Локальная работа, независимо от нормативных счётчиков истории.
@@ -230,21 +230,35 @@ function validCipher(id,ct){
  resource(ct.length<=Math.ceil(MAXCT*4/3),'Ciphertext size');
  ensure(ct.length>=22&&valid64(ct),'INVALID_RECORD','Noncanonical ciphertext');
 }
-async function seal(M,previous){
- const h=await sha(M),id=await address(previous||h);instrument('encrypt');
- const key=await subtle.importKey('raw',h,'AES-GCM',false,['encrypt']);
- const cipher=new Uint8Array(await subtle.encrypt({name:'AES-GCM',iv:id.subarray(0,12),tagLength:128},key,M));
- return {id:encode64(id),head:packHead(id,h),ct:encode64(cipher)};
+async function seal(M,previous,check,admit){
+ const h=await sha(M);check();const id=await address(previous||h);check();
+ const slot=encode64(id),head=packHead(id,h);admit(slot,Math.ceil((M.length+16)*4/3),head);
+ const key=await subtle.importKey('raw',h,'AES-GCM',false,['encrypt']);check();instrument('encrypt');
+ const cipher=new Uint8Array(await subtle.encrypt({name:'AES-GCM',iv:id.subarray(0,12),tagLength:128},key,M));check();
+ return {id:slot,head,ct:encode64(cipher)};
 }
 // Управляемый store и stage не являются изменяемыми публичными объектами.
 const stores=new WeakMap(),stages=new WeakMap();
+// Один тяжёлый async-job на экземпляр ядра. Только open может ждать; устаревшие
+// открытия проверяют ticket до входа и после каждой асинхронной границы.
+let heavy=null;
+async function exclusive(fn,check=()=>{},wait=false){
+ while(heavy){ensure(wait,'STALE_TRANSACTION','Heavy operation in progress');await heavy;check();}
+ check();let release;heavy=new Promise(resolve=>{release=resolve;});
+ try{return await fn();}finally{heavy=null;release();}
+}
+function proofReservation(p){return p?p.size.bytes+p.D.length+16*p.size.nodes:0;}
+function invalidate(s,dropProof=false){const m=meta(s);m.openSeq=(m.openSeq||0)+1;if(m.activeStage)cancel(m.activeStage);if(dropProof)m.proof=null;return m.openSeq;}
+function ticketCheck(s,rev,ticket){unchanged(s,rev);ensure((meta(s).openSeq||0)===ticket,'STALE_TRANSACTION','Superseded context');}
+function noStage(s){ensure(!meta(s).activeStage,'STALE_TRANSACTION','Cancel active stage before detached replay');}
+const yieldReplay=()=>new Promise(resolve=>setTimeout(resolve,0));
 function meta(s){const m=stores.get(s);ensure(m,'UNMANAGED_STORE','Expected managed store');return m;}
 function revision(s){return meta(s).rev;}
 function unchanged(s,rev){ensure(revision(s)===rev,'STALE_TRANSACTION','Store revision changed');}
 function handle(map,m){const s=Object.freeze({});map.set(s,m);return s;}
 function dataKeys(o){ensure(plain(o),'INVALID_RECORD','Expected object');const ks=Reflect.ownKeys(o);for(const k of ks){const d=Object.getOwnPropertyDescriptor(o,k);ensure(typeof k==='string'&&d.enumerable&&own(d,'value'),'INVALID_RECORD','Non-data property');}return ks;}
 const envelopeBytes=head=>JSON.stringify({format:VERSION,head,records:{}}).length;
-const slotBytes=ct=>27+ct.length;
+const slotBytes=ct=>27+(typeof ct==='number'?ct:ct.length);
 function storeBytes(m){return envelopeBytes(m.head)+m.bytes+Math.max(0,m.count-1);}
 function validateStore(s){
  ensure(plain(s)&&Object.getOwnPropertyDescriptor(s,'format')?.value===VERSION,'UNSUPPORTED_STORAGE','Expected HTML_DBMS/5');
@@ -255,12 +269,12 @@ function validateStore(s){
 }
 function adoptStore(s){instrument('storeScan');const {count,bytes}=validateStore(s);return handle(stores,{raw:Object.assign(Object.create(null),s.records),head:s.head,count,bytes,rev:0,proof:null});}
 function newStore(){return handle(stores,{raw:Object.create(null),head:null,count:0,bytes:0,rev:0,proof:null});}
-function parseStore(text){resource(typeof text==='string','Store text');temporary(2*text.length);return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2}).value);}
+function parseStore(text){resource(typeof text==='string'&&text.length<=LIMITS.containerBytes,'Store text');temporary(3*text.length);return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2},x=>temporary(3*text.length,16*x.nodes)).value);}
 function snapshot(s){instrument('storeScan');const m=meta(s);return {format:VERSION,head:m.head,records:{...m.raw}};}
 function storeInfo(s){const m=meta(s);return {count:m.count,head:m.head,bytes:storeBytes(m)};}
 function readCipher(s,id){return meta(s).raw[id];}
 function projected(m,id,ct,head){const prior=m.raw[id],count=m.count+(prior===undefined?1:0),bytes=m.bytes+slotBytes(ct)-(prior===undefined?0:slotBytes(prior));resource(count<=MAX_RECORDS&&envelopeBytes(head)+bytes+Math.max(0,count-1)<=LIMITS.containerBytes,'Store size/count');return {count,bytes};}
-function writePhysical(s,id,ct){validCipher(id,ct);const m=meta(s),p=projected(m,id,ct,m.head);put(m.raw,id,ct);Object.assign(m,p);m.proof=null;m.rev++;}
+function writePhysical(s,id,ct){validCipher(id,ct);const m=meta(s),p=projected(m,id,ct,m.head);invalidate(s,true);put(m.raw,id,ct);Object.assign(m,p);m.rev++;}
 function parts(pointer){ensure(typeof pointer==='string'&&(pointer===''||pointer[0]==='/'),'INVALID_POINTER','Not a JSON Pointer');if(pointer==='')return [];scalar(pointer);resource(pointer.length<=LIMITS.stateBytes,'Pointer too long');let depth=0;for(let i=0;i<pointer.length;i++)if(pointer[i]==='/')resource(++depth<=MAX_DEPTH,'Pointer depth exceeded');return pointer.slice(1).split('/').map(s=>{ensure(!/~(?![01])/.test(s),'INVALID_POINTER','Invalid tilde escape');return s.replace(/~1/g,'/').replace(/~0/g,'~');});}
 function indexOfToken(t,len,insert=false){ensure(t==='-'&&insert||/^(0|[1-9]\d*)$/.test(t),'INVALID_POINTER','Invalid array index');if(t==='-')return len;const i=Number(t);ensure(Number.isSafeInteger(i)&&i<=(insert?len:len-1),'INVALID_POINTER','Array index out of bounds');return i;}
 function jsonEqual(a,b){
@@ -349,105 +363,105 @@ function eventApply(prior,D,v,B,parsed,bytesM,local={work:0,limit:LIMITS.patchWo
  const counters=counts(prior?.counters,bytesM,B.length,nodes,keys,v.A.length,v.C.length,result.norm);
  return {S:result.S,D,size:result.size,counters};
 }
-async function authenticated(s,head,remaining,rev){
+async function authenticated(s,head,remaining,check,retained){
+ check();
  const d=splitHead(head),ct=readCipher(s,d.id);ensure(ct!==undefined,'MISSING_RECORD','Missing physical slot '+d.id);validCipher(d.id,ct);
- const len=Math.floor(ct.length*3/4);resource(len-16<=remaining&&len<=MAXCT,'Reverse byte budget');temporary(LIMITS.reverseBytes-remaining,len,2*ct.length,len-16);
- const cipher=decodeBytes(ct),key=await subtle.importKey('raw',d.hashBytes,'AES-GCM',false,['decrypt']);instrument('decrypt');let M;
- try{M=new Uint8Array(await subtle.decrypt({name:'AES-GCM',iv:d.idBytes.subarray(0,12),tagLength:128},key,cipher));}catch{unchanged(s,rev);throw error('INVALID_GCM','Authentication failed');}
- unchanged(s,rev);ensure(sameBytes(await sha(M),d.hashBytes),'HASH_MISMATCH','Wrong hash of M');unchanged(s,rev);
- const v=header(M);ensure(sameBytes(await address(v.previous||d.hashBytes),d.idBytes),'ADDRESS_MISMATCH','Wrong physical address');unchanged(s,rev);
+ const len=Math.floor(ct.length*3/4);resource(len-16<=remaining&&len<=MAXCT,'Reverse byte budget');temporary(retained,LIMITS.reverseBytes-remaining,len,2*ct.length,len-16);
+ const cipher=decodeBytes(ct),key=await subtle.importKey('raw',d.hashBytes,'AES-GCM',false,['decrypt']);check();instrument('decrypt');let M;
+ try{M=new Uint8Array(await subtle.decrypt({name:'AES-GCM',iv:d.idBytes.subarray(0,12),tagLength:128},key,cipher));}catch{check();throw error('INVALID_GCM','Authentication failed');}
+ check();const digest=await sha(M);check();ensure(sameBytes(digest,d.hashBytes),'HASH_MISMATCH','Wrong hash of M');
+ const v=header(M),id=await address(v.previous||d.hashBytes);check();ensure(sameBytes(id,d.idBytes),'ADDRESS_MISMATCH','Wrong physical address');
  return {...v,M,head,id:d.id};
 }
 const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISMATCH','ADDRESS_MISMATCH','CYCLE']);
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
-async function detached(s,head,{anchor=null,debug=false}={}){
- const rev=revision(s);ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
+async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
+ const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
+ check();noStage(s);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
  const seen=new Set(),events=[],local={work:0,limit:LIMITS.replayWork};let found=anchor===null,failed=null;
  try{
   while(true){
    resource(events.length<LIMITS.replayEvents,'History events');
-   failed=at;const v=await authenticated(s,at,LIMITS.reverseBytes-reverse,rev);reverse+=v.M.length;spend(local,v.M.length);
+   failed=at;const v=await authenticated(s,at,LIMITS.reverseBytes-reverse,check,retained);check();reverse+=v.M.length;spend(local,v.M.length);
    ensure(!seen.has(v.id),'CYCLE','Physical cycle');seen.add(v.id);events.push(v);if(at===anchor)found=true;
    if(!v.previous)break;at=encode64(v.previous);
   }
-  ensure(found,'ANCHOR_MISSING','Anchor absent');
+  check();ensure(found,'ANCHOR_MISSING','Anchor absent');await yieldReplay();check();
   // Второй проход восстанавливает строго исторические S,D, не текущий proof.
-  let proof=null,D=empty(),debugBytes=0,debugNodes=0;const details=[];
+  let proof=null,D=empty(),debugBytes=0,debugNodes=0,steps=0;const details=[];
   for(const v of events.reverse()){
+   if(steps++%32===0){await yieldReplay();check();}
    failed=v.head;
    const remain=LIMITS.replayBytes-(proof?.counters.bytes||0),remainingNodes=LIMITS.replayNodes-(proof?.counters.nodes||0),remainingWork=LIMITS.replayWork-(proof?.counters.work||0);
    const U=new DataView(v.C.buffer,v.C.byteOffset,v.C.byteLength).getUint32(0);
    resource(U<=remain&&baseWork(v.M.length,U,0,0,v.A.length,v.C.length)<=remainingWork,'Forward byte/work budget');
-   temporary(reverse,proof?.size.bytes||0,3*U,2*W);
+   temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes);
    spend(local,6*U+v.C.length+(v.A.length?W+v.A.length:0));const nextD=applyDelta(D,v.A);
    const B=decompress(v.C,nextD,Math.min(MAX,remain),{limit:LIMITS.replayWork});
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
-   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:reverse+3*U+2*W}),head:v.head,revision:rev};D=nextD;
-   if(debug){debugBytes+=B.length+4*v.M.length+256;debugNodes+=p.nodes+v.A.length;resource(debugBytes<=LIMITS.debugBytes&&debugNodes<=LIMITS.debugNodes,'Debug output budget');details.push({head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,dictionaryPatch:Array.from(v.A),dictionaryLength:D.length,message:encode64(v.M),payload:p.value});}
+   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)}),head:v.head,revision:rev};D=nextD;
+   if(debug){debugBytes+=B.length+4*v.M.length+256;debugNodes+=p.nodes+v.A.length;resource(debugBytes<=LIMITS.debugBytes&&debugNodes<=LIMITS.debugNodes,'Debug output budget');temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes);details.push({head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,dictionaryPatch:Array.from(v.A),dictionaryLength:D.length,message:encode64(v.M),payload:p.value});}
   }
-  unchanged(s,rev);return {proof,details,ids:seen,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
- }catch(e){unchanged(s,rev);const report=diagnose(e,head);if(report.status==='broken'){report.failedHead=failed;report.authenticatedDescendants=events.length;return {report,suffix:events.map(v=>v.id)};}return {report};}
+  check();return {proof,details,ids:seen,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
+ }catch(e){check();const report=diagnose(e,head);if(report.status==='broken'){report.failedHead=failed;report.authenticatedDescendants=events.length;return {report,suffix:events.map(v=>v.id)};}return {report};}
 }
-async function verifyDatabase(s,head,opts={}){return (await detached(s,head,{anchor:opts.anchorHead??null})).report;}
-async function openDatabase(s,head){const m=meta(s),ticket=(m.openSeq||0)+1;m.openSeq=ticket;const result=await detached(s,head);ensure(m.openSeq===ticket,'STALE_TRANSACTION','Superseded open');if(result.report.status==='complete'){unchanged(s,result.proof.revision);m.proof=result.proof;}return result.report;}
+async function verifyDatabase(s,head,opts={}){return exclusive(async()=>{const owner=opts.owner;if(owner&&owner!==s)noStage(owner);return (await detached(s,head,{anchor:opts.anchorHead??null,guard:opts.guard,extra:owner&&owner!==s?proofReservation(meta(owner).proof):0})).report;});}
+async function openDatabase(s,head){const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket);return exclusive(async()=>{const result=await detached(s,head,{guard:check});check();if(result.report.status==='complete')m.proof=result.proof;return result.report;},check,true);}
 function currentProof(s,head){const m=meta(s),p=m.proof;ensure(p&&p.head===head&&p.revision===m.rev,'UNVERIFIED_HEAD','Open and verify selected IDH first');return p;}
 function readState(s,head,pointer=''){const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
 function readText(s,head,pointer='',full=false){const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
-async function debugDatabase(s,head){const v=await detached(s,head,{debug:true}),out=v.report.status==='complete'?{...v.report,records:v.details}:v.report;measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});return JSON.stringify(out);}
+async function debugDatabase(s,head){return exclusive(async()=>{const v=await detached(s,head,{debug:true}),out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
 async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false}={}){
- const m=meta(s),rev=m.rev,prior=head===null?null:currentProof(s,head);
+ const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket),prior=head===null?null:currentProof(s,head),retained=proofReservation(prior);
  if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
  resource((prior?.counters.events||0)+1<=LIMITS.replayEvents&&(prior?.counters.bytes||0)+size.bytes<=LIMITS.replayBytes&&(prior?.counters.nodes||0)+size.nodes<=LIMITS.replayNodes&&(prior?.counters.work||0)+6*size.bytes+16*size.nodes<=LIMITS.replayWork,'Projected history budget');
  // Одна точная сериализация; парсинг до криптографии отделяет staged данные от вызывающего.
- temporary(prior?.size.bytes||0,3*size.bytes,W*2);
+ temporary(retained,3*size.bytes,W*2,16*size.nodes);
  const B=encoder.encode(JSON.stringify(payload)),p=strictBytes(B),oldD=prior?.D||empty();
  const work={limit:LIMITS.encodeWork},A=dictionaryDelta(oldD,B,work),D=applyDelta(oldD,A);
- temporary(prior?.size.bytes||0,2*B.length,4+B.length+Math.ceil(B.length/128),2*W,32768);
+ temporary(retained,2*B.length,4+B.length+Math.ceil(B.length/128),2*W,32768,16*p.nodes);
  const C=compress(B,D,work),prev=prior?decodeHead(head):null;
- temporary(prior?.size.bytes||0,B.length,4+B.length+Math.ceil(B.length/128),C.length+138,2*W);
+ temporary(retained,2*B.length,4+B.length+Math.ceil(B.length/128),C.length+138,2*W,16*p.nodes);
  const M=message(prev,timestamp,A,C);
- local.retained=3*B.length+C.buffer.byteLength+M.length+2*W;
+ local.retained=retained+3*B.length+C.buffer.byteLength+M.length+2*W+16*p.nodes;
  const next=eventApply(prior,D,{previous:prev,A,C},B,p,M.length,local);
- temporary(prior?.size.bytes||0,next.size.bytes,2*B.length,C.buffer.byteLength,M.length,2*(M.length+16),2*Math.ceil((M.length+16)*4/3),2*W);
- const sealed=await seal(M,prev);unchanged(s,rev);
+ temporary(retained,proofReservation(next),2*B.length,C.buffer.byteLength,M.length,2*(M.length+16),2*Math.ceil((M.length+16)*4/3),2*W,16*p.nodes);
+ let publication,sizeStore;const sealed=await seal(M,prev,check,(id,len,newHead)=>{publication=publish||m.head===head&&head!==null?newHead:m.head;sizeStore=projected(m,id,len,publication);});check();
  const occupied=own(m.raw,sealed.id);
- const publication=publish||m.head===head&&head!==null?sealed.head:m.head;
- const sizeStore=projected(m,sealed.id,sealed.ct,publication);
- if(m.activeStage)cancel(m.activeStage);
- const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,M,publication,sizeStore,occupied,closed:false});
+ const stage=handle(stages,{s,rev,prior,proof:{...next,head:sealed.head,revision:rev+1},sealed,publication,sizeStore,occupied,closed:false});
  m.activeStage=stage;
  return {stage,head:sealed.head,occupied,slot:sealed.id,storeBytes:envelopeBytes(publication)+sizeStore.bytes+Math.max(0,sizeStore.count-1)};
 }
-async function prepare(s,head,payload,opts){const m=meta(s);ensure(!m.preparing,'STALE_TRANSACTION','Concurrent stage preparation');m.preparing=true;try{return await prepareInternal(s,head,payload,opts);}finally{m.preparing=false;}}
+async function prepare(s,head,payload,opts){return exclusive(()=>prepareInternal(s,head,payload,opts));}
 function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;t.closed=true;stages.delete(stage);}}
 function commit(s,stage,{overwrite=false}={}){
- const t=stages.get(stage),m=meta(s);ensure(t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null),'STALE_TRANSACTION','Stage no longer current');
+ const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
  ensure(!t.occupied||overwrite===true,'SUCCESSOR_OCCUPIED','Explicit historical overwrite required');
  // Все проверки выполнены до изменения единственного slot. Без await и callback.
  put(m.raw,t.sealed.id,t.sealed.ct);m.count=t.sizeStore.count;m.bytes=t.sizeStore.bytes;m.head=t.publication;m.rev++;m.proof=t.proof;cancel(stage);return t.sealed.head;
 }
-function publish(s,head){const m=meta(s),p=currentProof(s,head);resource(envelopeBytes(head)+m.bytes+Math.max(0,m.count-1)<=LIMITS.containerBytes,'Publication size');if(m.head!==head){m.head=head;m.rev++;m.proof={...p,revision:m.rev};}}
-function unpublish(s){const m=meta(s);if(m.head!==null){m.head=null;m.rev++;if(m.proof)m.proof={...m.proof,revision:m.rev};}}
+function publish(s,head){const m=meta(s),p=currentProof(s,head);resource(envelopeBytes(head)+m.bytes+Math.max(0,m.count-1)<=LIMITS.containerBytes,'Publication size');if(m.head!==head){invalidate(s);m.head=head;m.rev++;m.proof={...p,revision:m.rev};}}
+function unpublish(s){const m=meta(s);if(m.head!==null){invalidate(s);m.head=null;m.rev++;if(m.proof)m.proof={...m.proof,revision:m.rev};}}
 // Восстановление не угадывает genesis. Требуется полностью проверенный независимый
 // IDH, чей канонический successor совпадает с доказанным повреждённым slot.
 // Без этой доказуемой границы удаление запрещено; orphan records не сканируются.
-async function recover(s,source,recovery,{confirm=false,guard=null}={}){
- ensure(confirm===true,'RECOVERY_DENIED','Explicit confirmation required');const rev=revision(s);
- const bad=await detached(s,source);ensure(bad.report.status==='broken'&&bad.report.failedHead&&bad.suffix?.length,'RECOVERY_DENIED','No authenticated descendant evidence of a physical break');
- const good=await detached(s,recovery);ensure(good.report.status==='complete','RECOVERY_DENIED','Recovery IDH not complete');
- const id=await successorId(recovery),broken=physicalId(bad.report.failedHead);
+async function recover(s,source,recovery,{confirm=false,guard=null}={}){return exclusive(async()=>{
+ ensure(confirm===true,'RECOVERY_DENIED','Explicit confirmation required');const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
+ const bad=await detached(s,source,{guard:check});check();ensure(bad.report.status==='broken'&&bad.report.failedHead&&bad.suffix?.length,'RECOVERY_DENIED','No authenticated descendant evidence of a physical break');
+ const good=await detached(s,recovery,{guard:check,extra:32*bad.suffix.length});check();ensure(good.report.status==='complete','RECOVERY_DENIED','Recovery IDH not complete');
+ const id=await successorId(recovery);check();const broken=physicalId(bad.report.failedHead);
  ensure(id===broken&&source!==recovery&&bad.suffix.every(x=>x!==broken&&!good.ids.has(x)),'RECOVERY_DENIED','Recovery not adjacent to physical boundary');
- if(guard)guard();unchanged(s,rev);const m=meta(s);let removed=0;
+ check();const m=meta(s);let removed=0;
  for(const slot of bad.suffix){const ct=m.raw[slot];ensure(ct!==undefined,'STALE_TRANSACTION','Tail changed');removed+=slotBytes(ct);}
  // Сохраняем изменённый/отсутствующий граничный slot, не удаляем возможную новую
  // корректную историю. Только аутентифицированный хвост источника.
- for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
+ invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
-}
-export {VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,commit,cancel,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+});}
+export {VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

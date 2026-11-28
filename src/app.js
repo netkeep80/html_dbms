@@ -7,13 +7,13 @@ const makeElement=tag=>XML_CONTAINER?document.createElementNS(XHTML_NS,tag):docu
 const SANDBOX_DOCUMENT='/* SANDBOX_DOCUMENT */';
 let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0;
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
-function checkSize(n){if(n>MAX_CONTAINER_BYTES)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
+function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
 function err(e){notice((e.code?e.code+': ':'')+e.message,true);}
 function context(){return {store,head,epoch,rev:store?db.revision(store):null,field:$('head').value,hash:location.hash};}
 function current(c){return c.store===store&&c.epoch===epoch&&c.head===head&&c.rev===db.revision(store)&&c.field===$('head').value&&c.hash===location.hash;}
-function guard(c){if(!current(c))throw Error('Контекст операции изменился');}
-async function run(fn){if(busy)return;busy=true;try{await fn();}catch(e){err(e);}finally{busy=false;}}
+function guard(c){if(!current(c))throw Object.assign(Error('Контекст операции изменился'),{code:'STALE_TRANSACTION'});}
+async function run(fn){if(busy)return;busy=true;const startEpoch=epoch;try{await fn();}catch(e){if(e.code!=='STALE_TRANSACTION'||startEpoch===epoch)err(e);}finally{busy=false;}}
 function needHead(){if(!head||$('head').value!==head)throw Error('Откройте выбранный IDH');return head;}
 function report(v){$('validation-report').textContent=JSON.stringify(v,null,2);}
 function update(){const i=db.storeInfo(store);$('store-summary').textContent=i.count+' сообщений · '+i.bytes+' Б · '+(i.head?'опубликована':'не опубликована');$('current-root').textContent=head||'Не открыта';$('head').value=head||'';}
@@ -21,7 +21,7 @@ function stopApp(){
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
-function clear(){epoch++;stopApp();head=null;$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
+function clear(){epoch++;stopApp();if(store)db.invalidate(store,true);head=null;$('validation-report').textContent='Проверка ещё не выполнялась';$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
 function fragment(){if(!location.hash)return null;const m=/^#head=([A-Za-z0-9_-]{64})$/.exec(location.hash);if(!m)throw Error('Некорректный IDH в URL');return m[1];}
 function syncUrl(){if(location.hash){const u=new URL(location.href);u.hash=head?'head='+head:'';history.replaceState(null,'',u.href);}}
 function showValue(){needHead();$('value').textContent=db.readText(store,head,$('pointer').value);}
@@ -37,7 +37,7 @@ function renderEntry(){
 }
 async function open(h){
  clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
- const c=context(),v=await db.openDatabase(store,h);if(!current(c))return;report(v);
+ const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
  head=h;update();safeValue();renderEntry();notice('БД проверена и открыта.');
 }
@@ -60,11 +60,11 @@ async function create(){
  const c=context(),raw=$('patch-text').value.trim()?$('patch-text').value:'{}',value=db.parseJson(raw);
  if(!confirm('Создать новую БД из JSON object?'))return;
  const res=await db.genesis(store,value,{publish:true});let ok=false;try{guard(c);checkSize(templateBytes+res.storeBytes);head=db.commit(store,res.stage);ok=true;}finally{if(!ok)db.cancel(res.stage);}
- update();safeValue();renderEntry();notice('Genesis создан.');
+ update();syncUrl();safeValue();renderEntry();notice('Genesis создан.');
 }
 function launch(entry){
  stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
- const revoke=()=>{if(frame===f){epoch++;stopApp();renderEntry();}};
+ const revoke=()=>{if(frame===f){epoch++;db.invalidate(store);stopApp();renderEntry();}};
  f.addEventListener('load',()=>{if(++loads>1)revoke();});
  listener=e=>{
   if(frame!==f||e.source!==f.contentWindow||e.data?.kind!=='html-dbms-ready'||e.ports.length!==1)return;
@@ -141,17 +141,18 @@ function exportDocument(data,asXML=XML_CONTAINER){
 }
 
 function save(site=false){
- const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site),blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
+ checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site);checkSize(output.length);const blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
  const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
 }
 function toggle(which){for(const n of ['info','validation','debug']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}if($('debug-panel').hidden)$('debug-raw').textContent='';}
 async function init(){
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
- templateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
+ templateBytes=Math.max(new Blob([exportDocument({},XML_CONTAINER)]).size,new Blob([exportDocument({},false)]).size)-2;checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
 $('new-db').onclick=()=>run(create);
-$('open-head').onclick=()=>run(()=>open($('head').value));
+$('open-head').onclick=()=>open($('head').value).catch(err);
+$('head').addEventListener('input',()=>{epoch++;if(store)db.invalidate(store);stopApp();});
 $('read').onclick=()=>run(showValue);
 $('apply-patch').onclick=()=>run(async()=>{const r=await edit(db.parseJson($('patch-text').value));if(r.changed)renderEntry();});
 $('import-json').onclick=()=>$('json-file').click();
@@ -173,18 +174,19 @@ $('export-json').onclick=()=>run(()=>{
 $('save').onclick=()=>run(save);
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
-$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context(),raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;syncUrl();await openInitial();$('input-html').value='';});
+$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context(),raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();$('input-html').value='';});
 $('publish').onclick=()=>run(()=>{needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){checkSize(templateBytes+db.storeInfo(store).bytes+64);db.publish(store,head);update();}});
 $('hide-head').onclick=()=>run(()=>{if(confirm('Снять публикацию? Сохраните IDH.')){db.unpublish(store);update();}});
 $('copy-head').onclick=()=>run(async()=>{needHead();try{await navigator.clipboard.writeText(head);}catch{prompt('IDH',head);}});
 $('copy-link').onclick=()=>run(async()=>{needHead();const u=new URL(location.href);u.hash='head='+head;try{await navigator.clipboard.writeText(u.href);}catch{prompt('Ссылка',u.href);}});
-$('verify').onclick=()=>run(async()=>report(await db.verifyDatabase(store,$('head').value)));
-$('verify-anchor').onclick=()=>run(async()=>report(await db.verifyDatabase(store,$('head').value,{anchorHead:$('anchor').value})));
-$('verify-file').onclick=()=>run(async()=>{const f=$('external').files[0];if(!f)throw Error('Выберите файл');const c=context(),other=readStoreFromDocument(await containerText(f));guard(c);report(await db.verifyDatabase(other,$('head').value));});
+async function verifySelected(opts={}){const c=context();try{const v=await db.verifyDatabase(store,$('head').value,{...opts,guard:()=>guard(c)});if(current(c))report(v);}catch(e){if(current(c))throw e;}}
+$('verify').onclick=()=>run(()=>verifySelected());
+$('verify-anchor').onclick=()=>run(()=>verifySelected({anchorHead:$('anchor').value}));
+$('verify-file').onclick=()=>run(async()=>{const f=$('external').files[0];if(!f)throw Error('Выберите файл');const c=context(),other=readStoreFromDocument(await containerText(f));guard(c);try{const v=await db.verifyDatabase(other,$('head').value,{owner:store,guard:()=>guard(c)});if(current(c))report(v);}catch(e){if(current(c))throw e;}});
 $('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value;if(!confirm('Удалить только аутентифицированных потомков доказанной границы? Изменённый граничный слот и прочие недостижимые записи сохранятся.'))return;const c=context(),result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
-$('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context(),t=await db.debugDatabase(store,$('head').value);guard(c);$('debug-raw').textContent=t;}});
+$('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context();try{const t=await db.debugDatabase(store,$('head').value);if(current(c))$('debug-raw').textContent=t;}catch(e){if(current(c))throw e;}}});
 window.addEventListener('hashchange',()=>{epoch++;stopApp();openInitial().catch(err);});
 init().catch(err);
 })();

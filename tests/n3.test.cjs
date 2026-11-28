@@ -95,4 +95,32 @@ async function atomic(){
  await assert.rejects(db.preparePatch(big,bh,ops),{code:'RESOURCE_LIMIT'});assert.deepEqual(db.snapshot(big),prior);assert.deepEqual(db.proofInfo(big,bh),proof);
  console.log('N3 ATOMIC COUNTER PARITY, OVERWRITE, RECOVERY AND METRICS PASS');
 }
-(async()=>{await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+async function stabilization(){
+ const [s,g]=await make({a:[]}),h=await append(s,g,[{op:'add',path:'/a/-',value:1}]),before=db.snapshot(s),proof=db.proofInfo(s,h);
+ const sub=globalThis.crypto.subtle,original=sub.decrypt;let active=0,peak=0,calls=0,entered,release;
+ const start=new Promise(r=>{entered=r;}),gate=new Promise(r=>{release=r;});
+ sub.decrypt=async function(...args){active++;peak=Math.max(peak,active);calls++;try{const result=await original.apply(this,args);if(calls===1){entered();await gate;}return result;}finally{active--;}};
+ try{
+  const first=db.openDatabase(s,g),firstResult=Promise.allSettled([first]);await start;
+  const rest=Array.from({length:31},()=>db.openDatabase(s,h)),settled=Promise.allSettled(rest);release();
+  const all=[...(await firstResult),...(await settled)];
+  assert.equal(peak,1);assert.equal(calls,3);assert.equal(all.at(-1).value.status,'complete');
+  assert.ok(all.slice(0,-1).every(x=>x.status==='rejected'&&x.reason.code==='STALE_TRANSACTION'));
+  assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
+  console.log('N3-A01 PASS',JSON.stringify({requests:32,peakDecrypt:peak,decryptCalls:calls,stale:31}));
+ }finally{sub.decrypt=original;release();}
+ const p=[{op:'add',path:'/a/-',value:2}],t=await db.preparePatch(s,h,p),u=await db.preparePatch(s,h,p);
+ assert.throws(()=>db.commit(s,t.stage),{code:'STALE_TRANSACTION'});
+ await assert.rejects(db.verifyDatabase(s,h),{code:'STALE_TRANSACTION'});
+ await db.openDatabase(s,h);assert.throws(()=>db.commit(s,u.stage),{code:'STALE_TRANSACTION'});
+ const v=await db.preparePatch(s,h,p);db.invalidate(s);assert.throws(()=>db.commit(s,v.stage),{code:'STALE_TRANSACTION'});
+ assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
+ console.log('N3-A02 STAGE INVALIDATION PASS');
+ const physical=db.newStore(),size=db.LIMITS.containerBytes,ct='A'.repeat(size/2-128);
+ db.writePhysical(physical,b64(Buffer.alloc(16,1)),ct);db.writePhysical(physical,b64(Buffer.alloc(16,2)),ct);
+ const stored=db.storeInfo(physical),text=JSON.stringify(db.snapshot(physical));
+ assert.equal(text.length,stored.bytes);assert.deepEqual(db.storeInfo(db.parseStore(text)),stored);
+ assert.throws(()=>db.writePhysical(physical,b64(Buffer.alloc(16,3)),'A'.repeat(512)),{code:'RESOURCE_LIMIT'});
+ assert.deepEqual(db.storeInfo(physical),stored);console.log('N3-A03 CONTAINER PASS',stored.bytes,size);
+}
+(async()=>{await stabilization();await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
