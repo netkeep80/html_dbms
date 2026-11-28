@@ -30,6 +30,14 @@ def confirm_preview(page):
 def stage_field(page, field, expected):
     expect(page.locator(field)).to_have_text(json.dumps(expected, ensure_ascii=False, separators=(',',':')))
 
+def child_frame(page):
+    page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+    for _ in range(200):
+        children=[f for f in page.frames if f!=page.main_frame and not f.is_detached()]
+        if len(children)==1:return children[0]
+        page.wait_for_timeout(50)
+    raise AssertionError('Expected one live sandbox frame')
+
 def open_at(page,h):
     page.locator('#head').fill(h)
     page.locator('#open-head').click()
@@ -113,14 +121,14 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         stage_field(page,'#tx-new-0',new)
         h3=confirm_preview(page);wait_head(page,h3)
         page.locator('#launch-entry').click()
-        f=page.frame_locator('#entry-area iframe');expect(f.locator('#app')).to_have_text('ready')
+        f=child_frame(page);expect(f.locator('#app')).to_have_text('ready')
         f.locator('#app').click();expect(page.locator('#tx-preview')).to_be_visible()
         stage_field(page,'#tx-new-0',1234)
         # Actual iframe navigation while preview is waiting, not merely during prepare.
         page.locator('#entry-area iframe').evaluate("(e)=>e.srcdoc='<html><body>replacement</body></html>'")
         expect(page.locator('#tx-preview')).to_have_count(0);expect(page.locator('#entry-area iframe')).to_have_count(0)
         assert head(page)==h3 and 'rpc' not in value(page,'#value')
-        page.locator('#launch-entry').click();f=page.frame_locator('#entry-area iframe')
+        page.locator('#launch-entry').click();f=child_frame(page)
         expect(f.locator('#app')).to_have_text('ready');f.locator('#app').click()
         expect(page.locator('#tx-preview')).to_be_visible();stage_field(page,'#tx-new-0',1234)
         h4=confirm_preview(page);wait_head(page,h4);expect(f.locator('#app')).to_have_text('done')

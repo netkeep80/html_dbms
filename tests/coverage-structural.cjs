@@ -83,6 +83,11 @@ function translate(loc,map){
 const sig=(loc,group,label)=>JSON.stringify([loc,group,label]);
 function report(baseDir,headDir,output){
  const base=load(baseDir),head=load(headDir),result={base:base.ref,head:head.ref,method:'Istanbul instrumented test-only original JS locations; exact production artifacts verified separately',scope:files,modules:{},pass:true};
+ // Refuse silently omitted new or modified production JS modules. Broader
+ // inventory (including build/Python and cash code) remains #66.
+ const changedFiles=cp.execFileSync('git',['diff','--name-only',base.ref,head.ref],{encoding:'utf8'}).trim().split('\n');
+ const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!files.includes(f));
+ if(outside.length){result.unmeasuredChanged=outside;result.pass=false;console.error('COVERAGE SCOPE MUST BE EXTENDED',outside);}
  for(const file of files){
   const old=base.files[file],now=head.files[file],a=elements(old.coverage),b=elements(now.coverage),{changed,mapping}=hunks(base.ref,head.ref,file,old.lines,now.lines);
   // Require original source identity; instrumented copies are never shipped.
