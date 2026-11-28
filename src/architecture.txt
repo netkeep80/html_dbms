@@ -1,181 +1,46 @@
-HTML DBMS 4.0.0 / протокол HTML_DBMS/4
-Происхождение: netkeep80/html_dbms, исходная реализация /4; архитектурная открытость #55.
-Лицензия: Unlicense, полный оригинальный текст приведён ниже.
+HTML DBMS/5 — автономная темпоральная JSON-БД. Кандидат N3.
+Один контейнер, одна БД, один корневой JSON object, одна криптографическая цепочка,
+один байтовый FIFO словарь 16384 Б. Поля корня являются обычными JSON-документами.
+Один непустой RFC 6902 Patch на транзакцию, глобальные RFC 6901 Pointer.
+Никаких старых протоколов, миграторов или режимов сжатия.
 
-АРХИТЕКТУРА И ГРАНИЦЫ ДОВЕРИЯ
-Один автономный контейнер: HTML либо XML с XHTML namespace. Внутри есть системная
-оболочка app-source, ядро core-source, стартовая программа starter-source, вложенный
-sandbox bootstrap и физический JSON db-store. Ядро не зависит от DOM и npm.
-Оболочка принимает инертный снимок, открывает HEAD, управляет правами и сериализацией.
-Прикладной entry есть JSON-значение или ссылка; программа имеет type application/javascript,
-source (ESM-текст), export (имя функции, по умолчанию main). Она получает только RPC и mount.
-Встроенный неизменённый starter и специально доверенный demo имеют право автозапуска;
-произвольная программа требует команды. Это не доказательство универсальной изоляции.
-Оболочка доверенная, iframe sandbox allow-scripts без общего origin; CSP запрещает connect,
-формы, внешние скрипты и вложенные frame. Одноразовый handshake передаёт MessagePort,
-права связаны с документом, epoch, HEAD и ревизией; навигация отзывает порт.
-Browser API виден доверенной оболочке, но не предоставляется entry напрямую.
-
-ФИЗИЧЕСКИЙ ФОРМАТ И МАТЕМАТИКА
-db-store = {"format":"HTML_DBMS/4","publicHeads":{...},"records":{...}}.
-publicHeads необязателен: имя -> HEAD; это каталог публикаций, не ACL.
-records: canonical Base64url(ID из 16 байт) -> canonical Base64url(ciphertext || GCM tag).
-Все Base64url без padding, алфавит A-Z a-z 0-9 _ и дефис, нулевые остаточные биты.
-HEAD = Base64url(ID[16] || H[32]), 48 байт, ровно 64 ASCII символа.
-Genesis = [null,{"name":имя,"parent":null или HEAD,"state":JSON}].
-Patch = [timestamp, previousHEAD, operations]; timestamp UTC ISO с миллисекундами,
-operations = непустой массив RFC 6902, пути RFC 6901. seq не хранится.
-P = UTF-8(JSON.stringify(record)); H = SHA-256(P).
-ID genesis = SHA-256(H)[0:16]; ID patch = SHA-256(decode64(previousHEAD))[0:16].
-AES-256-GCM: raw key H, IV = ID[0:12], tag 128 бит, без additionalData.
-Результат Web Crypto encrypt (ciphertext и tag) кодируется Base64url.
-При чтении HEAD декодируется один раз; по ID извлекается ciphertext, GCM проверяет tag,
-затем SHA-256 plaintext сравнивается с H побайтно. UTF-8 fatal decode, JSON.parse,
-проверка структуры записи, пересчёт ID из H или predecessor и сравнение ID.
-Движение назад по predecessor до genesis с обнаружением отсутствия, цикла и лимита;
-затем прямое применение patch для получения состояния. Позиции событий выводятся
-из цепочки. Замена canonical successor физически возможна: другой HEAD может
-перестать открываться, потомки не переписываются и не удаляются автоматически.
-HEAD должен быть известен извне, чтобы обнаружить подмену выбранной истории.
-SHA-256 plaintext как ключ допускает офлайн-подбор предсказуемых данных;
-HEAD раскрывает ключ, каталог не является авторизацией, timestamp не доверенная метка времени.
-Нет подписи автора, внешнего консенсуса, гарантии полноты всех возможных историй.
-
-ЛОГИЧЕСКИЕ ДОКУМЕНТЫ И ПРОВЕРКА
-Корень новой БД: {name,entry,$refs:{}}. $refs отображает alias в HEAD цепочки.
-Локальная ссылка {"$ref":"/path"} применяет JSON Pointer к текущему документу;
-{"$ref":"alias/path"} использует каталог выбранной версии корня; alias/ означает весь документ.
-Рекурсивное разрешение только одно-полевых объектов; цикл, отсутствующий путь,
-неизвестный alias и глубина дают отказ. Независимый verifier обходит корневую цепочку,
-собирает исторические $refs, для каждого alias проверяет последнюю дочернюю цепь
-и неубывание позиции всех прежде зарегистрированных HEAD даже после удаления alias.
-Genesis.parent хранит контекст создания; несовпадение origin в оговорённых случаях
-даёт warnings, а не обязательный отказ. Доверенный anchorHead должен входить в ancestry.
-Низкоуровневый inspect возвращает complete/chain, broken/diagnosis или limited.
-RESOURCE_LIMIT означает незавершённую проверку, а не повреждение истории.
-
-ТРАНЗАКЦИИ
-adoptStore проверяет и копирует внешнее хранилище, возвращает непрозрачный handle.
-WeakMap хранит закрытые records, catalog, revision, proof. Stage есть overlay дельты
-физических слотов, частный каталог, привязка к base revision. Nested stage запрещён.
-Обычная запись создаёт stage, проверяет patch и исторические зависимости до commit.
-Создание/изменение child одновременно добавляет/заменяет его HEAD в root.$refs;
-оба события фиксируются одним commit. При отказе stage отбрасывается.
-Proof: проверенный root HEAD/state и последние HEAD/state всех исторических alias;
-скалярные счётчики размеров и replay каждой цепочки, без дерева метаданных JSON.
-Свободный append проверяется инкрементально; overwrite требует полного verifier.
-Физическая мутация отзывает proof. Независимый verifier не доверяет старому proof.
-Commit проверяет identity base и актуальность ревизии, переносит delta/catalog/proof,
-увеличивает revision и закрывает stage. Сам commit не является verifier произвольной stage.
-Каталог публикаций обновляет вызывающая оболочка в той же stage, используя oldHead CAS.
-Файл на диске не меняется до явного сохранения новой копии.
-
-API ДОВЕРЕННОЙ ОБОЛОЧКИ (globalThis.HTML_DBMS)
-Аргумент s: управляемый handle для мутаций; проверки/чтения могут принять raw snapshot
-с последующим adopt. HEAD всегда 64-символьная строка; JSON передаётся значениями.
-Promise-операции помечены async. Ошибки ядра Error.code, иногда diagnosis/phase/id.
-VERSION: строка протокола.
-validateStore(raw): проверяет структуру и canonical ciphertext, возвращает raw, не доказывает историю.
-parseStore(text): ограничивает размер UTF-8 и число значений/глубину до JSON.parse;
-возвращает управляемый handle после структурной проверки, не доказывает историю.
-adoptStore(raw): handle после структурной проверки; snapshot(s): отдельный physical JSON.
-catalog(s): копия публичных имён; revision(s): номер ревизии; storeInfo(s): {count,published,bytes}.
-assertJson(value): проверяет допустимость JSON, возвращает undefined либо выбрасывает ошибку.
-validHead(h): boolean; sameHead(a,b): boolean, строгое равенство корректных HEAD.
-getRootRefs(root): объект $refs или {}, проверяет alias и HEAD.
-async createDatabase(s,name,{visible=true,entry=null}={}): {store:stage,rootHead,genesis};
-создаёт корень, при visible добавляет публикацию; дубликат имени отклоняется.
-async createDocument(s,rootHead,name,initial,alias=null,options={}):
-{store:stage,rootHead,documentHead}, создаёт child и root patch; overwriteRoot явно.
-async patchRoot(s,head,operations,options={}): {store:stage,rootHead};
-options overwrite, timestamp; проверяет изменение root и исторические ссылки.
-async patchDocument(s,rootHead,alias,operations,options={}):
-{store:stage,rootHead,documentHead}; options overwriteChild/overwriteRoot.
-Ошибки patch, ссылки, занятого слота и устаревшей ревизии не коммитят stage.
-async readState(s,head): независимая копия материализованного JSON; async resolve(s,rootHead,
-currentHead,reference,{maxDepth=16}={}): {head,pointer,value}.
-async inspect(s,head,limit=200000): диагностика одной цепочки, общий предел событий ниже;
-complete содержит chain; limited не содержит invalid или tailIds.
-async openDatabase(s,rootHead,{anchorHead}={}): {chain,report}, устанавливает проверенный proof.
-async verifyDatabase(s,rootHead,options={}): report {status,rootHead,checks,documents,warnings}.
-chain = {head,genesis,state,events,stats,size}; events = {head,r} от genesis к tip.
-stats: work,bytes,nodes,events,refs,refBytes; size: bytes,nodes,depth. Возвращаемые
-счётчики отделены от внутреннего proof. open/verify при RESOURCE_LIMIT выбрасывают
-ошибку с code, а не возвращают complete; inspect даёт явный limited.
-async verifyCatalog(s): объект имя -> отчёт; один общий replay-бюджет, proof не устанавливает;
-при RESOURCE_LIMIT отклоняет всю операцию. diagnosticText(value): ограниченный pretty JSON.
-async debugDatabase(s,head): ограниченная диагностика корня и активных child, возвращает текст;
-при limited истории сообщает limited, при превышении бюджета самого вывода отклоняется.
-staging(s): новая stage; publish(s,alias,newHead,oldHead=null): меняет каталог,
-unpublish(s,alias): удаляет публикацию, не records. Эти методы возвращают undefined.
-commit(s,tx): s, применяет актуальную stage; ошибочная или устаревшая stage отклоняется.
-async truncateInvalidTail(s,diagnosis,recoveryHead): {store:stage,recoveryHead,deletedIds,keptInvalidSlot}.
-Разрушительная операция: заново проверяет diagnosis и successor recoveryHead;
-удаляет только доказанных потомков, сохраняет occupant повреждённого слота.
-RESOURCE_LIMIT не допускается как основание truncate: ядро отвергает такой диагноз
-и требует свежий broken с тем же кодом и tailIds. Подтверждение владельца обязательно.
-Физические функции genesis/append/writePhysical/removePhysical/overwrite и вспомогательные
-функции кодирования остаются внутренними, не расширяют глобальный browser API.
-
-RPC НЕДОВЕРЕННОЙ ПРОГРАММЫ
-Все четыре операции возвращают Promise, ошибки RPC отклоняют Promise.
-read(ref=''): корень для пустой строки, иначе разрешённое значение ссылки.
-getHead(): открытый корневой HEAD. patch(document,operations): {rootHead};
-document='' означает root, иначе alias. createDocument(name,state): {rootHead,documentHead}.
-Оболочка проверяет параметры, активный контекст и спрашивает подтверждение записи;
-занятый successor требует отдельного решения. Физический overwrite/commit/export не входят в RPC.
-Ошибка отображения после успешного commit не должна представляться как отказ записи.
-В sandbox и в оболочке максимум 8 одновременно принятых RPC без очереди;
-параметры проверяются по лимиту JSON, ответ read ограничен состоянием/resolve.
-Это не лимит произвольного CPU/RAM entry и не контроль до browser structured clone.
-
-ОТКАЗЫ И ПРЕДЕЛЫ РЕАЛИЗАЦИИ
-MiB = 2^20 байт. Размер S(x) = число байт UTF-8(JSON.stringify(x)), включая
-скобки, запятые, ключи, двоеточия и JSON escaping; N(x) считает каждое значение
-(корень, объекты, массивы и скаляры), ключи не узлы. D(x) — максимум числа рёбер
-от корня к значению. Состояние каждого документа: S <= 8 МиБ, N <= 100000, D <= 32.
-Физическая plaintext запись: до 12 МиБ, 200000 значений, глубина 32; GCM tag 16 B.
-JSON Patch до 10000 операций. Сумма работы patch до 128 Ми единиц; единица байт
-сериализованного JSON, плюс 16 на значение, отдельно начисляются проходы, пути и
-сдвиги массивов. Перед clone/splice/stringify измеряются входы и прогноз S,N,D
-каждого промежуточного результата. Move снимает исходное значение перед вставкой;
-последующий remove не оправдывает прежнее превышение. Измеряется только нужное
-поддерево, не ведётся постоянное параллельное дерево ресурсов.
-Replay: накопительно на корень и все исторические alias, включая удалённые:
-1 Ги единиц работы, 64 МиБ расшифрованного plaintext, 500000 узлов, 20000 событий,
-250000 посещений refs, 32 МиБ их сериализованного объёма. Ciphertext length проверяется
-до декодирования/дешифрования; лексическая проверка узлов и вложенности до JSON.parse.
-Proof: сумма размеров удерживаемого состояния корня и последних child всех исторических
-alias, включая накладные байты имени alias и HEAD; не более 32 МиБ, 250000 узлов
-и 4096 alias. Общие цепочки учитываются консервативно по alias. При свободном append
-счётчики накапливаются без повторного дешифрования и перечисления records; независимый
-verifier пересчитывает их. Проверка каталога использует общий replay-бюджет; resolve
-использует общий бюджет на один вызов, включая повторные переходы, даже из proof;
-глубина resolve 16 по умолчанию, максимум 32. Повторный вызов имеет новый бюджет.
-Debug: 16 МиБ и 250000 значений, с консервативной оценкой отступов перед stringify,
-по одному активному debug в оболочке. Ограничения: 200000 records, 20000 public heads,
-256 МиБ физического контейнера и 10000 template. Размер каталога измеряется до сериализации.
-RESOURCE_LIMIT означает limited/unverified: нельзя объявлять историю broken или complete,
-запускать entry при незавершённом открытии, удалять записи или менять опубликованный HEAD.
-Отказ до commit оставляет records, catalog, HEAD, revision и предшествующий proof.
-Другие коды (INVALID_JSON/PATCH/POINTER/HEAD, MISSING_RECORD, INVALID_GCM, HASH_MISMATCH,
-ADDRESS_MISMATCH, REFERENCE_ROLLBACK, SUCCESSOR_OCCUPIED, STALE_TRANSACTION) определяются
-в местах проверок. Только подтверждённая fresh broken допускает явное восстановление.
-Это логические ограничения, не точная RAM/CPU квота: исходные объекты и structured clone,
-снимки keys, временные допустимые состояния, события replay и старый/новый proof
-могут сосуществовать; работа браузерного JS не ограничена этими счётчиками.
-Number конечный IEEE754, JSON.parse может округлять; числовая семантика отдельно #47.
-Публикация скрывает/открывает HEAD без удаления физической истории.
-Импорт читает только db-store через инертный HTML template или XML DOMParser,
-запрещает DTD/entities/внешние PI, не исполняет импортированную оболочку.
-Экспорт клонирует чистый собственный шаблон, заменяет только db-store, сохраняет
-исходники и эту документацию. Расшифрованный DOM, ввод, debug и iframe не экспортируются.
-XML использует XHTML namespace, CDATA/escaping; HTML raw-text script защищён от
-преждевременного закрытия. Никакого старого протокола, миграции, альтернативной сборки.
-
-СТАНДАРТЫ И СРЕДА
-ECMAScript (JSON, Promise, Map, WeakMap, typed arrays, ESM/dynamic import), UTF-8,
-RFC 4648 Base64url, SHA-256, AES-GCM, RFC 6901/6902, Web Crypto API в secure context,
-HTML, XML/XHTML, DOM, DOMParser, XMLSerializer, MessageChannel/MessagePort,
-sandbox iframe/srcdoc, CSP, Blob и URL, browser file input/download, history/location.
-Сеть для штатной работы не нужна. Будущая исполнимость browser API не обещается.
+Store: format=HTML_DBMS/5, head=null либо IDH64, records=ID22 -> Base64url ciphertext+tag.
+Genesis M=00 || n:u8 || A[n] || C.
+Patch M=01 || предыдущий IDH raw48 || ASCII24 ISO UTC || n:u8 || A[n] || C.
+H=SHA-256(M), K=H, ID genesis=first16(SHA-256(H)), ID successor=first16(SHA-256(prev IDH)).
+IV первые 12 байт ID, AES-256-GCM tag16, без AAD. IDH=ID16||H32, Base64url 64 символа.
+Словарь изначально пуст, A до64 байт, D'=tail16384(D||A), применяется до распаковки.
+C=u32 BE длина выхода, затем Literal: t<128, t+1 байт; Match: t>=128,
+длина t-125, distance u16 BE, 1..65535; копирование из D'||выход с перекрытием.
+Точный EOF без лишних байтов. Writer выбирает самый длинный из двух последних
+совпадений bucket h3, равенство ближайший, match от4. 4096 buckets. Хеш тройки
+((a*251+b)*251+c) mod4096. Вставляются потреблённые позиции, literal максимум128.
+Детерминированное обучение: n=min(64,floor(B/3)), n<12 пусто; иначе префикс до24
+если отсутствует, suffix если n>=24 и отсутствует 12-байтовый якорь, затем middle
+min(32,n) от floor(B/3) с якорем min(12,floor(m/2)). Одна операция добавления.
+Точный writer описан в читаемом core.js; reader принимает всю допустимую grammar.
+Не пересжимать историю. GCM и SHA исходного M перед заголовком/распаковкой.
+Два прохода: аутентификация назад, затем словарь/строгий JSON/Patch вперёд.
+Полный verified proof содержит S,D,IDH,counters,revision; stage закрыт от приложения.
+Нормативный replay work: M+6U+16*(nodes+keys)+C+(A?16384+A:0)+стоимость Patch.
+Patch charge: 32 за токен пути и его корень плюс UTF8 путь, units затронутых
+поддеревьев (bytes+16*nodes), 16*(slots+1) за каждый изменяемый предок.
+Локальная работа и временные резервирования отдельно. Проверяются промежуточные
+состояния до копирования. RESOURCE_LIMIT не повреждение истории.
+Локальная граница store и полного контейнера 64MiB; прогноз до сериализации.
+Один тяжёлый async-job; новые открытия отменяют устаревший ticket и stage.
+Смена контекста освобождает proof и stage; replay учитывает живой proof.
+Один stage lease на ядро. Новая подготовка закрывает старый stage этого store
+до выделения; другие тяжёлые операции требуют освобождённого lease.
+Строгий UTF8 без BOM, Unicode scalar, декодированные ключи без дубликатов,
+N0: безопасные целые, допустимые нецелые binary64, запрет отрицательного нуля,
+overflow, ненулевого underflow и дроби, округлённой до целого. Оригинальные
+лексемы проверяются до JSON.parse; у Number происхождение уже неизвестно.
+Результат каждого события объект. Импорт и редактор используют обычный Patch.
+Изолированное приложение запускается явно, только read(pointer), patch(ops), getHead.
+Доступ по IDH ко всей БД и её истории; head публикация не ACL. Не авторство,
+не доверенное время, возможны угадывание содержимого, утечки длины и chosen-input.
+Старый IDH обнаруживает перезаписанный successor; восстановление лишь при
+доказанной границе и известном проверенном recovery IDH. Нет поиска genesis,
+автоматического удаления, GC, DAG или скрытой миграции.
+Один Python stdlib builder, исходники читаемы, HTML/XML автономны.

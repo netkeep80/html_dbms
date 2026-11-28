@@ -1,0 +1,22 @@
+format: repo-guard/requirement-v1
+id: HDBMS-17
+normative: |
+  ### HDBMS-17 — Утверждённый N0 #47
+  Z/F/V и строгий исходный числовой текст: безопасные целые, приближённые нецелые binary64, subnormal, отказ -0, overflow, nonzero underflow, fraction-to-integer, никаких BigInt/Decimal core, exact binary64 equality. Материализованный Number provenance неизвестна. Реализация в production, независимый Python oracle неизменён. #45 отдельно.
+relations:
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/core.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'examples/cash/entry-source.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/numeric47-oracle.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/numeric47.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_n3.py'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/numeric-policy-47.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/SRS.md'}

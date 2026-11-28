@@ -1,9 +1,8 @@
 format: repo-guard/requirement-v1
 id: HDBMS-03
 normative: |
-  ### HDBMS-03 — Воспроизводимая сборка и честная граница безопасности
-  **Обязательно:** репозиторий содержит детерминированно собранные автономные HTML и XML и тестируемые исходники без пользовательских секретов. CI выполняет Node-тесты ядра и UI и сравнивает dist с воспроизводимой сборкой. Браузерный smoke отделяет проверку UI-связей от криптографических проверок: его тестовый shim не является реальной криптографией. GitHub Action RepoGuard закреплён за точным SHA и проверяет BASE/HEAD. Ключ AES=SHA256(plaintext) не гарантирует конфиденциальность предсказуемого содержимого; CI не является криптографической сертификацией.
-  Отдельный браузерный тест выполняется на настоящем Web Crypto через file://; тест с shim не является его заменой.
+  ### HDBMS-03 — Воспроизводимость и граница безопасности
+  Единый Python stdlib builder, два детерминированных dist; CI проверяет исходники и native file:// без shim. RepoGuard закреплён за SHA, проверяет BASE/HEAD. #4: IDH содержит ключ; угадывание, длина, chosen input, исторические данные, отсутствие авторства/доверенного времени. Не сертификация.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'build.py'}
@@ -11,13 +10,13 @@ relations:
     target: {kind: artifact, path: '.github/workflows/quality.yml'}
   - predicates: [implemented_by]
     target: {kind: artifact, path: '.github/workflows/repo-guard.yml'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-build.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_n3.py'}
   - predicates: [documents]
     target: {kind: artifact, path: 'docs/SRS.md'}
   - predicates: [documents]
-    target: {kind: artifact, path: 'README.md'}
-
+    target: {kind: artifact, path: 'docs/threat-model-5.md'}
   - predicates: [documents]
-    target: {kind: artifact, path: 'docs/SRS-3.md'}
-
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/browser_smoke.py'}
+    target: {kind: artifact, path: 'README.md'}

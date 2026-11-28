@@ -2,6 +2,7 @@
 /** Pure import stage. Runtime documents only contain source records and stable dictionary IDs. */
 const {parseMinor}=require('./cash-entry.js');
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
+const {parseJson}=require('../../src/core-node.cjs');
 const fixtureDir=path.resolve(__dirname,'../../tests/fixtures'),excelFixture=path.join(fixtureDir,'cash_excel_extracted.json');
 function loadFixture(file){
  file=path.resolve(file);
@@ -13,7 +14,8 @@ function loadFixture(file){
  }
  // JSON.parse may round a decimal numeric literal before handing it to us.
  // Only syntactically integral Number tokens or original decimal strings are accepted.
- return JSON.parse(fs.readFileSync(file,'utf8'),(key,value,context)=>{
+ const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(fs.readFileSync(file));parseJson(text);
+ return JSON.parse(text,(key,value,context)=>{
   if(key==='amount'&&typeof value==='number'&&(!context?.source||!/^(-?)(0|[1-9]\d*)$/.test(context.source)))throw Error('Дробная сумма источника должна быть точной десятичной строкой');
   return value;
  });

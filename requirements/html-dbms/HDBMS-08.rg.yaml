@@ -1,17 +1,18 @@
 format: repo-guard/requirement-v1
 id: HDBMS-08
 normative: |
-  ### HDBMS-08 — Произвольный JSON, ссылки, воспроизведение и безопасное восстановление
-  **Обязательно:** в криптоядре нет обязательных политик main/transaction или схем таблиц. Строгий JSON-domain исключает undefined, NaN/Infinity, BigInt, функции, Symbol, циклы, sparse arrays, экзотические объекты. Патчи корректно применяются повторно к универсальному JSON. Поле $refs выбранного root содержит alias → HEAD, адрес {$ref:"/pointer"} локален, {$ref:"alias/pointer"} разрешается относительно выбранной root-версии. Разрешение диагностирует циклы и отсутствующие ссылки. Верификация отдельно проверяет историю корня и объявленных дочерних версий. Чтение не изменяет ciphertext; truncateInvalidTail требует свежий диагноз и непосредственно предшествующий проверенный recovery head, сохраняет изменённый occupied slot, удаляет только подтверждённых потомков после явного подтверждения.
+  ### HDBMS-08 — JSON Pointer/Patch, replay и неразрушительная диагностика
+  Корень всегда object после каждого события, поля arbitrary JSON. Стандартный pointer, все шесть RFC6902 операций и принятая политика remove/move полного корня, prototype names safe. Два прохода, исторический S/D, complete только после всех проверок. broken/invalid-content/incompatible/limited различаются. Recovery только свежий broken с authenticated descendants и independently complete recovery IDH, canonical boundary; удалить только доказанный хвост, сохранить граничный slot. RESOURCE_LIMIT, semantic/version не основание.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/core.js'}
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/app.js'}
   - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/core.test.cjs'}
+    target: {kind: artifact, path: 'tests/n3.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-oracle.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-cash.cjs'}
   - predicates: [documents]
     target: {kind: artifact, path: 'docs/SRS.md'}
-
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/browser_smoke.py'}

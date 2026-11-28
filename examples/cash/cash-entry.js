@@ -1,3 +1,4 @@
+const ptr=s=>s.replace(/~/g,'~0').replace(/\//g,'~1');
 /* HTML_DBMS/4 Demo Cash — data in independent JSON chains, views are computed. */
 export const SOURCE_CATALOGS = Object.freeze([
  ['entityTypes','Типы Сущностей'],['other','Прочие'],['transactionTypes','Типы Транзакций'],
@@ -139,8 +140,8 @@ export async function main(db,mount){
  `;document.head.appendChild(style);
  mount.innerHTML=`<div class="cash-wrap"><div class="banner"><div><h1>Касса · HTML DBMS</h1><span class="meta">Данные — независимые JSON-документы; отчёты — вычисляемые view</span></div><span class="meta" id="cash-count">Загрузка…</span></div><nav id="cash-tabs" class="tabs"></nav><section id="cash-content" class="sheet"></section><p id="cash-msg" class="meta" role="status"></p></div>`;
  const $=id=>document.getElementById(id);
- let tx=await db.read('transactions/'),docs={},catalogList=SOURCE_CATALOGS.map(x=>[...x]);for(const [alias] of catalogList)docs[alias]=await db.read(alias+'/');
- const root=await db.read('');for(const alias of Object.keys(root.$refs||{})){if(alias==='transactions'||docs[alias]||catalogList.some(x=>x[0]===alias))continue;const extra=await db.read(alias+'/');if(extra&&Array.isArray(extra.order)&&extra.entries&&typeof extra.entries==='object'){docs[alias]=extra;catalogList.push([alias,extra.sourceSheet||alias]);}}
+ let tx=await db.read('/transactions'),docs={},catalogList=SOURCE_CATALOGS.map(x=>[...x]);for(const [alias] of catalogList)docs[alias]=await db.read('/'+ptr(alias));
+ const root=await db.read('');for(const alias of Object.keys(root)){if(alias==='transactions'||docs[alias]||catalogList.some(x=>x[0]===alias))continue;const extra=await db.read('/'+ptr(alias));if(extra&&Array.isArray(extra.order)&&extra.entries&&typeof extra.entries==='object'){docs[alias]=extra;catalogList.push([alias,extra.sourceSheet||alias]);}}
  validateMoneyRows(tx.rows);
  const refs=validateReferences(tx.rows,docs);if(refs.length)throw Error('Ошибка ссылок: '+refs.slice(0,3).join('; '));
  let tab='Транзакции',dictionaryTab='funds',showCreate=false,dictForm=null,editingId=null;
@@ -202,7 +203,7 @@ export async function main(db,mount){
     const amountMinor=parseMinor(fields.amount.value);
     const row={excelRow:null,n:Math.max(0,...tx.rows.map(r=>Number(r.n)||0))+1,date:dateToExcel(fields.date.value),toTypeId:fields.toTypeId.value,toId:fields.toId.value,typeId:fields.typeId.value,fromTypeId:fields.fromTypeId.value,fromId:fields.fromId.value,amountMinor,note:note.value,dd:fields.dd.value};
     const errors=validateReferences([row],docs);if(errors.length)throw Error(errors[0]);
-    await db.patch('transactions',[{op:'add',path:'/rows/-',value:row}]);tx=await db.read('transactions/');validateMoneyRows(tx.rows);showCreate=false;await render();message('Транзакция добавлена. Сохраните HTML кнопкой в системной панели.');
+    await db.patch([{op:'add',path:'/transactions/rows/-',value:row}]);tx=await db.read('/transactions');validateMoneyRows(tx.rows);showCreate=false;await render();message('Транзакция добавлена. Сохраните HTML кнопкой в системной панели.');
   });box.appendChild(form);host.appendChild(box);
  }
  function renderTransactions(host){controlPeriod(host);const ctrl=el('div',undefined,'controls');const q=el('input');q.placeholder='Поиск в транзакциях';q.value=search;q.style.width='300px';q.addEventListener('change',()=>{search=q.value;render();});ctrl.appendChild(q);
@@ -258,9 +259,9 @@ export async function main(db,mount){
    const name=alias.value.trim(),label=title.value.trim();
    if(!/^[a-z][A-Za-z0-9_-]*$/.test(name))throw Error('ID справочника: латинские буквы, цифры, _ или -, первый символ — буква');
    if(!label)throw Error('Укажите название справочника');
-   if(name==='transactions'||docs[name]||(await db.read('')).$refs[name])throw Error('ID справочника уже существует');
+   if(name==='transactions'||docs[name]||Object.hasOwn(await db.read(''),name))throw Error('ID справочника уже существует');
    const state={sourceSheet:label,alias:name,entries:{},order:[]};
-   await db.createDocument(name,state);docs[name]=await db.read(name+'/');catalogList.push([name,label]);dictionaryTab=name;dictForm=null;await render();message('Справочник «'+label+'» создан. Сохраните HTML.');
+   await db.patch([{op:'add',path:'/'+ptr(name),value:state}]);docs[name]=await db.read('/'+ptr(name));catalogList.push([name,label]);dictionaryTab=name;dictForm=null;await render();message('Справочник «'+label+'» создан. Сохраните HTML.');
   });
   host.appendChild(form);
  }
@@ -278,7 +279,7 @@ export async function main(db,mount){
   bindWriteAction(form,save,async()=>{
    const label=name.value.trim();if(!label)throw Error('Название не может быть пустым');
    if(document.order.some(key=>key!==id&&norm(document.entries[key].name)===norm(label)))throw Error('В справочнике уже есть запись с таким названием');
-   let fields;try{fields=JSON.parse(extra.value||'[]');}catch{throw Error('Дополнительные поля должны быть корректным JSON-массивом');}
+   let fields;try{fields=parseJson(extra.value||'[]');}catch{throw Error('Дополнительные поля должны быть корректным JSON-массивом');}
    if(!Array.isArray(fields))throw Error('Дополнительные поля должны быть JSON-массивом');
    const assocAlias=assoc?.value||null;const path=key=>'/entries/'+key.replace(/~/g,'~0').replace(/\//g,'~1');
    let ops,newId=id;
@@ -291,7 +292,7 @@ export async function main(db,mount){
     const record={id:newId,name:label,extra:fields};if(assocAlias)record.documentAlias=assocAlias;
     ops=[{op:'add',path:path(newId),value:record},{op:'add',path:'/order/-',value:newId}];
    }
-   await db.patch(dictionaryTab,ops);docs[dictionaryTab]=await db.read(dictionaryTab+'/');dictForm=null;editingId=null;
+   await db.patch(ops.map(o=>({...o,path:'/'+ptr(dictionaryTab)+o.path,...(Object.hasOwn(o,'from')?{from:'/'+ptr(dictionaryTab)+o.from}:{})})));docs[dictionaryTab]=await db.read('/'+ptr(dictionaryTab));dictForm=null;editingId=null;
    await render();message((id?'Изменена':'Добавлена')+' запись '+newId+' · сохраните HTML.');
   });
   host.appendChild(form);

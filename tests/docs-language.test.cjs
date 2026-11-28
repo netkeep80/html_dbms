@@ -1,5 +1,2 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs');
-const read=fs.readFileSync(require('node:path').join(__dirname,'../docs/SRS-3.md'),'utf8');
-assert.match(read,/HTML_DBMS\/4/);assert.match(read,/\[timestamp, previousHEAD, operations\]/);assert.match(read,/seq.*не хранится/);
-console.log('HTML_DBMS/4 specification checks PASS');
+const assert=require('node:assert/strict'),fs=require('node:fs');const s=fs.readFileSync('docs/SRS.md','utf8');assert.match(s,/HTML_DBMS\/5/);assert.match(s,/16384/);assert.match(s,/словар/);console.log('N3 DOCS PASS');

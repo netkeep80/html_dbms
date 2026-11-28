@@ -1,17 +1,18 @@
 format: repo-guard/requirement-v1
 id: HDBMS-01
 normative: |
-  ### HDBMS-01 — Детерминированные проверяемые криптоцепочки
-  **Обязательно:** запись шифруется AES-256-GCM при K=SHA256(UTF8(JSON.stringify(record))) и IV=first12(physicalID). Genesis адресуется по first16(SHA256(raw(Hgenesis))); successor — по first16(SHA256(raw(prevID)||raw(prevH))). При чтении проверяются адрес, GCM, SHA-256 и предшествующий HEAD. Порядковый номер вычисляется по длине проверенной ancestry и НЕ хранится в сообщении. Разрыв ancestry после перезаписи должен обнаруживаться; старый head не должен молча переходить на новую историю.
-  HEAD = Base64url(rawID || rawH), строго 48 декодированных байт; граница компонентов определяется только по байтам. Алгоритмы криптографии неизменны.
+  ### HDBMS-01 — Детерминированная проверяемая криптоцепочка
+  H=SHA256 точного M, K=H, AES-256-GCM tag128/no AAD, IV=first12(ID); genesis first16(SHA256(H)), successor first16(SHA256(raw previous IDH)), canonical IDH64. Проверка GCM/hash до header/codec, проверка адреса и ancestry; не пересжимать при чтении. Одинаковые точные B,D,predecessor,timestamp дают одинаковый ciphertext. Перезапись обнаруживается старым IDH.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/core.js'}
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'dist/html_dbms.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms.xml'}
   - predicates: [verified_by]
-    target: {kind: artifact, path: 'tests/core.test.cjs'}
+    target: {kind: artifact, path: 'tests/n3.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_n3.py'}
   - predicates: [documents]
     target: {kind: artifact, path: 'docs/SRS.md'}
-  - predicates: [documents]
-    target: {kind: artifact, path: 'README.md'}
