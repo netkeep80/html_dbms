@@ -70,6 +70,8 @@ def case(browser, kind, path):
     with page.expect_download() as dl: page.locator('#save').click()
     saved=path/f'real_crypto_saved.{kind}'
     dl.value.save_as(str(saved))
+    from browser_dual import assert_architecture
+    assert_architecture(kind,saved.read_text('utf8'))
     data=physical(kind,saved.read_text('utf8'))
     assert data['format']=='HTML_DBMS/4' and len(data['records'])>=3
     page.goto(saved.resolve().as_uri(),wait_until='domcontentloaded')

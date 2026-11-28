@@ -21,6 +21,7 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node tests/core.test.cjs
+      - run: node tests/core-equivalence.test.cjs
       - run: node tests/stability.test.cjs
       - run: node tests/metrics.test.cjs
       - run: node tests/differential.test.cjs
