@@ -1,0 +1,24 @@
+format: repo-guard/requirement-v1
+id: HDBMS-18
+normative: |
+  ### HDBMS-18 — N1/P0 проект единого HTML_DBMS/5 (#47/#57/#59)
+  Нормативный проект docs/protocol-5-design.md включает принятый N0, одно RFC1951 raw DEFLATE представление, hash сжатых bytes до inflate, условную идентичность C, строгий framing/UTF-8/JSON/root/refs, ресурсные бюджеты и недеструктивную диагностику. Production не изменяется до отдельного утверждения. Обязательны внешние независимые fixed-C crypto vectors, cross-runtime strict oracle, native HTML/XML witnesses и синтетические измерения; nonconforming runtime явно блокирует активацию, не fallback. /4 HDBMS-01 сохраняет силу до единого /5, все будущие implementation gates явно перечислены, #47/#57/#59 остаются open. N0 Z/F утверждены; N1/P0 и D подлежат отдельной приёмке. Никаких legacy, #58/#60 implementation или merge.
+relations:
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/protocol-5-design.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/numeric-policy-47.md'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'tests/protocol5-stream.cjs'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'tests/protocol5-json-prototype.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/protocol5-oracle.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/protocol5-golden.json'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/protocol5.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_protocol5.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: '.github/workflows/quality.yml'}

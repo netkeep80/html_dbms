@@ -29,6 +29,8 @@ jobs:
         run: |
           git diff --exit-code 6cc2c401e1fe6262cf811ff40e54a4e02b36c733 -- src dist examples build.py package.json package-lock.json LICENSE
           node tests/numeric47.test.cjs
+      - name: N1/P0 external wire, strict JSON, root and synthetic sizing experiments
+        run: node tests/protocol5.test.cjs
       - run: node tests/core.test.cjs
       - run: node tests/core-equivalence.test.cjs
       - run: node tests/stability.test.cjs
@@ -84,6 +86,9 @@ jobs:
       - name: Native numeric baseline witness HTML/XML (N0, not a fix)
         if: ${{ !cancelled() }}
         run: .venv/bin/python tests/browser_numeric47.py
+      - name: N1/P0 native compression probe HTML/XML (external, no activation)
+        if: ${{ !cancelled() }}
+        run: .venv/bin/python tests/browser_protocol5.py
       - name: Native UI smoke
         if: ${{ !cancelled() }}
         run: .venv/bin/python tests/browser_smoke.py

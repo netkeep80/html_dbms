@@ -62,3 +62,6 @@ O(L) собственных операций по L code units, O(1) счётч�
 ## 8. Векторы и воспроизводимость
 
 `python3 tests/numeric47-oracle.py` создаёт bounded независимые ожидаемые результаты на основе Python Decimal (точное математическое q) и CPython float/struct (binary64 conversion), включая seeded случаи и точные dyadic midpoints. `node tests/numeric47.test.cjs` сравнивает с изолированным JS scanner, проверяет roundtrip, nested/escaped strings, длинные лексемы и существующий core /4 через настоящий AES-GCM independent plaintext fixture; отрицательные witnesses. Native browser baseline UI/RPC отдельно tests/browser_numeric47.py. Это не production verifier, не независимый полный JSON Patch oracle, и не доказательство всех binary64 conversions. Результат N0 — выбор модели, не приёмка /5.
+
+## N0 acceptance (2026-11-28)
+Z и F независимо утверждены на 24d1dd6a318f50d972fbee53341a48c3fda48105, BASE 6cc2c401e1fe6262cf811ff40e54a4e02b36c733; 26499 roundtrip / 10000 decimal lexemes, zero mismatches. [Заключение](https://github.com/netkeep80/html_dbms/issues/47#issuecomment-7241153055). Прежние формулировки «на утверждение» выше относятся к историческому N0; утверждённая числовая модель без изменений включается в [N1/P0](protocol-5-design.md). Production activation still prohibited, #47 open.
