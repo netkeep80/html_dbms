@@ -11,6 +11,14 @@ const files=['src/core.js','src/browser-core.js','src/app.js','src/sandbox.js'];
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 function instrument(root,output,ref){
  const meta={ref,files:{}};
+ // The cash entry generator extracts the strict parser source by text.
+ // Keep that generated application byte-identical to the actual release:
+ // only the separate trusted core instance gets Istanbul counters.
+ const originalCore=fs.readFileSync(path.join(root,'src/core.js'),'utf8');
+ fs.writeFileSync(path.join(root,'src/core-coverage-original.txt'),originalCore);
+ const entryPath=path.join(root,'examples/cash/entry-source.cjs'),entry=fs.readFileSync(entryPath,'utf8');
+ assert.equal(entry.split('../../src/core.js').length,2,'cash strict-parser source seam');
+ fs.writeFileSync(entryPath,entry.replace('../../src/core.js','../../src/core-coverage-original.txt'));
  for(const file of files){
   const p=path.join(root,file),original=fs.readFileSync(p,'utf8');
   let input=original,prefix='',suffix='';
