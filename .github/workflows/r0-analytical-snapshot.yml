@@ -28,13 +28,16 @@ jobs:
           mkdir -p "$out"
           git archive 5c624bb45e9affacf70ccc9edc0163af0898776f | tar -x -C "$work"
           node "$root/docs/review-66/measure-outside-scope.cjs" instrument "$work" "$out"
+          node "$root/tests/coverage-structural.cjs" instrument "$work" "$out/core-meta.json" 5c624bb45e9affacf70ccc9edc0163af0898776f
           (
             cd "$work"
+            python3 build.py
             export NODE_OPTIONS="--require=$root/tests/coverage-structural.cjs"
             export HDBMS_COVERAGE_NODE="$out" HDBMS_COVERAGE_BROWSER="$out"
             node tests/cash-money.test.cjs
             node tests/pages-data.test.cjs
             node tests/cash-delivery.test.cjs
+            node --max-old-space-size=1024 tests/n3-cash.cjs
             node examples/cash/build-pages.cjs "$work/r0-cash.html"
             export HDBMS_CASH_DEMO="$work/r0-cash.html"
             "$root/.venv/bin/python" "$root/tests/coverage-browser.py" tests/browser_n3.py
