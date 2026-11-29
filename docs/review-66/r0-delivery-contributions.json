@@ -1,0 +1,96 @@
+{
+  "base": "5c624bb45e9affacf70ccc9edc0163af0898776f",
+  "method": "HTML: точная реконструкция по build.py с маркировкой происхождения фрагментов; побайтовое равенство с dist проверено. XML: оба JS CDATA проверены по точному содержимому, суммарная разность XML−HTML отнесена к builder (не локализуется по исходным тегам). Встроенный текст архитектуры и лицензия отдельно. Исторический cash_demo исключён. build.py и Node adapter не входят как исходный текст в контейнер.",
+  "htmlBytes": 154101,
+  "xmlBytes": 154302,
+  "rows": [
+    {
+      "source": "src/index.html",
+      "sourceBytes": 9959,
+      "htmlBytes": 9908,
+      "xmlBytes": 9908
+    },
+    {
+      "source": "builder",
+      "sourceBytes": null,
+      "htmlBytes": 81,
+      "xmlBytes": 282
+    },
+    {
+      "source": "src/architecture.txt",
+      "sourceBytes": 8296,
+      "htmlBytes": 8296,
+      "xmlBytes": 8296
+    },
+    {
+      "source": "LICENSE",
+      "sourceBytes": 1211,
+      "htmlBytes": 1211,
+      "xmlBytes": 1211
+    },
+    {
+      "source": "src/core.js",
+      "sourceBytes": 80124,
+      "htmlBytes": 79221,
+      "xmlBytes": 79221
+    },
+    {
+      "source": "src/browser-core.js",
+      "sourceBytes": 1641,
+      "htmlBytes": 927,
+      "xmlBytes": 927
+    },
+    {
+      "source": "src/app.js",
+      "sourceBytes": 32480,
+      "htmlBytes": 32438,
+      "xmlBytes": 32438
+    },
+    {
+      "source": "src/json-editor.js",
+      "sourceBytes": 19529,
+      "htmlBytes": 19528,
+      "xmlBytes": 19528
+    },
+    {
+      "source": "src/sandbox.html",
+      "sourceBytes": 529,
+      "htmlBytes": 514,
+      "xmlBytes": 514
+    },
+    {
+      "source": "src/sandbox.js",
+      "sourceBytes": 1978,
+      "htmlBytes": 1977,
+      "xmlBytes": 1977
+    }
+  ],
+  "embeddedScripts": {
+    "index": [
+      {
+        "id": "db-store",
+        "type": "application/json",
+        "executable": false
+      },
+      {
+        "id": "core-source",
+        "source": "src/core.js + src/browser-core.js"
+      },
+      {
+        "id": "app-source",
+        "source": "src/app.js + src/json-editor.js + src/sandbox.html + src/sandbox.js"
+      }
+    ],
+    "sandbox": [
+      {
+        "source": "src/sandbox.js"
+      }
+    ],
+    "inlineHandlers": []
+  },
+  "historicalCash": "отдельный generated artifact, не текущая поставка",
+  "checks": {
+    "exactHtml": true,
+    "exactXmlScriptCDATA": true
+  }
+}
