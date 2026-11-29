@@ -241,10 +241,12 @@ async function seal(M,previous,check,admit){
 const stores=new WeakMap(),stages=new WeakMap();
 // Один тяжёлый async-job на экземпляр ядра. Только open может ждать; устаревшие
 // открытия проверяют ticket до входа и после каждой асинхронной границы.
-let heavy=null,stageLease=null;
+let heavy=null,stageLease=null,compactLease=null;
+const compactions=new WeakMap();
+function compactIdle(){ensure(!compactLease,'STALE_TRANSACTION','Release compact candidate first');}
 async function exclusive(fn,check=()=>{},wait=false){
  while(heavy){ensure(wait,'STALE_TRANSACTION','Heavy operation in progress');await heavy;check();}
- check();let release;heavy=new Promise(resolve=>{release=resolve;});
+ compactIdle();check();let release;heavy=new Promise(resolve=>{release=resolve;});
  try{return await fn();}finally{heavy=null;release();}
 }
 function proofReservation(p){return p?p.size.bytes+p.D.length+16*p.size.nodes:0;}
@@ -268,14 +270,14 @@ function validateStore(s){
  for(const id of ids){const ct=s.records[id];validCipher(id,ct);bytes+=slotBytes(ct);resource(envelopeBytes(s.head)+bytes+Math.max(0,ids.length-1)<=LIMITS.containerBytes,'Store size');}
  return {count:ids.length,bytes};
 }
-function adoptStore(s){instrument('storeScan');const {count,bytes}=validateStore(s);return handle(stores,{raw:Object.assign(Object.create(null),s.records),head:s.head,count,bytes,rev:0,proof:null});}
+function adoptStore(s){compactIdle();instrument('storeScan');const {count,bytes}=validateStore(s);return handle(stores,{raw:Object.assign(Object.create(null),s.records),head:s.head,count,bytes,rev:0,proof:null});}
 function newStore(){return handle(stores,{raw:Object.create(null),head:null,count:0,bytes:0,rev:0,proof:null});}
-function parseStore(text){resource(typeof text==='string'&&text.length<=LIMITS.containerBytes,'Store text');temporary(3*text.length);return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2},x=>temporary(3*text.length,16*x.nodes)).value);}
-function snapshot(s){instrument('storeScan');const m=meta(s);return {format:VERSION,head:m.head,records:{...m.raw}};}
+function parseStore(text){compactIdle();resource(typeof text==='string'&&text.length<=LIMITS.containerBytes,'Store text');temporary(3*text.length);return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2},x=>temporary(3*text.length,16*x.nodes)).value);}
+function snapshot(s){compactIdle();instrument('storeScan');const m=meta(s);return {format:VERSION,head:m.head,records:{...m.raw}};}
 function storeInfo(s){const m=meta(s);return {count:m.count,head:m.head,bytes:storeBytes(m)};}
 function readCipher(s,id){return meta(s).raw[id];}
 function projected(m,id,ct,head){const prior=m.raw[id],count=m.count+(prior===undefined?1:0),bytes=m.bytes+slotBytes(ct)-(prior===undefined?0:slotBytes(prior));resource(count<=MAX_RECORDS&&envelopeBytes(head)+bytes+Math.max(0,count-1)<=LIMITS.containerBytes,'Store size/count');return {count,bytes};}
-function writePhysical(s,id,ct){validCipher(id,ct);const m=meta(s),p=projected(m,id,ct,m.head);invalidate(s,true);put(m.raw,id,ct);Object.assign(m,p);m.rev++;}
+function writePhysical(s,id,ct){compactIdle();validCipher(id,ct);const m=meta(s),p=projected(m,id,ct,m.head);invalidate(s,true);put(m.raw,id,ct);Object.assign(m,p);m.rev++;}
 function parts(pointer){ensure(typeof pointer==='string'&&(pointer===''||pointer[0]==='/'),'INVALID_POINTER','Not a JSON Pointer');if(pointer==='')return [];scalar(pointer);resource(pointer.length<=LIMITS.stateBytes,'Pointer too long');let depth=0;for(let i=0;i<pointer.length;i++)if(pointer[i]==='/')resource(++depth<=MAX_DEPTH,'Pointer depth exceeded');return pointer.slice(1).split('/').map(s=>{ensure(!/~(?![01])/.test(s),'INVALID_POINTER','Invalid tilde escape');return s.replace(/~1/g,'/').replace(/~0/g,'~');});}
 function indexOfToken(t,len,insert=false){ensure(t==='-'&&insert||/^(0|[1-9]\d*)$/.test(t),'INVALID_POINTER','Invalid array index');if(t==='-')return len;const i=Number(t);ensure(Number.isSafeInteger(i)&&i<=(insert?len:len-1),'INVALID_POINTER','Array index out of bounds');return i;}
 function jsonEqual(a,b){
@@ -412,7 +414,7 @@ const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISM
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
-async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null}){
+async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null,compaction=false}){
  // Every private caller supplies its captured cancellation guard.
  const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);guard();};
  check();noStage();editorIdle(allowedHistory);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
@@ -433,11 +435,12 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
    const remain=LIMITS.replayBytes-(proof?.counters.bytes||0),remainingNodes=LIMITS.replayNodes-(proof?.counters.nodes||0),remainingWork=LIMITS.replayWork-(proof?.counters.work||0);
    const U=new DataView(v.C.buffer,v.C.byteOffset,v.C.byteLength).getUint32(0);
    resource(U<=remain&&baseWork(v.M.length,U,0,0,v.A.length,v.C.length)<=remainingWork,'Forward byte/work budget');
-   temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes);
+   const scratch=compaction?2*U+32*RECORD.nodes:0;
+   temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes,scratch);
    spend(local,6*U+v.C.length+(v.A.length?W+v.A.length:0));const nextD=applyDelta(D,v.A);
    const B=decompress(v.C,nextD,Math.min(MAX,remain),{limit:LIMITS.replayWork});
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
-   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)}),head:v.head,revision:rev};D=nextD;
+   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)+scratch}),head:v.head,revision:rev};D=nextD;
    if(observer){
     if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
     if(observer.ordinal===steps-1){
@@ -459,12 +462,12 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
 async function verifyDatabase(s,head,opts={}){return exclusive(async()=>{const owner=opts.owner,rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const result=await detached(s,head,{anchor:opts.anchorHead??null,guard:check,extra:owner&&owner!==s?proofReservation(meta(owner).proof):0});check();return result.report;});}
 async function openDatabase(s,head){const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket);return exclusive(async()=>{const result=await detached(s,head,{guard:check});check();if(result.report.status==='complete')m.proof=result.proof;return result.report;},check,true);}
 function currentProof(s,head){const m=meta(s),p=m.proof;ensure(p&&p.head===head&&p.revision===m.rev,'UNVERIFIED_HEAD','Open and verify selected IDH first');return p;}
-function readState(s,head,pointer=''){editorIdle();const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
+function readState(s,head,pointer=''){compactIdle();editorIdle();const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
-function readText(s,head,pointer='',full=false){editorIdle();const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
+function readText(s,head,pointer='',full=false){compactIdle();editorIdle();const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
 async function debugDatabase(s,head,opts={}){return exclusive(async()=>{const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const v=await detached(s,head,{debug:true,guard:check});check();const out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
-async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false,preview=false}={}){
- const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket),prior=head===null?null:currentProof(s,head),retained=proofReservation(prior);
+async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false,preview=false}={},extra=0,guard=()=>{}){
+ const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>{ticketCheck(s,rev,ticket);guard();},prior=head===null?null:currentProof(s,head),retained=proofReservation(prior)+extra;
  noStage();editorIdle();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
  resource((prior?.counters.events||0)+1<=LIMITS.replayEvents&&(prior?.counters.bytes||0)+size.bytes<=LIMITS.replayBytes&&(prior?.counters.nodes||0)+size.nodes<=LIMITS.replayNodes&&(prior?.counters.work||0)+6*size.bytes+16*size.nodes<=LIMITS.replayWork,'Projected history budget');
@@ -655,7 +658,7 @@ function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.leng
  const r=units(size)+3*bytes+32*nodes+256*count+t.clipboard+2*EDITOR_LIMITS.textBytes;
  resource(r<=EDITOR_LIMITS.draftBytes,'Draft retained budget');return r;
 }
-function beginDraft(s,head){
+function beginDraft(s,head){compactIdle();
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
  ensure(!drafts.has(activeDraft())&&!histories.has(activeHistory()),'STALE_TRANSACTION','Release existing editor lease');
  const v=activeView();if(views.has(v))endView(v);
@@ -701,7 +704,7 @@ function takeDraft(draft){
  const t=editorCurrent(drafts.get(draft));ensure(t.ops.length>0,'INVALID_PATCH','Empty draft');
  const P=t.ops;discardDraft(draft);return P;
 }
-function beginView(s,head,draft=null){
+function beginView(s,head,draft=null){compactIdle();
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
  const ctx=editorContext(s,head),d=draft===null?null:editorCurrent(drafts.get(draft));
  ensure(!histories.has(activeHistory())&&(d?d.s===s&&d.head===head:!drafts.has(activeDraft())),'STALE_TRANSACTION','Wrong draft context');
@@ -911,7 +914,7 @@ async function historyEvent(history,ordinal,mode,opts={}){
  if(observer.limited)return {report:r.report,verifiedAnchor:true,detailStatus:'limited',code:'RESOURCE_LIMIT',size:observer.limited};
  return {...createEditorView(t,observer.detail,null,mode,history),report:r.report,detailStatus:'complete'};
 }
-function beginDiagnostic(s,report){
+function beginDiagnostic(s,report){compactIdle();
  ensure(!heavy&&!drafts.has(activeDraft()),'STALE_TRANSACTION','Release draft before diagnosis');
  const v=activeView(),h=activeHistory();if(views.has(v))endView(v);if(histories.has(h))endHistory(h);
  noStage();
@@ -924,7 +927,7 @@ function entryInfo(s,head){
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
  return {available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
 }
-function entryLaunch(s,head){
+function entryLaunch(s,head){compactIdle();
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
  ensure(plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string','INVALID_JSON','Entry unavailable');
  const name=own(v,'export')?v.export||'main':'main';ensure(typeof name==='string','INVALID_JSON','Entry export name');
@@ -933,14 +936,15 @@ function entryLaunch(s,head){
 }
 
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
-function commit(s,stage,{overwrite=false}={}){
+function commit(s,stage,opts){compactIdle();return commitInternal(s,stage,opts);}
+function commitInternal(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
  ensure(!t.occupied||overwrite===true,'SUCCESSOR_OCCUPIED','Explicit historical overwrite required');
  // Все проверки выполнены до изменения единственного slot. Без await и callback.
  put(m.raw,t.sealed.id,t.sealed.ct);m.count=t.sizeStore.count;m.bytes=t.sizeStore.bytes;m.head=t.publication;m.rev++;m.proof=t.proof;cancel(stage);return t.sealed.head;
 }
-function publish(s,head){const m=meta(s),p=currentProof(s,head);resource(envelopeBytes(head)+m.bytes+Math.max(0,m.count-1)<=LIMITS.containerBytes,'Publication size');if(m.head!==head){invalidate(s);m.head=head;m.rev++;m.proof={...p,revision:m.rev};}}
-function unpublish(s){const m=meta(s);if(m.head!==null){invalidate(s);m.head=null;m.rev++;if(m.proof)m.proof={...m.proof,revision:m.rev};}}
+function publish(s,head){compactIdle();const m=meta(s),p=currentProof(s,head);resource(envelopeBytes(head)+m.bytes+Math.max(0,m.count-1)<=LIMITS.containerBytes,'Publication size');if(m.head!==head){invalidate(s);m.head=head;m.rev++;m.proof={...p,revision:m.rev};}}
+function unpublish(s){compactIdle();const m=meta(s);if(m.head!==null){invalidate(s);m.head=null;m.rev++;if(m.proof)m.proof={...m.proof,revision:m.rev};}}
 // Восстановление не угадывает genesis. Требуется полностью проверенный независимый
 // IDH, чей канонический successor совпадает с доказанным повреждённым slot.
 // Без этой доказуемой границы удаление запрещено; orphan records не сканируются.
@@ -957,4 +961,68 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
-export {admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+
+/* #58: one source-bound candidate, no public materialized state or target handle. */
+function compactCurrent(candidate){
+ const t=compactions.get(candidate);ensure(t&&compactLease===t,'STALE_TRANSACTION','Compact candidate closed');
+ t.check();return t;
+}
+async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
+ return exclusive(async()=>{
+  noStage();editorIdle();ensure(validHead(h),'INVALID_HEAD','Invalid IDH');
+  ensure(typeof publish==='boolean','INVALID_RECORD','Publication choice');
+  const p=currentProof(s,h),rev=revision(s),ticket=meta(s).openSeq||0,source=storeInfo(s);
+  const check=()=>{ticketCheck(s,rev,ticket);ensure(meta(s).proof===p,'STALE_TRANSACTION','Compact source proof changed');guard();};
+  check();
+  const b=p.size.bytes,n=p.size.nodes,base=proofReservation(p)+2*source.bytes+16*source.count;
+  const scratch=2*b+32*RECORD.nodes+32*n+16*MAX_DEPTH;
+  temporary(base,scratch);
+  const t={check,base,phase:'preparing'},candidate=handle(compactions,t);compactLease=t;
+  let target,stage;
+  try{
+   const documents=Object.keys(p.S).length;
+   target=newStore();
+   const res=await prepareInternal(target,null,p.S,{publish},base+scratch,check);stage=res.stage;check();
+   ensure(!res.occupied,'COMPACTION_MISMATCH','Fresh store occupied');
+   const staged=stages.get(stage);
+   temporary(base,proofReservation(staged.proof),2*res.storeBytes,16);
+   commitInternal(target,stage);stage=null;
+   const m=meta(target),dest=storeInfo(target),rt=2*dest.bytes+16;
+   m.proof=null; // Release prepared state before independent replay.
+   t.phase='verifying';
+   const verified=await detached(target,res.head,{guard:check,extra:base+rt,compaction:true});check();
+   ensure(verified.report.status==='complete','COMPACTION_MISMATCH','Candidate verification: '+verified.report.status);
+   ensure(verified.report.head===res.head&&verified.report.events===1&&verified.ids.size===1&&verified.ids.has(res.slot)&&dest.count===1&&dest.head===(publish?res.head:null),'COMPACTION_MISMATCH','Candidate ancestry/publication');
+   const q=verified.proof,nn=q.size.nodes;
+   temporary(base,rt,proofReservation(q),32*(n+nn),16*MAX_DEPTH);
+   resource(b+q.size.bytes+32*(n+nn)<=LIMITS.patchWork,'Compact equality work');
+   ensure(jsonEqual(p.S,q.S),'COMPACTION_MISMATCH','Candidate state differs');
+   t.data=Object.freeze({format:VERSION,head:dest.head,records:Object.freeze({[res.slot]:m.raw[res.slot]})});
+   t.rt=rt;
+   t.info=Object.freeze({sourceHead:h,head:res.head,sourcePublication:source.head,publication:dest.head,events:p.counters.events,count:source.count,documents,beforeBytes:source.bytes,afterBytes:dest.bytes,deltaBytes:dest.bytes-source.bytes});
+   t.phase='verified';return {candidate,info:t.info};
+  }catch(e){cancelCompact(candidate);throw e;}
+  finally{if(stage)cancel(stage);}
+ });
+}
+function compactInfo(candidate){return compactCurrent(candidate).info;}
+function compactExport(candidate,{format,templateBytes,templateNodes}){
+ const t=compactCurrent(candidate);ensure(t.phase==='verified','STALE_TRANSACTION','Compact export already taken');
+ ensure(format==='html'||format==='xml','INVALID_RECORD','Compact format');
+ resource(Number.isSafeInteger(templateBytes)&&templateBytes>=0&&Number.isSafeInteger(templateNodes)&&templateNodes>=0,'Compact template size');
+ const expectedBytes=templateBytes+t.info.afterBytes;
+ resource(expectedBytes<=LIMITS.containerBytes,'Compact container size');
+ temporary(t.base,t.rt,12*expectedBytes,4*templateBytes,32*templateNodes,EDITOR_LIMITS.uiBytes);
+ t.phase='exported';t.expectedBytes=expectedBytes;
+ return Object.freeze({data:t.data,info:t.info,expectedBytes});
+}
+function finishCompact(candidate,bytes){
+ const t=compactCurrent(candidate);ensure(t.phase==='exported','STALE_TRANSACTION','Compact export not ready');
+ ensure(bytes===t.expectedBytes,'COMPACTION_MISMATCH','Compact Blob size');t.phase='delivering';
+}
+function cancelCompact(candidate){
+ const t=compactions.get(candidate);if(!t)return;
+ compactions.delete(candidate);if(compactLease===t)compactLease=null;
+}
+
+export {prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
