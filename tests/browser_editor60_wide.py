@@ -116,7 +116,10 @@ with TemporaryDirectory(prefix='hdbms60-wide-') as td,sync_playwright() as pw:
             assert exact_value(page)=='N60_NEEDLE'
             close_editor(page);assert page.evaluate('N60_READ_AUDIT.entryLaunch')==0
             choices['launch']=True;page.locator('#launch-entry').click()
-            expect(page.frame_locator('#entry-area iframe').locator('#app')).to_have_text('N60_WIDE_READY',timeout=30000)
+            page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+            children=[f for f in page.frames if f!=page.main_frame and not f.is_detached()]
+            assert len(children)==1
+            expect(children[0].locator('#app')).to_have_text('N60_WIDE_READY',timeout=30000)
             counts=page.evaluate('N60_READ_AUDIT');assert counts['entryLaunch']==1 and counts['rootStringify']==0 and counts['entryStringify']==0,counts
             assert not errors,errors
             print('N60 WIDE A04 PASS',kind,json.dumps({'collapsedMs':collapsed_ms,'openMs':opens,'pageMs':pages,'counts':counts,'sourceLength':data['sourceLength'],'dom':m}),flush=True)
