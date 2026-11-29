@@ -17,12 +17,13 @@ input,select{min-height:29px; padding:4px 7px}
 input{min-width:0}
 .brand{font-size:16px; font-weight:750; white-space:nowrap}
 .version{color:#98b4d0; font-size:12px; white-space:nowrap}
-.toolbar{flex:none; position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:7px; padding:6px 10px; background:#142338; border-bottom:1px solid #40516a; min-height:43px; overflow-x:auto; white-space:nowrap}
+.toolbar{flex:none; position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:7px; padding:6px 10px; background:#142338; border-bottom:1px solid #40516a; min-height:43px; max-height:55vh; flex-wrap:wrap; overflow:auto; white-space:nowrap}
 .toolbar .divider{height:20px; width:1px; background:#43556b; flex:none}
 .toolbar select{max-width:180px; min-width:130px}
 .toolbar label{font-size:11px; color:#a9bfd6; display:flex; align-items:center; gap:5px}
 .toolbar input{font:11px/1.4 ui-monospace,Consolas,monospace}
-#head{width:485px}
+#head{flex:1 1 260px; width:485px; max-width:485px; min-width:0}
+.toolbar button,.toolbar label,.brand,.version{flex:none;max-width:100%}
 .primary{border-color:#208d74; background:#126756}
 .app-main{flex:1; min-height:0; min-width:0; width:100%; display:flex; flex-direction:column; overflow:auto}
 .notice{flex:none; font-size:12px; color:#9db5ca; min-height:19px; margin:0; padding:2px 8px; overflow-wrap:anywhere}
@@ -49,7 +50,7 @@ details#recovery-section summary{cursor:pointer}
 .meta{color:#a1bacd; font-size:12px}
 .row{display:flex; align-items:center; gap:9px; flex-wrap:wrap}
 @media(max-width:800px){.toolbar{padding:6px}
-#head{width:320px}
+#head{width:320px;max-width:100%;flex-basis:180px}
 }
 
 /* #60: системное окно на весь viewport, основной экран inert. */
