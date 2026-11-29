@@ -26,7 +26,7 @@ for label in base head; do
     done
     for mode in bytes nodes codec; do node --max-old-space-size=1024 tests/n3-resources.cjs "$mode"; done
     if [ -f tests/editor60-resources.cjs ]; then
-      for mode in draft detail search nodes history; do node --max-old-space-size=1024 tests/editor60-resources.cjs "$mode"; done
+      for mode in draft detail search nodes history replay-limit; do node --max-old-space-size=1024 tests/editor60-resources.cjs "$mode"; done
     fi
     node --max-old-space-size=1024 tests/n3-cash.cjs
     node examples/cash/build-pages.cjs "$work/coverage-cash.html"

@@ -112,8 +112,102 @@ async function history(){
  assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
  stats.events=ids.length;
 }
+async function replayLimit(){
+ // Real chain, both events accepted and verified. The extra detail/view lease
+ // makes a fresh detached replay exceed temporary reservation, distinct from
+ // a completed replay with only an oversized selected detail.
+ const {s,h:g}=await make({text:'x'.repeat(25*MiB)});
+ const p=await db.preparePatch(s,g,[{op:'replace',path:'/text',value:'y'.repeat(25*MiB)}],{timestamp:'2026-11-29T00:00:00.000Z'});
+ const h=db.commit(s,p.stage),before=db.snapshot(s),proof=db.proofInfo(s,h),rev=db.revision(s);
+ const hist=await db.historyOpen(s,h);assert.equal(hist.report.status,'complete');
+ const r=await db.historyEvent(hist.history,1,'debug');assert.equal(r.report.status,'limited');assert.equal(r.report.code,'RESOURCE_LIMIT');assert.equal(r.detailStatus,'limited');assert.equal(r.verifiedAnchor,true);assert.equal(r.view,undefined);
+ db.endHistory(hist.history);
+ assert.equal(db.readState(s,h,'/text'),'y'.repeat(25*MiB));
+ assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);assert.equal(db.revision(s),rev);
+ assert.equal((await db.verifyDatabase(s,h)).status,'complete');
+ stats.fullReplay=r.report;stats.proofSize=proof.size;stats.store=db.storeInfo(s);
+}
+async function long(){
+ const count=db.LIMITS.replayEvents,{s,h:g}=await make({v:0});
+ const ids=[g];let h=g,t=performance.now();
+ for(let i=1;i<count;i++){
+  const p=await db.preparePatch(s,h,[{op:'replace',path:'/v',value:i}],{timestamp:'2026-11-29T00:00:00.000Z'});
+  h=db.commit(s,p.stage);ids.push(h);
+ }
+ stats.writeMs=performance.now()-t;
+ const before=db.snapshot(s),proof=db.proofInfo(s,h),rev=db.revision(s);
+ assert.equal(proof.counters.events,count);
+ await assert.rejects(db.preparePatch(s,h,[{op:'replace',path:'/v',value:count}]),{code:'RESOURCE_LIMIT'});
+ assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
+ const opens=[],details=[],pages=[],heap=[];
+ for(let i=0;i<5;i++){
+  if(global.gc)global.gc();
+  t=performance.now();const hist=await db.historyOpen(s,h);opens.push(performance.now()-t);
+  assert.equal(hist.report.status,'complete');assert.equal(hist.count,count);
+  const meter=db.measureOperations();t=performance.now();
+  for(let at=0;at<count;at+=64){
+   const p=db.historyPage(hist.history,at);
+   assert.deepEqual(p.items.map(x=>x.head),ids.slice(at,at+64));
+   assert.equal(p.items[0].ordinal,at);
+  }
+  pages.push(performance.now()-t);
+  assert.deepEqual(meter(),{sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0});
+  t=performance.now();const event=await db.historyEvent(hist.history,count-1,'debug');details.push(performance.now()-t);
+  assert.equal(event.detailStatus,'complete');const detail=JSON.parse(db.viewReadText(event.view,event.root));
+  assert.equal(detail.head,h);assert.equal(detail.previous,ids.at(-2));assert.deepEqual(detail.payload,[{op:'replace',path:'/v',value:count-1}]);
+  db.endHistory(hist.history);assert.throws(()=>db.nodeInfo(event.view,event.root),{code:'STALE_TRANSACTION'});
+  if(global.gc)global.gc();heap.push(process.memoryUsage());
+ }
+ assert.deepEqual(db.proofInfo(s,h),proof);assert.equal(db.revision(s),rev);assert.deepEqual(db.snapshot(s),before);
+ assert.deepEqual(db.readState(s,h),{v:count-1});
+ stats.events=count;stats.counters=proof.counters;stats.store=db.storeInfo(s);
+ stats.samples={historyOpenMs:opens,selectedEventMs:details,allMetadataPagesMs:pages,afterReleaseMemory:heap};
+}
+async function wide(){
+ const S={};for(let i=0;i<400000;i++)S['k'+i]=i;
+ const {s,h}=await make(S),proof=db.proofInfo(s,h);
+ const opened=[],first=[],last=[],pointer=[],heap=[];
+ for(let i=0;i<5;i++){
+  if(global.gc)global.gc();
+  let t=performance.now();const {view,root}=db.beginView(s,h);opened.push(performance.now()-t);
+  t=performance.now();const p=db.children(view,root);first.push(performance.now()-t);
+  assert.equal(p.count,400000);assert.equal(db.nodePointer(view,p.items[0]),'/k0');
+  for(const n of p.items)db.releaseNode(view,n);
+  t=performance.now();const q=db.children(view,root,399936);last.push(performance.now()-t);
+  assert.equal(db.nodePointer(view,q.items.at(-1)),'/k399999');
+  for(const n of q.items)db.releaseNode(view,n);
+  t=performance.now();const n=db.resolvePointer(view,'/k399999');pointer.push(performance.now()-t);
+  assert.equal(db.viewReadText(view,n),'399999');
+  db.endView(view);assert.throws(()=>db.nodeInfo(view,n),{code:'STALE_TRANSACTION'});
+  if(global.gc)global.gc();heap.push(process.memoryUsage());
+ }
+ const v=db.beginView(s,h),search=db.searchView(v.view,'not-found');
+ db.cancelRead(v.view);await assert.rejects(search,{code:'STALE_TRANSACTION'});db.endView(v.view);
+ assert.deepEqual(db.proofInfo(s,h),proof);
+ stats.proofSize=proof.size;stats.store=db.storeInfo(s);stats.samples={openMs:opened,firstPageMs:first,lastPageMs:last,pointerMs:pointer,afterReleaseMemory:heap};
+}
+async function largeText(){
+ const text='x'.repeat(30*MiB-2)+'😀', {s,h}=await make({text}),proof=db.proofInfo(s,h);
+ const forward=[],backward=[],heaps=[];
+ for(let i=0;i<5;i++){
+  if(global.gc)global.gc();
+  const {view}=db.beginView(s,h),node=db.resolvePointer(view,'/text'),pages=[];
+  assert.throws(()=>db.viewReadText(view,node),{code:'RESOURCE_LIMIT'});
+  let offset=0;for(let j=0;j<16;j++){
+   const t=performance.now(),p=db.viewTextPage(view,node,'value',offset);forward.push(performance.now()-t);pages.push(p);offset=p.next;
+   const expected=(p.offset===0?'"'+'x'.repeat(p.text.length-1):'x'.repeat(p.text.length));assert.equal(p.text,expected);
+  }
+  let p=pages.at(-1);for(let j=pages.length-2;j>=0;j--){
+   const t=performance.now();p=db.viewTextPage(view,node,'value',p.previous);backward.push(performance.now()-t);assert.deepEqual(p,pages[j]);
+  }
+  // Seek only on the final repeat: exact final Unicode scalar and JSON quote.
+  if(i===4){const end=db.viewTextPage(view,node,'value',text.length-5);assert.equal(end.next,null);assert.ok(end.text.endsWith('😀"'));assert.equal(end.offset+end.text.length,text.length+2);}
+  db.endView(view);if(global.gc)global.gc();heaps.push(process.memoryUsage());
+ }
+ assert.deepEqual(db.proofInfo(s,h),proof);stats.proofSize=proof.size;stats.store=db.storeInfo(s);stats.samples={forwardMs:forward,backwardMs:backward,afterReleaseMemory:heaps};
+}
 (async()=>{
- const methods={draft,detail,search,nodes,history};
+ const methods={draft,detail,search,nodes,history,'replay-limit':replayLimit,long,wide,'large-text':largeText};
  assert.ok(methods[mode]);await methods[mode]();
  console.log('N60 RESOURCE PRODUCTION',JSON.stringify({...stats,ms:Math.round(performance.now()-started),maxRSSKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

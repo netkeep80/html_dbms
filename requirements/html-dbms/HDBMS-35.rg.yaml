@@ -27,3 +27,5 @@ relations:
     target: {kind: artifact, path: 'tests/editor60-mixed.test.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/editor60-mutation.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-cash.cjs'}
