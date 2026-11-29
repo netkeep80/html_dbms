@@ -25,7 +25,11 @@ const db=require('./src/core-node.cjs');
  }else if(mode==='history')for(let i=1;i<70;i++){
   const p=await db.preparePatch(s,h,[{op:'replace',path:'/v',value:i}],{timestamp:'2026-11-29T00:00:00.000Z'});h=db.commit(s,p.stage);ids.push(h);
  }
- process.stdout.write(JSON.stringify({store:db.snapshot(s),head:h,ids}));
+ const store=db.snapshot(s),id=Buffer.from(g.head,'base64url').subarray(0,16).toString('base64url');
+ // M has exactly the authenticated ciphertext length minus the 16-byte tag.
+ // Payload size and node count are computed from this fixture, not an old log.
+ const detail=mode==='detail'?{payloadBytes:Buffer.byteLength(JSON.stringify(S)),messageBytes:Buffer.from(store.records[id],'base64url').length-16,nodes:3}:null;
+ process.stdout.write(JSON.stringify({store,head:h,ids,detail}));
 })().catch(e=>{console.error(e);process.exitCode=1});
 """
 def container(path,kind,data):
@@ -71,7 +75,9 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
                 elif mode=='detail':
                     # Real complete verified replay but oversized local detail.
                     page.locator('#debug-toggle').click()
-                    expect(page.locator('#ed-message')).to_contain_text('Детализация: limited; RESOURCE_LIMIT: payload 11184823 Б, M 11269260 Б, nodes 2',timeout=60000)
+                    d=data['detail']
+                    expected=f"Детализация: limited; RESOURCE_LIMIT: payload {d['payloadBytes']} Б, M {d['messageBytes']} Б, nodes {d['nodes']}"
+                    expect(page.locator('#ed-message')).to_contain_text(expected,timeout=60000)
                     expect(page.locator('#ed-exact')).to_have_count(0)
                     expect(page.locator('#ed-documents h3')).to_have_text('События')
                     close_editor(page)

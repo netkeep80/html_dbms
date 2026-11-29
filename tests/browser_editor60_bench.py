@@ -57,10 +57,11 @@ def expected_open(page,head):
 def reopen(page,head):
     # Mutation of the status is the completion boundary, not a stale success
     # string from the previous open. The real button invokes the real replay.
-    page.evaluate("""()=>new Promise(resolve=>{
+    page.evaluate("""()=>new Promise((resolve,reject)=>{
       const status=document.getElementById('status'),o=new MutationObserver(()=>{
-       if(status.textContent.includes('БД проверена и открыта')){o.disconnect();resolve();}
-      });o.observe(status,{childList:true,characterData:true,subtree:true});
+       if(status.textContent.includes('БД проверена и открыта')){clearTimeout(timer);o.disconnect();resolve();}
+      });const timer=setTimeout(()=>{o.disconnect();reject(Error('warm open did not complete'));},60000);
+      o.observe(status,{childList:true,characterData:true,subtree:true});
       document.getElementById('open-head').click();
     })""")
     expected_open(page,head)
