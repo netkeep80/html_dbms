@@ -65,11 +65,13 @@ def install_hooks(p):
 
 def install_sc2_export_hooks(p):
     p.evaluate("""()=>{
-        const s=window.sc2={exports:0,stringifies:0,xmlSerializations:0,blobs:0,dispatch:0,urls:0,revokes:0,failXML:false};
+        const s=window.sc2={exports:0,stringifies:0,envelopeSizes:0,allStringifies:0,xmlSerializations:0,blobs:0,dispatch:0,urls:0,revokes:0,failXML:false};
         const clone=Node.prototype.cloneNode,stringify=JSON.stringify,serialize=XMLSerializer.prototype.serializeToString,NativeBlob=Blob;
         const url=URL.createObjectURL,revoke=URL.revokeObjectURL,click=HTMLAnchorElement.prototype.click,tracked=new Set();
         Node.prototype.cloneNode=function(...a){if(this.nodeType===1&&this.localName==='html'&&this.querySelector('#db-store'))s.exports++;return clone.apply(this,a)};
-        JSON.stringify=function(v,...a){if(v&&v.format==='HTML_DBMS/5'&&v.records)s.stringifies++;return stringify.call(this,v,...a)};
+        // envelopeBytes() serializes empty records only for fixed envelope sizing.
+        // Distinguish that constant-size calculation from export of physical slots.
+        JSON.stringify=function(v,...a){s.allStringifies++;if(v&&v.format==='HTML_DBMS/5'&&v.records){if(Object.keys(v.records).length)s.stringifies++;else s.envelopeSizes++;}return stringify.call(this,v,...a)};
         XMLSerializer.prototype.serializeToString=function(...a){s.xmlSerializations++;if(s.failXML)throw Error('SC2 injected XMLSerializer failure');return serialize.apply(this,a)};
         window.Blob=function(...a){s.blobs++;const b=new NativeBlob(...a);s.last=b;return b};
         URL.createObjectURL=function(b){const u=url.call(this,b);tracked.add(u);s.urls++;s.same=b===s.prepared;return u};
@@ -84,7 +86,7 @@ def sc2_unpublish(p):
     p.locator('#hide-head').click()
     toggle.click()
 def sc2_counts(p):
-    return p.evaluate("()=>Object.fromEntries(['exports','stringifies','xmlSerializations','blobs','dispatch','urls','revokes'].map(k=>[k,sc2[k]]))")
+    return p.evaluate("()=>Object.fromEntries(['exports','stringifies','envelopeSizes','allStringifies','xmlSerializations','blobs','dispatch','urls','revokes'].map(k=>[k,sc2[k]]))")
 def sc2_native(ctx,tmp):
     results=[]
     for kind in ('html','xml'):
@@ -118,7 +120,13 @@ def sc2_native(ctx,tmp):
         assert save(p,tmp/f'sc2-unchanged-{kind}.{kind}')==before
         p.wait_for_timeout(2100)
         prior=sc2_counts(p);choose(p);counts=sc2_counts(p)
-        assert counts=={**prior,'exports':prior['exports']+1,'stringifies':prior['stringifies']+1,'xmlSerializations':prior['xmlSerializations']+int(kind=='xml'),'blobs':prior['blobs']+1},(prior,counts)
+        # Exact one nonempty physical store serialization before confirmation;
+        # allow the separate preparation-only constant-size envelope arithmetic
+        # and payload serialization, but require zero of *all* stringify calls
+        # after confirmation (the complete counter vector below).
+        assert counts['envelopeSizes']>prior['envelopeSizes']
+        assert counts['allStringifies']>prior['allStringifies']
+        assert counts=={**prior,'exports':prior['exports']+1,'stringifies':prior['stringifies']+1,'envelopeSizes':counts['envelopeSizes'],'allStringifies':counts['allStringifies'],'xmlSerializations':prior['xmlSerializations']+int(kind=='xml'),'blobs':prior['blobs']+1},(prior,counts)
         p.evaluate('sc2.prepared=sc2.last')
         # Two confirm clicks in one task, then another stale callback after removal.
         with p.expect_download() as d:
