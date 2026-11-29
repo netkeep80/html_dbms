@@ -101,9 +101,10 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
                 dest=tmp/f'compact-{transport}.{kind}';new,raw=download(p,dest,before,kind)
                 data=extract(raw,kind);assert data['head']==new and head(p)==h
                 assert save(p,tmp/f'after-{transport}.{kind}')==before
-                dest.write_bytes(raw+b'\n'*11) # original file has deliberately different disk length
+                whitespace=tmp/f'whitespace-{transport}.{kind}'
+                whitespace.write_bytes(raw+b'\n'*11) # separate variant, retain original exact download
                 other=ctx.new_page();other.on('dialog',lambda d:d.accept())
-                other.goto(dest.as_uri());expect(other.locator('#current-root')).to_have_text(new)
+                other.goto(whitespace.as_uri());expect(other.locator('#current-root')).to_have_text(new)
                 assert other.locator('#entry-area iframe').count()==0 and read_value(other)=={'entry':None,'doc':S}
                 choose(other);assert other.locator('#compact-head').text_content().endswith(new)
                 samefile=tmp/f'idempotent-{transport}.{kind}'
@@ -115,7 +116,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
                 assert 'не размер исходного файла' in other.locator('#compact-size').text_content()
                 _,published=download(other,tmp/f'republished-{transport}.{kind}',same,kind)
                 assert extract(published,kind)['records']==data['records'] and extract(published,kind)['head']==new
-                assert dest.read_bytes()==raw+b'\n'*11
+                assert whitespace.read_bytes()==raw+b'\n'*11 and dest.read_bytes()==raw
                 nexthead=patch(other,[{'op':'add','path':'/subsequent','value':True}])
                 saved=tmp/f'subsequent-{transport}.{kind}';after=save(other,saved);assert len(extract(after,kind)['records'])==2
                 other.goto(saved.as_uri()+'#head='+nexthead);expect(other.locator('#current-root')).to_have_text(nexthead)
@@ -207,5 +208,10 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
         if out:
             dest=Path(out);dest.mkdir(parents=True,exist_ok=True)
             (dest/'native.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),'utf8')
-            for p in tmp.glob('compact-*.*'):(dest/p.name).write_bytes(p.read_bytes())
+            for row in evidence:
+                exact=tmp/f"compact-{row['transport']}.{row['format']}"
+                assert exact.stat().st_size==row['targetBytes'] and hashlib.sha256(exact.read_bytes()).hexdigest()==row['sha256']
+            for pattern in ('compact-*.*','before-*.*','genesis-*.*','idempotent-*.*','republished-*.*','subsequent-*.*','whitespace-*.*','cash-source.html','fault-success.html'):
+                for p in tmp.glob(pattern):(dest/p.name).write_bytes(p.read_bytes())
+            (dest/'SHA256SUMS').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(dest.iterdir()) if p.is_file()),'utf8')
     finally:ctx.close();browser.close();server.shutdown()
