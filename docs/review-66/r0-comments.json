@@ -1,0 +1,6726 @@
+{
+  "base": "5c624bb45e9affacf70ccc9edc0163af0898776f",
+  "tree": "94a53c16d73ef8e02e34121a65805ec85ca08560",
+  "files": [
+    {
+      "path": ".github/workflows/pages.yml",
+      "sha": "fd554c460f901a1b0264fb1b794746e6bb7865c7",
+      "scope": "test-ci-infrastructure",
+      "method": "BASE-shell-yaml-full-line-scan; inline-hash-review",
+      "sourceBytes": 5357,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": ".github/workflows/quality.yml",
+      "sha": "bc07e4d6fed26720030099a74eca02f1aabb25bc",
+      "scope": "test-ci-infrastructure",
+      "method": "BASE-shell-yaml-full-line-scan; inline-hash-review",
+      "sourceBytes": 8960,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": ".github/workflows/repo-guard.yml",
+      "sha": "1f1adcd29bb5cb5921bb1d3232b0bf26ebeed6ff",
+      "scope": "test-ci-infrastructure",
+      "method": "BASE-shell-yaml-full-line-scan; inline-hash-review",
+      "sourceBytes": 603,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "build.py",
+      "sha": "f5b8637a54ca75a3334252cef0d964570e279cea",
+      "scope": "builder-tools",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 7185,
+      "totals": {
+        "explanatory": {
+          "count": 6,
+          "bytes": 545
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 1602,
+          "endUtf16": 1677,
+          "startByte": 1711,
+          "endByte": 1850,
+          "line": 45,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 139,
+          "text": "# Явно поддерживаем только фактическую форму двух модулей: один завершающий"
+        },
+        {
+          "startUtf16": 1682,
+          "endUtf16": 1759,
+          "startByte": 1855,
+          "endByte": 1982,
+          "line": 46,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 127,
+          "text": "# export списка имён и один import этого подмножества. При смене формы отказ."
+        },
+        {
+          "startUtf16": 3333,
+          "endUtf16": 3408,
+          "startByte": 3572,
+          "endByte": 3647,
+          "line": 76,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "# Splitting the terminator preserves EXACT JavaScript/CSS/JSON textContent."
+        },
+        {
+          "startUtf16": 5733,
+          "endUtf16": 5803,
+          "startByte": 5972,
+          "endByte": 6042,
+          "line": 142,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "# Convert the template BEFORE inserting JS, so HTMLParser never treats"
+        },
+        {
+          "startUtf16": 5808,
+          "endUtf16": 5879,
+          "startByte": 6047,
+          "endByte": 6118,
+          "line": 143,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "# JavaScript '<', '&' or literal script-looking strings as HTML syntax."
+        },
+        {
+          "startUtf16": 6191,
+          "endUtf16": 6254,
+          "startByte": 6430,
+          "endByte": 6493,
+          "line": 153,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# Marker is inside its own CDATA node, replace the entire node."
+        }
+      ],
+      "literalMarkers": [
+        {
+          "startUtf16": 443,
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 471,
+          "bytes": 12,
+          "text": "/* APP_JS */"
+        },
+        {
+          "startUtf16": 2311,
+          "bytes": 16,
+          "text": "/* SANDBOX_JS */"
+        },
+        {
+          "startUtf16": 2404,
+          "bytes": 22,
+          "text": "/* SANDBOX_DOCUMENT */"
+        },
+        {
+          "startUtf16": 2477,
+          "bytes": 17,
+          "text": "/* JSON_EDITOR */"
+        },
+        {
+          "startUtf16": 2826,
+          "bytes": 26,
+          "text": "<!-- ARCHITECTURE_TEXT -->"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "path": "examples/cash/build-demo.cjs",
+      "sha": "0d2f3b9bc290dd682913a24bca062f810f57663c",
+      "scope": "builder-tools",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 2158,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 188
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 121,
+          "startByte": 14,
+          "endByte": 202,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 188,
+          "text": "// Новая поставка только из утверждённой синтетики. Исторические XLSX и HTML не читаются/не переписываются."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "examples/cash/build-pages.cjs",
+      "sha": "4dfca9c4282a53efa63692c0a1d118024b1a1eae",
+      "scope": "builder-tools",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 2390,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 91
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 2120,
+          "endUtf16": 2175,
+          "startByte": 2120,
+          "endByte": 2211,
+          "line": 16,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 91,
+          "text": "// Локальная сборка не является разрешением deployment."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "examples/cash/cash-entry.js",
+      "sha": "1fc02e82b15129cdf044617deb1adec05b5e777d",
+      "scope": "cash-entry",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 32340,
+      "totals": {
+        "explanatory": {
+          "count": 6,
+          "bytes": 515
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 55,
+          "endUtf16": 137,
+          "startByte": 55,
+          "endByte": 139,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 84,
+          "text": "/* HTML_DBMS/4 Demo Cash — data in independent JSON chains, views are computed. */"
+        },
+        {
+          "startUtf16": 3924,
+          "endUtf16": 4023,
+          "startByte": 4513,
+          "endByte": 4612,
+          "line": 65,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 99,
+          "text": "// Ungrouped search alias preserves the former decimal-number text search as well as exact display."
+        },
+        {
+          "startUtf16": 4528,
+          "endUtf16": 4618,
+          "startByte": 5117,
+          "endByte": 5207,
+          "line": 77,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 90,
+          "text": "/** Exact financial views: all catalog categories, stable IDs, inclusive period and DD. */"
+        },
+        {
+          "startUtf16": 13204,
+          "endUtf16": 13283,
+          "startByte": 14033,
+          "endByte": 14112,
+          "line": 158,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 79,
+          "text": "// The entry iframe deliberately has sandbox=allow-scripts WITHOUT allow-forms."
+        },
+        {
+          "startUtf16": 13285,
+          "endUtf16": 13372,
+          "startByte": 14114,
+          "endByte": 14201,
+          "line": 159,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 87,
+          "text": "// The browser blocks native form submit even when submit handlers call preventDefault."
+        },
+        {
+          "startUtf16": 13374,
+          "endUtf16": 13450,
+          "startByte": 14203,
+          "endByte": 14279,
+          "line": 160,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// Use explicit buttons and click events: never weaken the sandbox for CRUD."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "examples/cash/entry-source.cjs",
+      "sha": "2659ee1b8666c5a625c68c59c763802e7b77e8c1",
+      "scope": "builder-tools",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 833,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "examples/cash/import-model.cjs",
+      "sha": "bbcf3c9f23632d979ace6127321522eb181894f3",
+      "scope": "builder-tools",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 5150,
+      "totals": {
+        "explanatory": {
+          "count": 5,
+          "bytes": 475
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 112,
+          "startByte": 14,
+          "endByte": 112,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 98,
+          "text": "/** Pure import stage. Runtime documents only contain source records and stable dictionary IDs. */"
+        },
+        {
+          "startUtf16": 512,
+          "endUtf16": 614,
+          "startByte": 512,
+          "endByte": 614,
+          "line": 10,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 102,
+          "text": "// Parse original XLSX decimal lexemes with an independent exact parser before any event is encrypted."
+        },
+        {
+          "startUtf16": 959,
+          "endUtf16": 1033,
+          "startByte": 959,
+          "endByte": 1033,
+          "line": 15,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "// JSON.parse may round a decimal numeric literal before handing it to us."
+        },
+        {
+          "startUtf16": 1035,
+          "endUtf16": 1121,
+          "startByte": 1035,
+          "endByte": 1121,
+          "line": 16,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 86,
+          "text": "// Only syntactically integral Number tokens or original decimal strings are accepted."
+        },
+        {
+          "startUtf16": 1491,
+          "endUtf16": 1606,
+          "startByte": 1545,
+          "endByte": 1660,
+          "line": 23,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 115,
+          "text": "// Numeric sources are accepted only as exact integer rubles. Fractional sources must supply original decimal text."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "examples/cash/synthetic-pages.cjs",
+      "sha": "fef8328d2c7a0bf30164930b21aff454ad1738d6",
+      "scope": "builder-tools",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 3173,
+      "totals": {
+        "explanatory": {
+          "count": 2,
+          "bytes": 155
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 92,
+          "startByte": 14,
+          "endByte": 92,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// Public demonstration data: generated from constants, never from a workbook,"
+        },
+        {
+          "startUtf16": 93,
+          "endUtf16": 170,
+          "startByte": 93,
+          "endByte": 170,
+          "line": 3,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// existing database, ciphertext, private fixture, or real financial history."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "src/app.js",
+      "sha": "5e15d745296883499c8dea7a257fce7111e6e83c",
+      "scope": "container-source",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 32480,
+      "totals": {
+        "explanatory": {
+          "count": 17,
+          "bytes": 2014
+        },
+        "functional-marker": {
+          "count": 1,
+          "bytes": 17
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 87,
+          "startByte": 0,
+          "endByte": 144,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 144,
+          "text": "/* Доверенная системная оболочка /5. Приложение никогда не получает store или proof. */"
+        },
+        {
+          "startUtf16": 115,
+          "endUtf16": 132,
+          "startByte": 172,
+          "endByte": 189,
+          "line": 4,
+          "columnUtf16": 0,
+          "category": "functional-marker",
+          "bytes": 17,
+          "text": "/* JSON_EDITOR */"
+        },
+        {
+          "startUtf16": 4342,
+          "endUtf16": 4411,
+          "startByte": 4750,
+          "endByte": 4866,
+          "line": 45,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 116,
+          "text": "// Системный DOM, не iframe. Одновременно отображается одна операция;"
+        },
+        {
+          "startUtf16": 4412,
+          "endUtf16": 4485,
+          "startByte": 4867,
+          "endByte": 4972,
+          "line": 46,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 105,
+          "text": "// каждый JSON-фрагмент читается из того же opaque stage, по 4096 UTF-16."
+        },
+        {
+          "startUtf16": 5815,
+          "endUtf16": 5888,
+          "startByte": 6415,
+          "endByte": 6550,
+          "line": 65,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 135,
+          "text": "// Закрытое представление не означает пропущенные данные: первый фрагмент"
+        },
+        {
+          "startUtf16": 5890,
+          "endUtf16": 5948,
+          "startByte": 6552,
+          "endByte": 6648,
+          "line": 66,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 96,
+          "text": "// уже точен, а summary явно сообщает о доступных деталях."
+        },
+        {
+          "startUtf16": 6330,
+          "endUtf16": 6403,
+          "startByte": 7060,
+          "endByte": 7171,
+          "line": 73,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 111,
+          "text": "// run/RPC удерживают busy до завершения edit; конкурентного preview нет."
+        },
+        {
+          "startUtf16": 6630,
+          "endUtf16": 6696,
+          "startByte": 7398,
+          "endByte": 7518,
+          "line": 77,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 120,
+          "text": "// Отложенный обработчик старого окна не может закрыть новое окно."
+        },
+        {
+          "startUtf16": 11427,
+          "endUtf16": 11496,
+          "startByte": 13012,
+          "endByte": 13128,
+          "line": 135,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 116,
+          "text": "// Commit уже завершён. Ошибки отображения не изменяют результат RPC."
+        },
+        {
+          "startUtf16": 13844,
+          "endUtf16": 13921,
+          "startByte": 15634,
+          "endByte": 15770,
+          "line": 170,
+          "columnUtf16": 5,
+          "category": "explanatory",
+          "bytes": 136,
+          "text": "// Перед отзывом сессии доставляем положительный ответ о состоявшемся commit."
+        },
+        {
+          "startUtf16": 14656,
+          "endUtf16": 14737,
+          "startByte": 16516,
+          "endByte": 16621,
+          "line": 183,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 105,
+          "text": "// XML declarations/entities/processing instructions могут иметь внешние эффекты."
+        },
+        {
+          "startUtf16": 14739,
+          "endUtf16": 14822,
+          "startByte": 16623,
+          "endByte": 16769,
+          "line": 184,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 146,
+          "text": "// Запрещаем их до парсинга, исключая буквальный текст внутри CDATA и комментариев."
+        },
+        {
+          "startUtf16": 15492,
+          "endUtf16": 15578,
+          "startByte": 17507,
+          "endByte": 17638,
+          "line": 195,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 131,
+          "text": "// Template отдельного HTML-документа инертен: не активирует custom elements, скрипты,"
+        },
+        {
+          "startUtf16": 15581,
+          "endUtf16": 15649,
+          "startByte": 17641,
+          "endByte": 17754,
+          "line": 196,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 113,
+          "text": "// iframe и загрузку изображений. Это применимо и из XML-контейнера."
+        },
+        {
+          "startUtf16": 16511,
+          "endUtf16": 16573,
+          "startByte": 18693,
+          "endByte": 18791,
+          "line": 205,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 98,
+          "text": "// В HTML преобразуется чистый XHTML-шаблон, а не рабочий DOM."
+        },
+        {
+          "startUtf16": 17500,
+          "endUtf16": 17574,
+          "startByte": 19718,
+          "endByte": 19844,
+          "line": 210,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 126,
+          "text": "// Сериализатор получает textContent физического хранилища в чистой копии;"
+        },
+        {
+          "startUtf16": 17577,
+          "endUtf16": 17646,
+          "startByte": 19847,
+          "endByte": 19962,
+          "line": 211,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 115,
+          "text": "// iframe, вывод диагностики и расшифрованный DOM не попадают в файл."
+        },
+        {
+          "startUtf16": 17898,
+          "endUtf16": 17955,
+          "startByte": 20214,
+          "endByte": 20315,
+          "line": 216,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 101,
+          "text": "// Повторный парсинг: некорректный XML не экспортируется."
+        }
+      ],
+      "literalMarkers": [
+        {
+          "startUtf16": 434,
+          "bytes": 22,
+          "text": "/* SANDBOX_DOCUMENT */"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "path": "src/browser-core.js",
+      "sha": "5d704aca771a2362b2d5e808eea45773ecb90c02",
+      "scope": "container-source",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 1641,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 200
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 114,
+          "startByte": 0,
+          "endByte": 200,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 200,
+          "text": "// Только доверенная оболочка. Физические примитивы, codec, proof и счётчики инструментирования не экспортируются."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "src/core-node.cjs",
+      "sha": "06e91f8126b02ed299a8792c8a74bfd9d3d2a1e7",
+      "scope": "node-adapter",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 249,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 72
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 86,
+          "startByte": 14,
+          "endByte": 86,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "// External Node adapter: intentionally excluded from the browser build."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "src/core.js",
+      "sha": "a34a9946cde1d33adbad18ff3f453495d6966b3c",
+      "scope": "container-source",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 80124,
+      "totals": {
+        "explanatory": {
+          "count": 86,
+          "bytes": 10215
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 80,
+          "startByte": 0,
+          "endByte": 120,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 120,
+          "text": "/* HTML_DBMS/5. Единая темпоральная JSON-БД. Никаких старых wire/API режимов. */"
+        },
+        {
+          "startUtf16": 890,
+          "endUtf16": 955,
+          "startByte": 930,
+          "endByte": 1049,
+          "line": 7,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 119,
+          "text": "// Локальная работа, независимо от нормативных счётчиков истории."
+        },
+        {
+          "startUtf16": 1370,
+          "endUtf16": 1443,
+          "startByte": 1464,
+          "endByte": 1575,
+          "line": 12,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 111,
+          "text": "// Только внешний тестовый API Node; browser-core.js не экспортирует его."
+        },
+        {
+          "startUtf16": 2090,
+          "endUtf16": 2194,
+          "startByte": 2222,
+          "endByte": 2409,
+          "line": 19,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 187,
+          "text": "// Скалярная оценка работы: сериализованные байты и 16 единиц на значение, плюс учёт отдельных операций."
+        },
+        {
+          "startUtf16": 2417,
+          "endUtf16": 2489,
+          "startByte": 2632,
+          "endByte": 2754,
+          "line": 21,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 122,
+          "text": "// Точный размер JSON-строки в UTF-8 без выделения экранированной копии."
+        },
+        {
+          "startUtf16": 2597,
+          "endUtf16": 2672,
+          "startByte": 2862,
+          "endByte": 2996,
+          "line": 24,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 134,
+          "text": "// Неэкранируемый ASCII измеряется быстрым проходом без посимвольной ветки."
+        },
+        {
+          "startUtf16": 6151,
+          "endUtf16": 6212,
+          "startByte": 6475,
+          "endByte": 6567,
+          "line": 85,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 92,
+          "text": "// Строковые значения и ключи — только Unicode scalar values."
+        },
+        {
+          "startUtf16": 6486,
+          "endUtf16": 6554,
+          "startByte": 6841,
+          "endByte": 6960,
+          "line": 87,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 119,
+          "text": "// Исходный UTF-8 размер проверяется без второй полной копии текста."
+        },
+        {
+          "startUtf16": 6997,
+          "endUtf16": 7081,
+          "startByte": 7403,
+          "endByte": 7552,
+          "line": 93,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 149,
+          "text": "// Один лексический проход. Декодируем отдельные ключи/строки, не строим второй AST."
+        },
+        {
+          "startUtf16": 7082,
+          "endUtf16": 7150,
+          "startByte": 7553,
+          "endByte": 7659,
+          "line": 94,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 106,
+          "text": "// native JSON.parse проверяет полную грамматику после лимитов и N0."
+        },
+        {
+          "startUtf16": 10856,
+          "endUtf16": 10942,
+          "startByte": 11365,
+          "endByte": 11473,
+          "line": 134,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 108,
+          "text": "// Ключ H = SHA-256 plaintext; адрес = первые 16 байт SHA-256(H или predecessor HEAD)."
+        },
+        {
+          "startUtf16": 11285,
+          "endUtf16": 11362,
+          "startByte": 11816,
+          "endByte": 11948,
+          "line": 140,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 132,
+          "text": "// Собственный байтовый LZ, единственная grammar. Все операции целочисленные."
+        },
+        {
+          "startUtf16": 12039,
+          "endUtf16": 12109,
+          "startByte": 12625,
+          "endByte": 12743,
+          "line": 148,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 118,
+          "text": "// Одно добавление длиной 0..64; вытеснение старых байтов строго FIFO."
+        },
+        {
+          "startUtf16": 12434,
+          "endUtf16": 12496,
+          "startByte": 13068,
+          "endByte": 13168,
+          "line": 158,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 100,
+          "text": "// Сначала короткий стабильный префикс, затем suffix и middle."
+        },
+        {
+          "startUtf16": 12498,
+          "endUtf16": 12564,
+          "startByte": 13170,
+          "endByte": 13292,
+          "line": 159,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 122,
+          "text": "// Якорь подавляет повторное обучение почти одинаковым фрагментам."
+        },
+        {
+          "startUtf16": 13141,
+          "endUtf16": 13223,
+          "startByte": 13869,
+          "endByte": 13954,
+          "line": 171,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 85,
+          "text": "// Для greedy short match possible literal fragmentation; length>=4, match 3 bytes"
+        },
+        {
+          "startUtf16": 13225,
+          "endUtf16": 13302,
+          "startByte": 13956,
+          "endByte": 14033,
+          "line": 172,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// pays at most one extra literal header. Thus all-literal upper bound holds."
+        },
+        {
+          "startUtf16": 13790,
+          "endUtf16": 13845,
+          "startByte": 14521,
+          "endByte": 14615,
+          "line": 179,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 94,
+          "text": "// Не индексируем тройки, пересекающие D/B до начала B."
+        },
+        {
+          "startUtf16": 14465,
+          "endUtf16": 14553,
+          "startByte": 15235,
+          "endByte": 15397,
+          "line": 196,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 162,
+          "text": "// Сначала ограниченная длина выхода, затем единственный буфер. Перекрытие — побайтовое."
+        },
+        {
+          "startUtf16": 17190,
+          "endUtf16": 17264,
+          "startByte": 18034,
+          "endByte": 18160,
+          "line": 240,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 126,
+          "text": "// Управляемый store и stage не являются изменяемыми публичными объектами."
+        },
+        {
+          "startUtf16": 17314,
+          "endUtf16": 17394,
+          "startByte": 18210,
+          "endByte": 18342,
+          "line": 242,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 132,
+          "text": "// Один тяжёлый async-job на экземпляр ядра. Только open может ждать; устаревшие"
+        },
+        {
+          "startUtf16": 17395,
+          "endUtf16": 17468,
+          "startByte": 18343,
+          "endByte": 18470,
+          "line": 243,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 127,
+          "text": "// открытия проверяют ticket до входа и после каждой асинхронной границы."
+        },
+        {
+          "startUtf16": 18374,
+          "endUtf16": 18453,
+          "startByte": 19376,
+          "endByte": 19504,
+          "line": 255,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 128,
+          "text": "// Единственный stage lease на ядро; слабая ссылка не удерживает забытый store."
+        },
+        {
+          "startUtf16": 23181,
+          "endUtf16": 23263,
+          "startByte": 24232,
+          "endByte": 24379,
+          "line": 295,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 147,
+          "text": "// Нормативная стоимость Patch: детерминированно зависит от операции и логического"
+        },
+        {
+          "startUtf16": 23264,
+          "endUtf16": 23343,
+          "startByte": 24380,
+          "endByte": 24520,
+          "line": 296,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 140,
+          "text": "// размера затронутых поддеревьев и предков, а не от количества CPU-инструкций."
+        },
+        {
+          "startUtf16": 23344,
+          "endUtf16": 23427,
+          "startByte": 24521,
+          "endByte": 24671,
+          "line": 297,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 150,
+          "text": "// S неизменяемо внутри ядра: копируются только предки, новые значения уже отделены"
+        },
+        {
+          "startUtf16": 23428,
+          "endUtf16": 23506,
+          "startByte": 24672,
+          "endByte": 24811,
+          "line": 298,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 139,
+          "text": "// от вызывающего кода; copy может безопасно разделять неизменяемое поддерево."
+        },
+        {
+          "startUtf16": 23507,
+          "endUtf16": 23580,
+          "startByte": 24812,
+          "endByte": 24933,
+          "line": 299,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 121,
+          "text": "// Preview — локальная, ненормативная часть stage. Ссылки ведут только на"
+        },
+        {
+          "startUtf16": 23581,
+          "endUtf16": 23653,
+          "startByte": 24934,
+          "endByte": 25055,
+          "line": 300,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 121,
+          "text": "// неизменяемые значения COW; никакой второй копии S и повторного Patch."
+        },
+        {
+          "startUtf16": 23654,
+          "endUtf16": 23730,
+          "startByte": 25056,
+          "endByte": 25197,
+          "line": 301,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 141,
+          "text": "// Консервативно резервируем даже разделяемые поддеревья и рабочую страницу."
+        },
+        {
+          "startUtf16": 23937,
+          "endUtf16": 24015,
+          "startByte": 25404,
+          "endByte": 25513,
+          "line": 305,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 109,
+          "text": "// Preview существует только после установки local.retained в prepareInternal."
+        },
+        {
+          "startUtf16": 26562,
+          "endUtf16": 26628,
+          "startByte": 28060,
+          "endByte": 28174,
+          "line": 344,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 114,
+          "text": "// Для массива old/new — значения по фактическому индексу до/после"
+        },
+        {
+          "startUtf16": 26632,
+          "endUtf16": 26704,
+          "startByte": 28178,
+          "endByte": 28299,
+          "line": 345,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 121,
+          "text": "// данной фазы. Вставка сдвигает old, remove сдвигает следующего соседа."
+        },
+        {
+          "startUtf16": 27177,
+          "endUtf16": 27252,
+          "startByte": 28772,
+          "endByte": 28910,
+          "line": 352,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 138,
+          "text": "// Резервируем копии всех изменяемых предков до выделения. Размеры отражают"
+        },
+        {
+          "startUtf16": 27255,
+          "endUtf16": 27347,
+          "startByte": 28913,
+          "endByte": 29081,
+          "line": 353,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 168,
+          "text": "// логические слоты, не скрытые аллокации движка. Ключи и неизменённые значения разделяются."
+        },
+        {
+          "startUtf16": 29676,
+          "endUtf16": 29757,
+          "startByte": 31410,
+          "endByte": 31542,
+          "line": 381,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 132,
+          "text": "// depth верхняя оценка; для принятого proof точный depth не нужен для следующего"
+        },
+        {
+          "startUtf16": 29759,
+          "endUtf16": 29847,
+          "startByte": 31544,
+          "endByte": 31704,
+          "line": 382,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 160,
+          "text": "// изменения: глубина нового поддерева проверяется по длине пути, старого уже проверена."
+        },
+        {
+          "startUtf16": 30100,
+          "endUtf16": 30176,
+          "startByte": 31957,
+          "endByte": 32062,
+          "line": 387,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 105,
+          "text": "// Нормативный счётчик истории: один event, exact M/U, values/keys, D apply,"
+        },
+        {
+          "startUtf16": 30177,
+          "endUtf16": 30257,
+          "startByte": 32063,
+          "endByte": 32197,
+          "line": 388,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 134,
+          "text": "// стоимость логических операций. Никакого encoder search или фактических копий."
+        },
+        {
+          "startUtf16": 33206,
+          "endUtf16": 33291,
+          "startByte": 35146,
+          "endByte": 35295,
+          "line": 416,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 149,
+          "text": "// Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M."
+        },
+        {
+          "startUtf16": 33417,
+          "endUtf16": 33482,
+          "startByte": 35421,
+          "endByte": 35486,
+          "line": 418,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "// Every private caller supplies its captured cancellation guard."
+        },
+        {
+          "startUtf16": 34342,
+          "endUtf16": 34417,
+          "startByte": 36346,
+          "endByte": 36475,
+          "line": 430,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 129,
+          "text": "// Второй проход восстанавливает строго исторические S,D, не текущий proof."
+        },
+        {
+          "startUtf16": 40299,
+          "endUtf16": 40390,
+          "startByte": 42357,
+          "endByte": 42518,
+          "line": 474,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 161,
+          "text": "// Одна точная сериализация; парсинг до криптографии отделяет staged данные от вызывающего."
+        },
+        {
+          "startUtf16": 41128,
+          "endUtf16": 41208,
+          "startByte": 43256,
+          "endByte": 43396,
+          "line": 484,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 140,
+          "text": "// Учитываем также возможное удержание исходного Patch вызывающей оболочкой/RPC."
+        },
+        {
+          "startUtf16": 42882,
+          "endUtf16": 42957,
+          "startByte": 45070,
+          "endByte": 45188,
+          "line": 506,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 118,
+          "text": "// Доступ к preview только через действующий opaque stage. Наружу не выдаём"
+        },
+        {
+          "startUtf16": 42958,
+          "endUtf16": 43035,
+          "startByte": 45189,
+          "endByte": 45317,
+          "line": 507,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 128,
+          "text": "// ссылки на P, промежуточные S или candidate. Строковая страница ограничена."
+        },
+        {
+          "startUtf16": 44384,
+          "endUtf16": 44451,
+          "startByte": 46666,
+          "endByte": 46784,
+          "line": 522,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 118,
+          "text": "// Двунаправленный JSON-курсор. Стек только открытых предков; ключи"
+        },
+        {
+          "startUtf16": 44452,
+          "endUtf16": 44522,
+          "startByte": 46785,
+          "endByte": 46896,
+          "line": 523,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 111,
+          "text": "// объектов в порядке JSON.stringify. Нет таблицы страниц или копии S."
+        },
+        {
+          "startUtf16": 44523,
+          "endUtf16": 44591,
+          "startByte": 46897,
+          "endByte": 47015,
+          "line": 524,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 118,
+          "text": "// При смене поля курсор заменяется, при отмене stage освобождается."
+        },
+        {
+          "startUtf16": 44942,
+          "endUtf16": 45018,
+          "startByte": 47366,
+          "endByte": 47507,
+          "line": 533,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 141,
+          "text": "// Границы фиксированных фрагментов строки симметричны в обоих направлениях."
+        },
+        {
+          "startUtf16": 46057,
+          "endUtf16": 46106,
+          "startByte": 48546,
+          "endByte": 48635,
+          "line": 566,
+          "columnUtf16": 37,
+          "category": "explanatory",
+          "bytes": 89,
+          "text": "// Сохраняем крайний фрагмент для обратного хода."
+        },
+        {
+          "startUtf16": 47311,
+          "endUtf16": 47373,
+          "startByte": 49840,
+          "endByte": 49953,
+          "line": 593,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 113,
+          "text": "// Освободить старый стек до выделения ключей нового значения."
+        },
+        {
+          "startUtf16": 47498,
+          "endUtf16": 47579,
+          "startByte": 50078,
+          "endByte": 50224,
+          "line": 597,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 146,
+          "text": "// Для того же значения перемещаемся на расстояние между позициями, не от начала."
+        },
+        {
+          "startUtf16": 47913,
+          "endUtf16": 47983,
+          "startByte": 50558,
+          "endByte": 50676,
+          "line": 604,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 118,
+          "text": "// Каноническая сетка 4095 UTF-16: граница сдвигается максимум на одну"
+        },
+        {
+          "startUtf16": 47985,
+          "endUtf16": 48056,
+          "startByte": 50678,
+          "endByte": 50798,
+          "line": 605,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 120,
+          "text": "// позицию влево, если попала между половинами surrogate. Поэтому любая"
+        },
+        {
+          "startUtf16": 48058,
+          "endUtf16": 48131,
+          "startByte": 50800,
+          "endByte": 50927,
+          "line": 606,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 127,
+          "text": "// страница <=4096, а предыдущая граница вычисляется без истории страниц."
+        },
+        {
+          "startUtf16": 48690,
+          "endUtf16": 48757,
+          "startByte": 51486,
+          "endByte": 51568,
+          "line": 619,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 82,
+          "text": "// #60/U1 A/B: локальные opaque leases. Не proof, не stage, не RPC."
+        },
+        {
+          "startUtf16": 48758,
+          "endUtf16": 48837,
+          "startByte": 51569,
+          "endByte": 51696,
+          "line": 620,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 127,
+          "text": "// Один draft и один view на экземпляр ядра; слабые ссылки не удерживают store."
+        },
+        {
+          "startUtf16": 50547,
+          "endUtf16": 50625,
+          "startByte": 53406,
+          "endByte": 53484,
+          "line": 654,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// An installed proof always follows invalidate(), which establishes a ticket."
+        },
+        {
+          "startUtf16": 51735,
+          "endUtf16": 51803,
+          "startByte": 54594,
+          "endByte": 54704,
+          "line": 673,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 110,
+          "text": "// Вход — исходный JSON текст, а не уже разобранные Number. Размер P"
+        },
+        {
+          "startUtf16": 51804,
+          "endUtf16": 51876,
+          "startByte": 54705,
+          "endByte": 54834,
+          "line": 674,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 129,
+          "text": "// аддитивен по G (за исключением скобок/разделителей внешнего массива)."
+        },
+        {
+          "startUtf16": 51877,
+          "endUtf16": 51959,
+          "startByte": 54835,
+          "endByte": 54982,
+          "line": 675,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 147,
+          "text": "// Учитываем неуспешные попытки в накопительной локальной работе, X/P не меняются."
+        },
+        {
+          "startUtf16": 53189,
+          "endUtf16": 53255,
+          "startByte": 56212,
+          "endByte": 56329,
+          "line": 689,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 117,
+          "text": "// Суммарный work включает измерение входа, обработку указателей и"
+        },
+        {
+          "startUtf16": 53257,
+          "endUtf16": 53321,
+          "startByte": 56331,
+          "endByte": 56443,
+          "line": 690,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 112,
+          "text": "// операции COW; повторный обход всей накопленной P отсутствует."
+        },
+        {
+          "startUtf16": 53808,
+          "endUtf16": 53883,
+          "startByte": 56930,
+          "endByte": 57050,
+          "line": 699,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 120,
+          "text": "// После всех проверок — одна локальная публикация X/P, без await/callback."
+        },
+        {
+          "startUtf16": 55918,
+          "endUtf16": 55982,
+          "startByte": 59085,
+          "endByte": 59202,
+          "line": 739,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 117,
+          "text": "// Курсор и вектор дочерних ключей не удерживаются одновременно."
+        },
+        {
+          "startUtf16": 56289,
+          "endUtf16": 56351,
+          "startByte": 59509,
+          "endByte": 59571,
+          "line": 749,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 62,
+          "text": "// Fixed upper bound before encoding: 64 * (512+512) <= 64KiB;"
+        },
+        {
+          "startUtf16": 56353,
+          "endUtf16": 56416,
+          "startByte": 59573,
+          "endByte": 59636,
+          "line": 750,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "// 200 * (512+512) <= 256KiB. encodeInto never splits a scalar."
+        },
+        {
+          "startUtf16": 58623,
+          "endUtf16": 58699,
+          "startByte": 61843,
+          "endByte": 61967,
+          "line": 781,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 124,
+          "text": "// Сохраняем ссылку на собственный ключ источника, не копию decoded pointer."
+        },
+        {
+          "startUtf16": 59117,
+          "endUtf16": 59179,
+          "startByte": 62385,
+          "endByte": 62484,
+          "line": 790,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 99,
+          "text": "// Короткий путь не требует выделения полного RFC6901 pointer."
+        },
+        {
+          "startUtf16": 60955,
+          "endUtf16": 61032,
+          "startByte": 64262,
+          "endByte": 64393,
+          "line": 827,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 131,
+          "text": "// Поиск в одном источнике, один DFS-курсор. Результаты — ограниченные opaque"
+        },
+        {
+          "startUtf16": 61033,
+          "endUtf16": 61101,
+          "startByte": 64394,
+          "endByte": 64505,
+          "line": 828,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 111,
+          "text": "// handles; прежняя страница удаляется перед продолжением. Не regex."
+        },
+        {
+          "startUtf16": 62719,
+          "endUtf16": 62778,
+          "startByte": 66123,
+          "endByte": 66227,
+          "line": 858,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 104,
+          "text": "// Поля: имя узла и скаляр. Объект/массив не сериализуются."
+        },
+        {
+          "startUtf16": 63119,
+          "endUtf16": 63188,
+          "startByte": 66568,
+          "endByte": 66637,
+          "line": 864,
+          "columnUtf16": 5,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "// A partial value exhausted either the chunk (yield below resets it)"
+        },
+        {
+          "startUtf16": 63194,
+          "endUtf16": 63265,
+          "startByte": 66643,
+          "endByte": 66714,
+          "line": 865,
+          "columnUtf16": 5,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// or the total budget. On resumption the overlap is at most 255 units."
+        },
+        {
+          "startUtf16": 63271,
+          "endUtf16": 63341,
+          "startByte": 66720,
+          "endByte": 66790,
+          "line": 866,
+          "columnUtf16": 5,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "// With no room beyond it, only the total budget can prevent progress."
+        },
+        {
+          "startUtf16": 66359,
+          "endUtf16": 66425,
+          "startByte": 69808,
+          "endByte": 69924,
+          "line": 911,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 116,
+          "text": "// Локальный отказ детали не меняет установленный proof. Отдельный"
+        },
+        {
+          "startUtf16": 66427,
+          "endUtf16": 66506,
+          "startByte": 69926,
+          "endByte": 70044,
+          "line": 912,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 118,
+          "text": "// статус replay и отдельный detail status, ни один из них не записывает store."
+        },
+        {
+          "startUtf16": 68831,
+          "endUtf16": 68911,
+          "startByte": 72369,
+          "endByte": 72497,
+          "line": 943,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 128,
+          "text": "// Все проверки выполнены до изменения единственного slot. Без await и callback."
+        },
+        {
+          "startUtf16": 69502,
+          "endUtf16": 69585,
+          "startByte": 73088,
+          "endByte": 73236,
+          "line": 948,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 148,
+          "text": "// Восстановление не угадывает genesis. Требуется полностью проверенный независимый"
+        },
+        {
+          "startUtf16": 69586,
+          "endUtf16": 69662,
+          "startByte": 73237,
+          "endByte": 73360,
+          "line": 949,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 123,
+          "text": "// IDH, чей канонический successor совпадает с доказанным повреждённым slot."
+        },
+        {
+          "startUtf16": 69663,
+          "endUtf16": 69744,
+          "startByte": 73361,
+          "endByte": 73496,
+          "line": 950,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 135,
+          "text": "// Без этой доказуемой границы удаление запрещено; orphan records не сканируются."
+        },
+        {
+          "startUtf16": 70841,
+          "endUtf16": 70921,
+          "startByte": 74593,
+          "endByte": 74737,
+          "line": 959,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 144,
+          "text": "// Сохраняем изменённый/отсутствующий граничный slot, не удаляем возможную новую"
+        },
+        {
+          "startUtf16": 70923,
+          "endUtf16": 70989,
+          "startByte": 74739,
+          "endByte": 74861,
+          "line": 960,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 122,
+          "text": "// корректную историю. Только аутентифицированный хвост источника."
+        },
+        {
+          "startUtf16": 71258,
+          "endUtf16": 71343,
+          "startByte": 75130,
+          "endByte": 75215,
+          "line": 965,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 85,
+          "text": "/* #58: one source-bound candidate, no public materialized state or target handle. */"
+        },
+        {
+          "startUtf16": 72780,
+          "endUtf16": 72832,
+          "startByte": 76652,
+          "endByte": 76704,
+          "line": 990,
+          "columnUtf16": 17,
+          "category": "explanatory",
+          "bytes": 52,
+          "text": "// Release prepared state before independent replay."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "src/index.html",
+      "sha": "1217edaae9840ab5698a7d6d284608411b3a3fe6",
+      "scope": "container-source",
+      "method": "BASE-template-html-css-and-placeholder-scan",
+      "sourceBytes": 9959,
+      "totals": {
+        "explanatory": {
+          "count": 2,
+          "bytes": 239
+        },
+        "functional-marker": {
+          "count": 3,
+          "bytes": 51
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 167,
+          "endUtf16": 252,
+          "startByte": 167,
+          "endByte": 309,
+          "line": 5,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 142,
+          "text": "/* Системная панель отделена от прикладного iframe; hidden управляет диагностикой. */"
+        },
+        {
+          "startUtf16": 3883,
+          "endUtf16": 3948,
+          "startByte": 3940,
+          "endByte": 4037,
+          "line": 57,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 97,
+          "text": "/* #60: системное окно на весь viewport, основной экран inert. */"
+        },
+        {
+          "startUtf16": 9012,
+          "endUtf16": 9038,
+          "startByte": 9718,
+          "endByte": 9744,
+          "line": 106,
+          "columnUtf16": 0,
+          "category": "functional-marker",
+          "bytes": 26,
+          "text": "<!-- ARCHITECTURE_TEXT -->"
+        },
+        {
+          "startUtf16": 9169,
+          "endUtf16": 9182,
+          "startByte": 9875,
+          "endByte": 9888,
+          "line": 108,
+          "columnUtf16": 25,
+          "category": "functional-marker",
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 9216,
+          "endUtf16": 9228,
+          "startByte": 9922,
+          "endByte": 9934,
+          "line": 109,
+          "columnUtf16": 24,
+          "category": "functional-marker",
+          "bytes": 12,
+          "text": "/* APP_JS */"
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "src/json-editor.js",
+      "sha": "2a54e7f9ea0a3eb0afb6d10a0e7d445be72b2a34",
+      "scope": "container-source",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 19529,
+      "totals": {
+        "explanatory": {
+          "count": 14,
+          "bytes": 1193
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 80,
+          "startByte": 0,
+          "endByte": 119,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 119,
+          "text": "/* Единый доверенный JSON renderer/controller #60. Без физических полномочий. */"
+        },
+        {
+          "startUtf16": 2765,
+          "endUtf16": 2845,
+          "startByte": 2882,
+          "endByte": 2962,
+          "line": 23,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 80,
+          "text": "// button() rejects disabled or detached controls before invoking their actions."
+        },
+        {
+          "startUtf16": 4296,
+          "endUtf16": 4368,
+          "startByte": 4470,
+          "endByte": 4542,
+          "line": 46,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "// RFC6901 separators are literal slashes; escaped token slashes are ~1."
+        },
+        {
+          "startUtf16": 4371,
+          "endUtf16": 4448,
+          "startByte": 4545,
+          "endByte": 4622,
+          "line": 47,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// After a successful append, try the nearest surviving ancestor, at most 32."
+        },
+        {
+          "startUtf16": 4777,
+          "endUtf16": 4850,
+          "startByte": 4951,
+          "endByte": 5024,
+          "line": 53,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// A rejected pointer keeps a usable root view. A removed draft selection"
+        },
+        {
+          "startUtf16": 4853,
+          "endUtf16": 4920,
+          "startByte": 5027,
+          "endByte": 5094,
+          "line": 54,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 67,
+          "text": "// is expected after a successful append and needs no error notice."
+        },
+        {
+          "startUtf16": 5657,
+          "endUtf16": 5741,
+          "startByte": 5876,
+          "endByte": 5960,
+          "line": 67,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 84,
+          "text": "// All property rendering entry points hold a selected node after cancelling search."
+        },
+        {
+          "startUtf16": 9926,
+          "endUtf16": 10001,
+          "startByte": 10632,
+          "endByte": 10707,
+          "line": 117,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "// The draft reserves its view before creation and every successful append."
+        },
+        {
+          "startUtf16": 10058,
+          "endUtf16": 10134,
+          "startByte": 10764,
+          "endByte": 10887,
+          "line": 119,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 123,
+          "text": "// Старый view аннулирован ядром. Не удерживаем closures/DOM старого дерева."
+        },
+        {
+          "startUtf16": 13877,
+          "endUtf16": 13955,
+          "startByte": 14715,
+          "endByte": 14793,
+          "line": 184,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// drawEvents is entered only from a selected history event or its live pager."
+        },
+        {
+          "startUtf16": 15371,
+          "endUtf16": 15449,
+          "startByte": 16398,
+          "endByte": 16528,
+          "line": 206,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 130,
+          "text": "// Список предыдущих результатов не сохраняет значения, только opaque handles."
+        },
+        {
+          "startUtf16": 17282,
+          "endUtf16": 17355,
+          "startByte": 18543,
+          "endByte": 18616,
+          "line": 224,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// RECORD and the current aggregate draft reserve, not the text-mode cap."
+        },
+        {
+          "startUtf16": 17359,
+          "endUtf16": 17433,
+          "startByte": 18620,
+          "endByte": 18694,
+          "line": 225,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "// The 6*units transient bound covers file bytes plus decoded text; append"
+        },
+        {
+          "startUtf16": 17437,
+          "endUtf16": 17505,
+          "startByte": 18698,
+          "endByte": 18766,
+          "line": 226,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 68,
+          "text": "// separately admits the eventual escaped pointer and Patch wrapper."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "src/sandbox.html",
+      "sha": "fa1409a0e577b28201d685945a81f022a709082c",
+      "scope": "container-source",
+      "method": "BASE-template-html-css-and-placeholder-scan",
+      "sourceBytes": 529,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 140
+        },
+        "functional-marker": {
+          "count": 1,
+          "bytes": 16
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 39,
+          "endUtf16": 122,
+          "startByte": 39,
+          "endByte": 179,
+          "line": 3,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 140,
+          "text": "<!-- CSP ограничивает источники ресурсов и запрещает сетевые подключения entry. -->"
+        },
+        {
+          "startUtf16": 430,
+          "endUtf16": 446,
+          "startByte": 487,
+          "endByte": 503,
+          "line": 6,
+          "columnUtf16": 28,
+          "category": "functional-marker",
+          "bytes": 16,
+          "text": "/* SANDBOX_JS */"
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "src/sandbox.js",
+      "sha": "babd521df1c5ca7177f126a66464995e23665f39",
+      "scope": "container-source",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 1978,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 315
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 193,
+          "startByte": 0,
+          "endByte": 315,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 315,
+          "text": "/* Bootstrap изолированного документа: передаёт один MessagePort, фиксирует методы до запуска entry.\n   Недоверенная программа получает только три RPC-операции; при pagehide порт отзывается. */"
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_compact58.py",
+      "sha": "68be996a1fe1fc0bd911fffbaabcea7370d471b7",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 33516,
+      "totals": {
+        "explanatory": {
+          "count": 36,
+          "bytes": 2443
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 6298,
+          "endUtf16": 6364,
+          "startByte": 6316,
+          "endByte": 6382,
+          "line": 82,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# Publication controls are inside the initially hidden info panel."
+        },
+        {
+          "startUtf16": 7815,
+          "endUtf16": 7888,
+          "startByte": 7833,
+          "endByte": 7906,
+          "line": 107,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# With an unchanged, fully prepared candidate, idle paused transport must"
+        },
+        {
+          "startUtf16": 7893,
+          "endUtf16": 7966,
+          "startByte": 7911,
+          "endByte": 7984,
+          "line": 108,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# produce no extra calls. All stringify calls are still counted normally."
+        },
+        {
+          "startUtf16": 8950,
+          "endUtf16": 9023,
+          "startByte": 8968,
+          "endByte": 9041,
+          "line": 126,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Actual field input event after verification: call stale confirmation in"
+        },
+        {
+          "startUtf16": 9032,
+          "endUtf16": 9103,
+          "startByte": 9050,
+          "endByte": 9121,
+          "line": 127,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "# the same task, then verify no compact dispatch and recover selection."
+        },
+        {
+          "startUtf16": 9465,
+          "endUtf16": 9537,
+          "startByte": 9483,
+          "endByte": 9555,
+          "line": 132,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# Hash changed, stale confirmation invoked before the queued hashchange."
+        },
+        {
+          "startUtf16": 9879,
+          "endUtf16": 9942,
+          "startByte": 9897,
+          "endByte": 9960,
+          "line": 137,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# Native XML serializer fault after candidate/export admission."
+        },
+        {
+          "startUtf16": 10390,
+          "endUtf16": 10464,
+          "startByte": 10408,
+          "endByte": 10482,
+          "line": 144,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "# Same physical source/publication after all cancelled/refused candidates."
+        },
+        {
+          "startUtf16": 10631,
+          "endUtf16": 10701,
+          "startByte": 10649,
+          "endByte": 10719,
+          "line": 148,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "# Exact one nonempty physical store serialization before confirmation;"
+        },
+        {
+          "startUtf16": 10710,
+          "endUtf16": 10781,
+          "startByte": 10728,
+          "endByte": 10799,
+          "line": 149,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "# allow the separate preparation-only constant-size envelope arithmetic"
+        },
+        {
+          "startUtf16": 10790,
+          "endUtf16": 10860,
+          "startByte": 10808,
+          "endByte": 10878,
+          "line": 150,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "# and payload serialization, but require zero of *all* stringify calls"
+        },
+        {
+          "startUtf16": 10869,
+          "endUtf16": 10926,
+          "startByte": 10887,
+          "endByte": 10944,
+          "line": 151,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 57,
+          "text": "# after confirmation (the complete counter vector below)."
+        },
+        {
+          "startUtf16": 11346,
+          "endUtf16": 11413,
+          "startByte": 11364,
+          "endByte": 11431,
+          "line": 155,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 67,
+          "text": "# The native path has no collector or pause. In structural coverage"
+        },
+        {
+          "startUtf16": 11422,
+          "endUtf16": 11488,
+          "startByte": 11440,
+          "endByte": 11506,
+          "line": 156,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# only, the collector's cumulative transport is quiescent from the"
+        },
+        {
+          "startUtf16": 11497,
+          "endUtf16": 11561,
+          "startByte": 11515,
+          "endByte": 11579,
+          "line": 157,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# baseline through final revoke. The strict vector is identical."
+        },
+        {
+          "startUtf16": 11702,
+          "endUtf16": 11778,
+          "startByte": 11720,
+          "endByte": 11796,
+          "line": 162,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "# Two confirm clicks in one task, then another stale callback after removal."
+        },
+        {
+          "startUtf16": 13979,
+          "endUtf16": 14054,
+          "startByte": 13997,
+          "endByte": 14072,
+          "line": 191,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "# External observer, installed before the actual sandbox bootstrap, obtains"
+        },
+        {
+          "startUtf16": 14059,
+          "endUtf16": 14135,
+          "startByte": 14077,
+          "endByte": 14153,
+          "line": 192,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "# its genuine channel only for sending adversarial test messages. No runtime"
+        },
+        {
+          "startUtf16": 14140,
+          "endUtf16": 14205,
+          "startByte": 14158,
+          "endByte": 14223,
+          "line": 193,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "# API, code rewrite, or bypass of the parent's message validator."
+        },
+        {
+          "startUtf16": 15229,
+          "endUtf16": 15301,
+          "startByte": 15247,
+          "endByte": 15319,
+          "line": 207,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# Hold one genuine MessageEvent in the receiver's event boundary, rather"
+        },
+        {
+          "startUtf16": 15306,
+          "endUtf16": 15359,
+          "startByte": 15324,
+          "endByte": 15377,
+          "line": 208,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 53,
+          "text": "# than simulate an old RPC with a new session's port."
+        },
+        {
+          "startUtf16": 17706,
+          "endUtf16": 17781,
+          "startByte": 17735,
+          "endByte": 17810,
+          "line": 242,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "# Trusted user starts candidate with publication choice but never confirms."
+        },
+        {
+          "startUtf16": 18216,
+          "endUtf16": 18280,
+          "startByte": 18245,
+          "endByte": 18309,
+          "line": 248,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Replay the identical delayed event while a new session exists."
+        },
+        {
+          "startUtf16": 21244,
+          "endUtf16": 21299,
+          "startByte": 21277,
+          "endByte": 21332,
+          "line": 280,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 55,
+          "text": "# cancel before and after actual candidate verification"
+        },
+        {
+          "startUtf16": 21475,
+          "endUtf16": 21537,
+          "startByte": 21508,
+          "endByte": 21570,
+          "line": 283,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 62,
+          "text": "# historical genesis, already known public IDH -> private copy"
+        },
+        {
+          "startUtf16": 22174,
+          "endUtf16": 22224,
+          "startByte": 22223,
+          "endByte": 22273,
+          "line": 291,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 50,
+          "text": "# actual multi-event compact, publication explicit"
+        },
+        {
+          "startUtf16": 22688,
+          "endUtf16": 22738,
+          "startByte": 22739,
+          "endByte": 22789,
+          "line": 297,
+          "columnUtf16": 53,
+          "category": "explanatory",
+          "bytes": 50,
+          "text": "# separate variant, retain original exact download"
+        },
+        {
+          "startUtf16": 23361,
+          "endUtf16": 23431,
+          "startByte": 23412,
+          "endByte": 23482,
+          "line": 304,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "# private file requires explicit known IDH, then ordinary patch/reopen"
+        },
+        {
+          "startUtf16": 24890,
+          "endUtf16": 24971,
+          "startByte": 24972,
+          "endByte": 25053,
+          "line": 319,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 81,
+          "text": "# Approved 720-row autonomous cash from exact native delivery, unchanged fixture."
+        },
+        {
+          "startUtf16": 25903,
+          "endUtf16": 25996,
+          "startByte": 25985,
+          "endByte": 26078,
+          "line": 332,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 93,
+          "text": "# Separate native fault/counter witness: actual native crypto and Blob, no replacement codec."
+        },
+        {
+          "startUtf16": 28291,
+          "endUtf16": 28345,
+          "startByte": 28415,
+          "endByte": 28469,
+          "line": 356,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 54,
+          "text": "# cancellation during native await; retry must succeed"
+        },
+        {
+          "startUtf16": 28667,
+          "endUtf16": 28716,
+          "startByte": 28791,
+          "endByte": 28840,
+          "line": 360,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 49,
+          "text": "# superseding open while waiting for confirmation"
+        },
+        {
+          "startUtf16": 28874,
+          "endUtf16": 28909,
+          "startByte": 28998,
+          "endByte": 29033,
+          "line": 362,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 35,
+          "text": "# actual Blob size and URL failures"
+        },
+        {
+          "startUtf16": 29934,
+          "endUtf16": 30024,
+          "startByte": 30058,
+          "endByte": 30148,
+          "line": 371,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 90,
+          "text": "# exact same Blob, zero additional cryptography or construction after confirm; revoke once"
+        },
+        {
+          "startUtf16": 30541,
+          "endUtf16": 30640,
+          "startByte": 30665,
+          "endByte": 30764,
+          "line": 378,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 99,
+          "text": "# No replay of compact candidate after confirm; superseding open was invalidated before its replay."
+        },
+        {
+          "startUtf16": 31048,
+          "endUtf16": 31117,
+          "startByte": 31172,
+          "endByte": 31241,
+          "line": 384,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "# Separate one-seam mutation, never a production acceptance artifact."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_editor60.py",
+      "sha": "27aed3ea1f2318474cf4dca0a272bd7b12e4bb24",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 23777,
+      "totals": {
+        "explanatory": {
+          "count": 19,
+          "bytes": 1239
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 626,
+          "endUtf16": 699,
+          "startByte": 626,
+          "endByte": 699,
+          "line": 14,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Playwright rejects lower-case XHTML tagName; use actual native FileList"
+        },
+        {
+          "startUtf16": 704,
+          "endUtf16": 780,
+          "startByte": 704,
+          "endByte": 780,
+          "line": 15,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "# and change event, as the existing browser_n3 XML container-import witness."
+        },
+        {
+          "startUtf16": 6483,
+          "endUtf16": 6536,
+          "startByte": 6525,
+          "endByte": 6578,
+          "line": 92,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 53,
+          "text": "# Diagnostic without complete proof or selected head."
+        },
+        {
+          "startUtf16": 6997,
+          "endUtf16": 7073,
+          "startByte": 7039,
+          "endByte": 7115,
+          "line": 97,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "# Dirty Save: cancel preserves draft, explicit discard saves committed data."
+        },
+        {
+          "startUtf16": 7916,
+          "endUtf16": 7981,
+          "startByte": 7958,
+          "endByte": 8023,
+          "line": 107,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "# Sequential local edits: all six types, special keys, text mode."
+        },
+        {
+          "startUtf16": 10443,
+          "endUtf16": 10509,
+          "startByte": 10570,
+          "endByte": 10636,
+          "line": 135,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# History/Debug selected authenticated event, then whole snapshot."
+        },
+        {
+          "startUtf16": 11297,
+          "endUtf16": 11364,
+          "startByte": 11444,
+          "endByte": 11511,
+          "line": 143,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 67,
+          "text": "# Independent native action witnesses: cancellation, import/export,"
+        },
+        {
+          "startUtf16": 11381,
+          "endUtf16": 11438,
+          "startByte": 11528,
+          "endByte": 11585,
+          "line": 144,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 57,
+          "text": "# navigation, collision, text edit and dirty mode switch."
+        },
+        {
+          "startUtf16": 11455,
+          "endUtf16": 11519,
+          "startByte": 11602,
+          "endByte": 11666,
+          "line": 145,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Navigate actual rows, document shortcuts and breadcrumb stack."
+        },
+        {
+          "startUtf16": 14450,
+          "endUtf16": 14515,
+          "startByte": 14833,
+          "endByte": 14898,
+          "line": 185,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "# Append to actual array using the array-specific UI, then verify"
+        },
+        {
+          "startUtf16": 14532,
+          "endUtf16": 14595,
+          "startByte": 14915,
+          "endByte": 14978,
+          "line": 186,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# text-editor refusal when unappended Patch text would be lost."
+        },
+        {
+          "startUtf16": 15400,
+          "endUtf16": 15464,
+          "startByte": 15828,
+          "endByte": 15892,
+          "line": 197,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Exact pointer fallback when clipboard write is denied by host."
+        },
+        {
+          "startUtf16": 15816,
+          "endUtf16": 15879,
+          "startByte": 16258,
+          "endByte": 16321,
+          "line": 202,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# Invalid UTF-8 and valid strict import through the real input."
+        },
+        {
+          "startUtf16": 16622,
+          "endUtf16": 16690,
+          "startByte": 17064,
+          "endByte": 17132,
+          "line": 211,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 68,
+          "text": "# Dirty mode switch refusal keeps the draft; discard restores proof."
+        },
+        {
+          "startUtf16": 17963,
+          "endUtf16": 18025,
+          "startByte": 18425,
+          "endByte": 18487,
+          "line": 228,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 62,
+          "text": "# Publication controls stay ordinary trusted operations, never"
+        },
+        {
+          "startUtf16": 18042,
+          "endUtf16": 18114,
+          "startByte": 18504,
+          "endByte": 18576,
+          "line": 229,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# applying draft P. Exercise both refusal and accepted metadata changes."
+        },
+        {
+          "startUtf16": 18983,
+          "endUtf16": 19037,
+          "startByte": 19514,
+          "endByte": 19568,
+          "line": 243,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 54,
+          "text": "# Entry launch and explicit revocation on editor open."
+        },
+        {
+          "startUtf16": 19607,
+          "endUtf16": 19676,
+          "startByte": 20147,
+          "endByte": 20216,
+          "line": 251,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "# A stale/inert launch DOM callback must not bypass editor isolation."
+        },
+        {
+          "startUtf16": 21356,
+          "endUtf16": 21418,
+          "startByte": 21896,
+          "endByte": 21958,
+          "line": 274,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 62,
+          "text": "# Actual approved synthetic deliverable, not a generated mock."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_editor60_bench.py",
+      "sha": "9ccb9e5977e5de06a1ab3cb0f21d929346973d4a",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 9484,
+      "totals": {
+        "explanatory": {
+          "count": 3,
+          "bytes": 202
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 2997,
+          "endUtf16": 3069,
+          "startByte": 3016,
+          "endByte": 3088,
+          "line": 58,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# Mutation of the status is the completion boundary, not a stale success"
+        },
+        {
+          "startUtf16": 3074,
+          "endUtf16": 3147,
+          "startByte": 3093,
+          "endByte": 3166,
+          "line": 59,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# string from the previous open. The real button invokes the real replay."
+        },
+        {
+          "startUtf16": 5802,
+          "endUtf16": 5859,
+          "startByte": 5866,
+          "endByte": 5923,
+          "line": 103,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 57,
+          "text": "# Alternate order to reduce a fixed warm-cache advantage."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_editor60_boundaries.py",
+      "sha": "b9d834f244d1b19204f17ccd12f40b771b87984c",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 16939,
+      "totals": {
+        "explanatory": {
+          "count": 17,
+          "bytes": 930
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 5492,
+          "endUtf16": 5551,
+          "startByte": 5537,
+          "endByte": 5596,
+          "line": 83,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 59,
+          "text": "# Real complete verified replay but oversized local detail."
+        },
+        {
+          "startUtf16": 6973,
+          "endUtf16": 7028,
+          "startByte": 7050,
+          "endByte": 7105,
+          "line": 102,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 55,
+          "text": "# Disabled pager callbacks cannot select a null offset."
+        },
+        {
+          "startUtf16": 8641,
+          "endUtf16": 8693,
+          "startByte": 8752,
+          "endByte": 8804,
+          "line": 123,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 52,
+          "text": "# A queued DB-Pointer or append action cannot turn a"
+        },
+        {
+          "startUtf16": 8714,
+          "endUtf16": 8768,
+          "startByte": 8825,
+          "endByte": 8879,
+          "line": 124,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 54,
+          "text": "# read-only history wrapper into a writable DB source."
+        },
+        {
+          "startUtf16": 10480,
+          "endUtf16": 10543,
+          "startByte": 10773,
+          "endByte": 10836,
+          "line": 146,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# Delete selected nested node: choose nearest surviving parent,"
+        },
+        {
+          "startUtf16": 10564,
+          "endUtf16": 10615,
+          "startByte": 10857,
+          "endByte": 10908,
+          "line": 147,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 51,
+          "text": "# not the root; RFC6901 escaping does not split ~1."
+        },
+        {
+          "startUtf16": 10820,
+          "endUtf16": 10881,
+          "startByte": 11120,
+          "endByte": 11181,
+          "line": 151,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 61,
+          "text": "# Restore the nested value in the draft for subsequent tests."
+        },
+        {
+          "startUtf16": 11124,
+          "endUtf16": 11176,
+          "startByte": 11424,
+          "endByte": 11476,
+          "line": 155,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 52,
+          "text": "# Old type-selector callback must not mutate a newly"
+        },
+        {
+          "startUtf16": 11197,
+          "endUtf16": 11250,
+          "startByte": 11497,
+          "endByte": 11550,
+          "line": 156,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 53,
+          "text": "# opened textarea after its original DOM was removed."
+        },
+        {
+          "startUtf16": 11816,
+          "endUtf16": 11867,
+          "startByte": 12146,
+          "endByte": 12197,
+          "line": 164,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 51,
+          "text": "# Native chooser comes from the real import button."
+        },
+        {
+          "startUtf16": 12441,
+          "endUtf16": 12494,
+          "startByte": 12771,
+          "endByte": 12824,
+          "line": 172,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 53,
+          "text": "# Pending preview protects against queued close and a"
+        },
+        {
+          "startUtf16": 12515,
+          "endUtf16": 12563,
+          "startByte": 12845,
+          "endByte": 12893,
+          "line": 173,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 48,
+          "text": "# field change which did not yet dispatch input."
+        },
+        {
+          "startUtf16": 13348,
+          "endUtf16": 13404,
+          "startByte": 13697,
+          "endByte": 13753,
+          "line": 183,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 56,
+          "text": "# A08: real File objects, observe reads at the native IO"
+        },
+        {
+          "startUtf16": 13425,
+          "endUtf16": 13481,
+          "startByte": 13774,
+          "endByte": 13830,
+          "line": 184,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 56,
+          "text": "# boundary. Both RECORD and aggregate denial precede IO."
+        },
+        {
+          "startUtf16": 14677,
+          "endUtf16": 14734,
+          "startByte": 15026,
+          "endByte": 15083,
+          "line": 197,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 57,
+          "text": "# 8MiB+ strict UTF-8 JSON; text-mode limit must not be an"
+        },
+        {
+          "startUtf16": 14755,
+          "endUtf16": 14813,
+          "startByte": 15104,
+          "endByte": 15162,
+          "line": 198,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 58,
+          "text": "# import cap. CJK makes actual bytes >8MiB while the draft"
+        },
+        {
+          "startUtf16": 14834,
+          "endUtf16": 14885,
+          "startByte": 15183,
+          "endByte": 15234,
+          "line": 199,
+          "columnUtf16": 20,
+          "category": "explanatory",
+          "bytes": 51,
+          "text": "# remains within accepted work/reservation budgets."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_editor60_chunks.py",
+      "sha": "fc7c3ce177984f20c5dd97dbb6ba5100850ba0e3",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 6100,
+      "totals": {
+        "explanatory": {
+          "count": 3,
+          "bytes": 196
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 2491,
+          "endUtf16": 2560,
+          "startByte": 2495,
+          "endByte": 2564,
+          "line": 53,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "# onclick -> action -> browse -> DOM redraw is synchronous before the"
+        },
+        {
+          "startUtf16": 2565,
+          "endUtf16": 2638,
+          "startByte": 2569,
+          "endByte": 2642,
+          "line": 54,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# first await. Includes computation+DOM creation, not layout or painting."
+        },
+        {
+          "startUtf16": 4648,
+          "endUtf16": 4702,
+          "startByte": 4662,
+          "endByte": 4716,
+          "line": 86,
+          "columnUtf16": 16,
+          "category": "explanatory",
+          "bytes": 54,
+          "text": "# Whole scan of source; no early 200-result page stop."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_editor60_faults.py",
+      "sha": "b67f8031714bc29284e58711a906ccb564beac83",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 16453,
+      "totals": {
+        "explanatory": {
+          "count": 22,
+          "bytes": 1292
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 3371,
+          "endUtf16": 3435,
+          "startByte": 3371,
+          "endByte": 3435,
+          "line": 70,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Stale callback from a genuinely removed tree row cannot select"
+        },
+        {
+          "startUtf16": 3448,
+          "endUtf16": 3504,
+          "startByte": 3448,
+          "endByte": 3504,
+          "line": 71,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 56,
+          "text": "# a node in a newer view. No fabricated private handles."
+        },
+        {
+          "startUtf16": 4351,
+          "endUtf16": 4413,
+          "startByte": 4395,
+          "endByte": 4457,
+          "line": 86,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 62,
+          "text": "# Trusted host events that arrive after editor activation must"
+        },
+        {
+          "startUtf16": 4426,
+          "endUtf16": 4488,
+          "startByte": 4470,
+          "endByte": 4532,
+          "line": 87,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 62,
+          "text": "# honor dirty refusal even though the ordinary panel is inert."
+        },
+        {
+          "startUtf16": 4894,
+          "endUtf16": 4960,
+          "startByte": 4953,
+          "endByte": 5019,
+          "line": 94,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# Cancel before asynchronous search completes, then prove ordinary"
+        },
+        {
+          "startUtf16": 4973,
+          "endUtf16": 5003,
+          "startByte": 5032,
+          "endByte": 5062,
+          "line": 95,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 30,
+          "text": "# node reads remain available."
+        },
+        {
+          "startUtf16": 5572,
+          "endUtf16": 5630,
+          "startByte": 5643,
+          "endByte": 5701,
+          "line": 104,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 58,
+          "text": "# A rejected explicit pointer must not leave a blank tree."
+        },
+        {
+          "startUtf16": 6057,
+          "endUtf16": 6121,
+          "startByte": 6134,
+          "endByte": 6198,
+          "line": 111,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Rejection after search invalidates only the search cursor, not"
+        },
+        {
+          "startUtf16": 6134,
+          "endUtf16": 6185,
+          "startByte": 6211,
+          "endByte": 6262,
+          "line": 112,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 51,
+          "text": "# the candidate or the ability to continue editing."
+        },
+        {
+          "startUtf16": 7900,
+          "endUtf16": 7964,
+          "startByte": 8032,
+          "endByte": 8096,
+          "line": 138,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# History authentication fails after a valid proof is installed."
+        },
+        {
+          "startUtf16": 7977,
+          "endUtf16": 8042,
+          "startByte": 8109,
+          "endByte": 8174,
+          "line": 139,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "# It must render a diagnostic, not pretend the event is readable."
+        },
+        {
+          "startUtf16": 9092,
+          "endUtf16": 9158,
+          "startByte": 9250,
+          "endByte": 9316,
+          "line": 156,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# Cancel a history replay at a real asynchronous decryption point."
+        },
+        {
+          "startUtf16": 9518,
+          "endUtf16": 9586,
+          "startByte": 9676,
+          "endByte": 9744,
+          "line": 163,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 68,
+          "text": "# Superseded validation must not overwrite the newer context notice."
+        },
+        {
+          "startUtf16": 10139,
+          "endUtf16": 10200,
+          "startByte": 10316,
+          "endByte": 10377,
+          "line": 172,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 61,
+          "text": "# A stale file-read completion goes through run() rather than"
+        },
+        {
+          "startUtf16": 10213,
+          "endUtf16": 10261,
+          "startByte": 10390,
+          "endByte": 10438,
+          "line": 173,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 48,
+          "text": "# verifySelected's own stale-result suppression."
+        },
+        {
+          "startUtf16": 11336,
+          "endUtf16": 11395,
+          "startByte": 11532,
+          "endByte": 11591,
+          "line": 186,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 59,
+          "text": "# Pending clipboard write keeps the host busy. A stale host"
+        },
+        {
+          "startUtf16": 11408,
+          "endUtf16": 11471,
+          "startByte": 11604,
+          "endByte": 11667,
+          "line": 187,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# event during draft apply cannot produce a second transaction."
+        },
+        {
+          "startUtf16": 12538,
+          "endUtf16": 12602,
+          "startByte": 12754,
+          "endByte": 12818,
+          "line": 203,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Export must revoke its own plaintext blob, not retain the URL."
+        },
+        {
+          "startUtf16": 13217,
+          "endUtf16": 13277,
+          "startByte": 13433,
+          "endByte": 13493,
+          "line": 211,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 60,
+          "text": "# Invalid export type, invalid module syntax, custom export,"
+        },
+        {
+          "startUtf16": 13290,
+          "endUtf16": 13332,
+          "startByte": 13506,
+          "endByte": 13548,
+          "line": 212,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 42,
+          "text": "# ordinary non-JS entry and missing entry."
+        },
+        {
+          "startUtf16": 15244,
+          "endUtf16": 15309,
+          "startByte": 15473,
+          "endByte": 15538,
+          "line": 239,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "# Invalid physical store at initialization: editor must not claim"
+        },
+        {
+          "startUtf16": 15322,
+          "endUtf16": 15376,
+          "startByte": 15551,
+          "endByte": 15605,
+          "line": 240,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 54,
+          "text": "# an available context, and no sandbox may be started."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_editor60_wide.py",
+      "sha": "79dad5b9bcb5c4c9f81b2fb219f032cf91047379",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 9850,
+      "totals": {
+        "explanatory": {
+          "count": 3,
+          "bytes": 207
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 5066,
+          "endUtf16": 5138,
+          "startByte": 5077,
+          "endByte": 5149,
+          "line": 88,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# Repeated expansion/page measurements with the same materialized proof."
+        },
+        {
+          "startUtf16": 7135,
+          "endUtf16": 7207,
+          "startByte": 7164,
+          "endByte": 7236,
+          "line": 116,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# Search two result pages; selecting the result preserves exact pointer."
+        },
+        {
+          "startUtf16": 7752,
+          "endUtf16": 7815,
+          "startByte": 7822,
+          "endByte": 7885,
+          "line": 123,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# A07: search page with continuation, document paging and root."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_editor_helpers.py",
+      "sha": "eb66d9b37f720e897b66afa60e4dd6a34b1774b5",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 4532,
+      "totals": {
+        "explanatory": {
+          "count": 4,
+          "bytes": 283
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 446,
+          "endUtf16": 518,
+          "startByte": 446,
+          "endByte": 518,
+          "line": 12,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# Playwright input_value/select_option assume HTML tagName casing; XHTML"
+        },
+        {
+          "startUtf16": 523,
+          "endUtf16": 589,
+          "startByte": 523,
+          "endByte": 589,
+          "line": 13,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# controls are genuine HTML elements with lower-case names in XML."
+        },
+        {
+          "startUtf16": 3006,
+          "endUtf16": 3077,
+          "startByte": 3015,
+          "endByte": 3086,
+          "line": 73,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "# Preserve the active sandbox under test. Reopen the committed physical"
+        },
+        {
+          "startUtf16": 3086,
+          "endUtf16": 3160,
+          "startByte": 3095,
+          "endByte": 3169,
+          "line": 74,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "# state on a second page; this additionally verifies authenticated replay."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_n3.py",
+      "sha": "dbf2f5a005a461e252dbeb23d0db9fa3c4cf59cf",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 22503,
+      "totals": {
+        "explanatory": {
+          "count": 15,
+          "bytes": 1181
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 3566,
+          "endUtf16": 3654,
+          "startByte": 3572,
+          "endByte": 3660,
+          "line": 46,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 88,
+          "text": "# Native whole-DB sandbox, only three methods, denied direct access and explicit launch."
+        },
+        {
+          "startUtf16": 4927,
+          "endUtf16": 4986,
+          "startByte": 4933,
+          "endByte": 4992,
+          "line": 62,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 59,
+          "text": "# Active WindowProxy is not the document-bound MessagePort."
+        },
+        {
+          "startUtf16": 5299,
+          "endUtf16": 5372,
+          "startByte": 5305,
+          "endByte": 5378,
+          "line": 66,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Delay actual Web Crypto during a write, then navigate that very iframe."
+        },
+        {
+          "startUtf16": 7226,
+          "endUtf16": 7319,
+          "startByte": 7232,
+          "endByte": 7325,
+          "line": 90,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 93,
+          "text": "# The replacement session can read the unchanged active head before the old promise finishes."
+        },
+        {
+          "startUtf16": 8095,
+          "endUtf16": 8185,
+          "startByte": 8101,
+          "endByte": 8191,
+          "line": 103,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 90,
+          "text": "# Commit that removes the executable entry must resolve the genuine RPC before revocation."
+        },
+        {
+          "startUtf16": 8351,
+          "endUtf16": 8417,
+          "startByte": 8357,
+          "endByte": 8423,
+          "line": 105,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# Explicitly launch the replacement after applying it in the host."
+        },
+        {
+          "startUtf16": 9639,
+          "endUtf16": 9712,
+          "startByte": 9645,
+          "endByte": 9718,
+          "line": 121,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Fragment wins over published head; malformed fragment cannot fall back."
+        },
+        {
+          "startUtf16": 10603,
+          "endUtf16": 10671,
+          "startByte": 10621,
+          "endByte": 10689,
+          "line": 136,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 68,
+          "text": "# Atomic resource refusal, followed by an ordinary successful write."
+        },
+        {
+          "startUtf16": 12106,
+          "endUtf16": 12200,
+          "startByte": 12124,
+          "endByte": 12218,
+          "line": 154,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 94,
+          "text": "# Import while an explicit historical fragment is present; never switch to the published head."
+        },
+        {
+          "startUtf16": 12854,
+          "endUtf16": 12918,
+          "startByte": 12891,
+          "endByte": 12955,
+          "line": 161,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Stale detached verification must not publish after hashchange."
+        },
+        {
+          "startUtf16": 13880,
+          "endUtf16": 13958,
+          "startByte": 13926,
+          "endByte": 14004,
+          "line": 172,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "# Inert import, duplicate store rejection, external XML declaration rejection."
+        },
+        {
+          "startUtf16": 15200,
+          "endUtf16": 15281,
+          "startByte": 15286,
+          "endByte": 15367,
+          "line": 185,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 81,
+          "text": "# Oversize is rejected before reading a File, without allocating a large fixture."
+        },
+        {
+          "startUtf16": 16112,
+          "endUtf16": 16210,
+          "startByte": 16198,
+          "endByte": 16296,
+          "line": 192,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 98,
+          "text": "# An independent native GCM event with valid address/hash and impossible U is limited, not broken."
+        },
+        {
+          "startUtf16": 18563,
+          "endUtf16": 18631,
+          "startByte": 18649,
+          "endByte": 18717,
+          "line": 217,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 68,
+          "text": "# Approved synthetic cash, actual browser RPC and UI, native crypto."
+        },
+        {
+          "startUtf16": 21663,
+          "endUtf16": 21751,
+          "startByte": 21882,
+          "endByte": 21970,
+          "line": 254,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 88,
+          "text": "# Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_network.py",
+      "sha": "451285d898c4d4abe41ddcc9ef3bccf270d4c7e3",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 778,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_pages.py",
+      "sha": "9a3711c656ce14148e51ba800b0698d01d7f996f",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 1401,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/browser_preview49.py",
+      "sha": "f592e1c1828f1f27e16a8fb09228df6feefc92e7",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 19325,
+      "totals": {
+        "explanatory": {
+          "count": 19,
+          "bytes": 1380
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 1669,
+          "endUtf16": 1739,
+          "startByte": 1669,
+          "endByte": 1739,
+          "line": 45,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "# One real DOM write fails. Restore the native setter before throwing."
+        },
+        {
+          "startUtf16": 2891,
+          "endUtf16": 2965,
+          "startByte": 2891,
+          "endByte": 2965,
+          "line": 71,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "# Invalid initial store: no proof/store exists, explicit open must refuse."
+        },
+        {
+          "startUtf16": 5015,
+          "endUtf16": 5091,
+          "startByte": 5041,
+          "endByte": 5117,
+          "line": 102,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "# Disabled controls remain harmless even if a queued DOM event is delivered."
+        },
+        {
+          "startUtf16": 7053,
+          "endUtf16": 7134,
+          "startByte": 7087,
+          "endByte": 7168,
+          "line": 125,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 81,
+          "text": "# Editing the source textarea after staging cannot alter the encrypted candidate."
+        },
+        {
+          "startUtf16": 7486,
+          "endUtf16": 7567,
+          "startByte": 7520,
+          "endByte": 7601,
+          "line": 130,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 81,
+          "text": "# Exact Unicode pages, no executable HTML; next/previous and explicit truncation."
+        },
+        {
+          "startUtf16": 8362,
+          "endUtf16": 8423,
+          "startByte": 8415,
+          "endByte": 8476,
+          "line": 143,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 61,
+          "text": "# A04.2: the old subtraction of 4096 loses a boundary after a"
+        },
+        {
+          "startUtf16": 8432,
+          "endUtf16": 8503,
+          "startByte": 8485,
+          "endByte": 8556,
+          "line": 144,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "# surrogate-shortened page. Check exact DOM text AND displayed offsets."
+        },
+        {
+          "startUtf16": 9815,
+          "endUtf16": 9891,
+          "startByte": 9884,
+          "endByte": 9960,
+          "line": 169,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "# Copy root exposes the whole-source marker, not a fabricated document name."
+        },
+        {
+          "startUtf16": 10125,
+          "endUtf16": 10205,
+          "startByte": 10220,
+          "endByte": 10300,
+          "line": 173,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 80,
+          "text": "# Faults in initial rendering, navigation, confirmation, and both page controls."
+        },
+        {
+          "startUtf16": 11642,
+          "endUtf16": 11718,
+          "startByte": 11737,
+          "endByte": 11813,
+          "line": 195,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "# Head switch closes preview, cancels lease, prevents obsolete confirmation."
+        },
+        {
+          "startUtf16": 12243,
+          "endUtf16": 12318,
+          "startByte": 12361,
+          "endByte": 12436,
+          "line": 202,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "# Explicit separate overwrite accepted; historical source remains selected."
+        },
+        {
+          "startUtf16": 12512,
+          "endUtf16": 12560,
+          "startByte": 12630,
+          "endByte": 12678,
+          "line": 206,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 48,
+          "text": "# Root replacement, entry update, exact old/new."
+        },
+        {
+          "startUtf16": 13595,
+          "endUtf16": 13674,
+          "startByte": 13745,
+          "endByte": 13824,
+          "line": 216,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 79,
+          "text": "# Actual iframe navigation while preview is waiting, not merely during prepare."
+        },
+        {
+          "startUtf16": 14413,
+          "endUtf16": 14485,
+          "startByte": 14563,
+          "endByte": 14635,
+          "line": 225,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# JSON import uses the same preview, including escaping and replacement."
+        },
+        {
+          "startUtf16": 15272,
+          "endUtf16": 15345,
+          "startByte": 15434,
+          "endByte": 15507,
+          "line": 235,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Import of entry goes through the same stage and revokes the old iframe."
+        },
+        {
+          "startUtf16": 15936,
+          "endUtf16": 16000,
+          "startByte": 16098,
+          "endByte": 16162,
+          "line": 244,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# A post-commit DOM fault cannot undo the authorized ciphertext."
+        },
+        {
+          "startUtf16": 16328,
+          "endUtf16": 16401,
+          "startByte": 16515,
+          "endByte": 16588,
+          "line": 249,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Resource/latency witness on real UI, no write during sequential paging."
+        },
+        {
+          "startUtf16": 17698,
+          "endUtf16": 17770,
+          "startByte": 17895,
+          "endByte": 17967,
+          "line": 261,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "# Test-only report of actual script execution. Exact source hash/ranges,"
+        },
+        {
+          "startUtf16": 17779,
+          "endUtf16": 17857,
+          "startByte": 17976,
+          "endByte": 18054,
+          "line": 262,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "# not a claim of statements/branches coverage or full sandbox target coverage."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/cash-delivery.test.cjs",
+      "sha": "1279f7486668096e63639907ad78cc171a3a31ce",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 1478,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/cash-money.test.cjs",
+      "sha": "358b4a7fa03c3d891295c9dbffab903e2c439a5c",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 5405,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 103
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 3833,
+          "endUtf16": 3936,
+          "startByte": 3856,
+          "endByte": 3959,
+          "line": 42,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 103,
+          "text": "// Reject historical and existing output even when invoked explicitly; no fixture is read on this path."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/cash-oracle.py",
+      "sha": "f61ed02f48f310446f2b6c26429d0bfab2f37a7b",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 6365,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 103
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 1,
+          "bytes": 22
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 22,
+          "startByte": 0,
+          "endByte": 22,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "semantic-directive",
+          "bytes": 22,
+          "text": "#!/usr/bin/env python3"
+        },
+        {
+          "startUtf16": 3440,
+          "endUtf16": 3543,
+          "startByte": 3530,
+          "endByte": 3633,
+          "line": 59,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 103,
+          "text": "# Explicit positive controls for the formerly omitted rows, signed self transfer, huge opposing totals."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/compact58-oracle.py",
+      "sha": "cfe541146deed15fe8f53b695a2554e4e34d726d",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 1806,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/compact58-reservation.cjs",
+      "sha": "139cea16ec6ca4549d60eece858ab607b9380676",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 4742,
+      "totals": {
+        "explanatory": {
+          "count": 2,
+          "bytes": 161
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 85,
+          "startByte": 14,
+          "endByte": 85,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// Independent external observation of exact private reservation calls."
+        },
+        {
+          "startUtf16": 86,
+          "endUtf16": 176,
+          "startByte": 86,
+          "endByte": 176,
+          "line": 3,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 90,
+          "text": "// This test-only module preserves every original call and check; no production telemetry."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/compact58.test.cjs",
+      "sha": "ce62eda93e0a1af6bcfa702b153aa520dff3d9e6",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 23916,
+      "totals": {
+        "explanatory": {
+          "count": 12,
+          "bytes": 903
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 9978,
+          "endUtf16": 10063,
+          "startByte": 9982,
+          "endByte": 10067,
+          "line": 112,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 85,
+          "text": "// Reject at every observed preparation/verification guard, including stage creation."
+        },
+        {
+          "startUtf16": 11511,
+          "endUtf16": 11595,
+          "startByte": 11519,
+          "endByte": 11603,
+          "line": 135,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 84,
+          "text": "// Exact canonical physical envelope; hash only in the external test, never in core."
+        },
+        {
+          "startUtf16": 13252,
+          "endUtf16": 13321,
+          "startByte": 13260,
+          "endByte": 13329,
+          "line": 153,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "// An ordinary read is possible only after the compact lease is gone."
+        },
+        {
+          "startUtf16": 13380,
+          "endUtf16": 13459,
+          "startByte": 13388,
+          "endByte": 13467,
+          "line": 155,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 79,
+          "text": "// A real new compact job can be admitted on another small store after refusal,"
+        },
+        {
+          "startUtf16": 13462,
+          "endUtf16": 13537,
+          "startByte": 13470,
+          "endByte": 13545,
+          "line": 156,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "// and the full source with its selected proof and bytes remains unchanged."
+        },
+        {
+          "startUtf16": 14220,
+          "endUtf16": 14298,
+          "startByte": 14228,
+          "endByte": 14306,
+          "line": 166,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// Reuse the accepted #60 xorshift fixture generator, not a financial fixture."
+        },
+        {
+          "startUtf16": 18857,
+          "endUtf16": 18928,
+          "startByte": 18865,
+          "endByte": 18936,
+          "line": 219,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// SC1-A01: matched fault/control pair + one disabled production guard."
+        },
+        {
+          "startUtf16": 18929,
+          "endUtf16": 19005,
+          "startByte": 18937,
+          "endByte": 19013,
+          "line": 220,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// The injected fault is identical in each pair; a valid replay alone is not"
+        },
+        {
+          "startUtf16": 19006,
+          "endUtf16": 19082,
+          "startByte": 19014,
+          "endByte": 19090,
+          "line": 221,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// enough. The unmodified guard must reject, the disabled guard must survive"
+        },
+        {
+          "startUtf16": 19083,
+          "endUtf16": 19149,
+          "startByte": 19091,
+          "endByte": 19157,
+          "line": 222,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "// that fault, and the very same rejection witness must then fail."
+        },
+        {
+          "startUtf16": 22158,
+          "endUtf16": 22229,
+          "startByte": 22166,
+          "endByte": 22237,
+          "line": 256,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// Independent oracle sensitivity: real authenticated wire, no disabled"
+        },
+        {
+          "startUtf16": 22232,
+          "endUtf16": 22305,
+          "startByte": 22240,
+          "endByte": 22313,
+          "line": 257,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// production guards. Extra physical slot is NOT a second ancestry event."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/compare_excel.py",
+      "sha": "aaa9f9a044166937eb6238f5729d1d534b87cfc3",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 11742,
+      "totals": {
+        "explanatory": {
+          "count": 5,
+          "bytes": 391
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 1,
+          "bytes": 22
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 22,
+          "startByte": 0,
+          "endByte": 22,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "semantic-directive",
+          "bytes": 22,
+          "text": "#!/usr/bin/env python3"
+        },
+        {
+          "startUtf16": 2952,
+          "endUtf16": 3026,
+          "startByte": 3135,
+          "endByte": 3209,
+          "line": 65,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "# BigInt is serialized as a canonical decimal STRING, never a JSON number."
+        },
+        {
+          "startUtf16": 3028,
+          "endUtf16": 3114,
+          "startByte": 3211,
+          "endByte": 3297,
+          "line": 66,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 86,
+          "text": "# Reject floats, booleans, exponent notation, leading zeroes, sign '+', negative zero."
+        },
+        {
+          "startUtf16": 3926,
+          "endUtf16": 4011,
+          "startByte": 4110,
+          "endByte": 4195,
+          "line": 88,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 85,
+          "text": "# Never emit source values into CI logs; stdout is consumed directly by the importer."
+        },
+        {
+          "startUtf16": 4339,
+          "endUtf16": 4403,
+          "startByte": 4533,
+          "endByte": 4597,
+          "line": 93,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# A candidate row with a missing amount is not silently dropped."
+        },
+        {
+          "startUtf16": 5029,
+          "endUtf16": 5111,
+          "startByte": 5223,
+          "endByte": 5305,
+          "line": 106,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 82,
+          "text": "# Compute directly from original workbook cells, never JS views or formula caches."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/coverage-browser.py",
+      "sha": "59ea755a6a07839331bba8211a303b04581622d8",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 3352,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 60
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 1172,
+          "endUtf16": 1232,
+          "startByte": 1172,
+          "endByte": 1232,
+          "line": 26,
+          "columnUtf16": 35,
+          "category": "explanatory",
+          "bytes": 60,
+          "text": "# navigated/detached contexts are also collected via binding"
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/coverage-builder.py",
+      "sha": "37bbb95244169ac7898d5b5180211ba4632bef46",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 10745,
+      "totals": {
+        "explanatory": {
+          "count": 5,
+          "bytes": 299
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 3748,
+          "endUtf16": 3781,
+          "startByte": 3748,
+          "endByte": 3781,
+          "line": 90,
+          "columnUtf16": 28,
+          "category": "explanatory",
+          "bytes": 33,
+          "text": "# HTML void end tags are ignored."
+        },
+        {
+          "startUtf16": 4754,
+          "endUtf16": 4827,
+          "startByte": 4754,
+          "endByte": 4827,
+          "line": 115,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Guard the statement-line equivalence, rather than silently conflate two"
+        },
+        {
+          "startUtf16": 4832,
+          "endUtf16": 4898,
+          "startByte": 4832,
+          "endByte": 4898,
+          "line": 116,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# executable statements on the same line when the builder evolves."
+        },
+        {
+          "startUtf16": 6859,
+          "endUtf16": 6923,
+          "startByte": 6859,
+          "endByte": 6923,
+          "line": 154,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "# Preserve both arc endpoints and parent control range; negative"
+        },
+        {
+          "startUtf16": 6936,
+          "endUtf16": 6999,
+          "startByte": 6936,
+          "endByte": 6999,
+          "line": 155,
+          "columnUtf16": 12,
+          "category": "explanatory",
+          "bytes": 63,
+          "text": "# target denotes exit from the function whose first line is -z."
+        }
+      ],
+      "literalMarkers": [
+        {
+          "startUtf16": 2447,
+          "bytes": 17,
+          "text": "/* JSON_EDITOR */"
+        },
+        {
+          "startUtf16": 2496,
+          "bytes": 17,
+          "text": "/* JSON_EDITOR */"
+        },
+        {
+          "startUtf16": 2513,
+          "bytes": 17,
+          "text": "/* JSON_EDITOR */"
+        },
+        {
+          "startUtf16": 2576,
+          "bytes": 17,
+          "text": "/* JSON_EDITOR */"
+        },
+        {
+          "startUtf16": 2683,
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 2696,
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 2784,
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 4004,
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 4017,
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 4074,
+          "bytes": 13,
+          "text": "/* CORE_JS */"
+        },
+        {
+          "startUtf16": 4235,
+          "bytes": 12,
+          "text": "/* APP_JS */"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "path": "tests/coverage-builder.test.py",
+      "sha": "211031cdf94bcca34fb239224115fea7f3c2e0d5",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 3982,
+      "totals": {
+        "explanatory": {
+          "count": 4,
+          "bytes": 242
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 2074,
+          "endUtf16": 2141,
+          "startByte": 2074,
+          "endByte": 2141,
+          "line": 62,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 67,
+          "text": "# Both the enclosing branch and its function are genuinely changed."
+        },
+        {
+          "startUtf16": 2605,
+          "endUtf16": 2670,
+          "startByte": 2605,
+          "endByte": 2670,
+          "line": 70,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "# Deleting a comment inside the branch leaves no added executable"
+        },
+        {
+          "startUtf16": 2679,
+          "endUtf16": 2740,
+          "startByte": 2679,
+          "endByte": 2740,
+          "line": 71,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 61,
+          "text": "# lines, but the enclosing range no longer maps contiguously."
+        },
+        {
+          "startUtf16": 3160,
+          "endUtf16": 3209,
+          "startByte": 3160,
+          "endByte": 3209,
+          "line": 78,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 49,
+          "text": "# Reject identity mismatch before classification."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/coverage-gate.test.cjs",
+      "sha": "1f46cf7eb6494e200fbde78aba4d2b1c9127fb7e",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 9937,
+      "totals": {
+        "explanatory": {
+          "count": 13,
+          "bytes": 958
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 96,
+          "startByte": 14,
+          "endByte": 137,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 123,
+          "text": "// Независимый witness самого gate: реальные Istanbul maps, отдельная Git-история."
+        },
+        {
+          "startUtf16": 3073,
+          "endUtf16": 3144,
+          "startByte": 3114,
+          "endByte": 3185,
+          "line": 37,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// Lost implicit else even though a different branch acquires coverage."
+        },
+        {
+          "startUtf16": 3146,
+          "endUtf16": 3221,
+          "startByte": 3187,
+          "endByte": 3262,
+          "line": 38,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "// Both aggregate branch totals are equal: identity, not ratios, must fail."
+        },
+        {
+          "startUtf16": 3702,
+          "endUtf16": 3769,
+          "startByte": 3743,
+          "endByte": 3810,
+          "line": 44,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 67,
+          "text": "// Shift all existing coordinates by a comment line; no false loss."
+        },
+        {
+          "startUtf16": 4495,
+          "endUtf16": 4572,
+          "startByte": 4536,
+          "endByte": 4613,
+          "line": 52,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// A04.1: reproduce the actual old gate on identical deletion-only refs/maps."
+        },
+        {
+          "startUtf16": 4574,
+          "endUtf16": 4646,
+          "startByte": 4615,
+          "endByte": 4687,
+          "line": 53,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "// The parent spans the deleted line, but no HEAD line is added. Another"
+        },
+        {
+          "startUtf16": 4648,
+          "endUtf16": 4729,
+          "startByte": 4689,
+          "endByte": 4770,
+          "line": 54,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 81,
+          "text": "// implicit else compensates the lost coverage, so ratios alone cannot detect it."
+        },
+        {
+          "startUtf16": 6277,
+          "endUtf16": 6357,
+          "startByte": 6318,
+          "endByte": 6398,
+          "line": 73,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 80,
+          "text": "// Beginning, middle, end of parent range; nested branch; full element deletion."
+        },
+        {
+          "startUtf16": 6360,
+          "endUtf16": 6416,
+          "startByte": 6401,
+          "endByte": 6457,
+          "line": 74,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 56,
+          "text": "// Delete statements/comments only, never insert a line."
+        },
+        {
+          "startUtf16": 6832,
+          "endUtf16": 6897,
+          "startByte": 6873,
+          "endByte": 6938,
+          "line": 82,
+          "columnUtf16": 3,
+          "category": "explanatory",
+          "bytes": 65,
+          "text": "// The first fixture needs a retained declaration after deletion."
+        },
+        {
+          "startUtf16": 7514,
+          "endUtf16": 7590,
+          "startByte": 7555,
+          "endByte": 7631,
+          "line": 91,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// Restore the original shifted fixture used for the new-module check below."
+        },
+        {
+          "startUtf16": 8796,
+          "endUtf16": 8866,
+          "startByte": 8837,
+          "endByte": 8907,
+          "line": 108,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "// A changed builder without its separate report must fail closed even"
+        },
+        {
+          "startUtf16": 8868,
+          "endUtf16": 8913,
+          "startByte": 8909,
+          "endByte": 8954,
+          "line": 109,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 45,
+          "text": "// when every measured JS element is covered."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/coverage-structural.cjs",
+      "sha": "adb99def19ab013c811c707fe59aa1f654a8e9ca",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 13413,
+      "totals": {
+        "explanatory": {
+          "count": 14,
+          "bytes": 1052
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 92,
+          "startByte": 14,
+          "endByte": 92,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// Test-only Istanbul: original source locations, no counters in shipped dist."
+        },
+        {
+          "startUtf16": 875,
+          "endUtf16": 945,
+          "startByte": 875,
+          "endByte": 945,
+          "line": 14,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "// The cash entry generator extracts the strict parser source by text."
+        },
+        {
+          "startUtf16": 947,
+          "endUtf16": 1019,
+          "startByte": 947,
+          "endByte": 1019,
+          "line": 15,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "// Keep that generated application byte-identical to the actual release:"
+        },
+        {
+          "startUtf16": 1021,
+          "endUtf16": 1087,
+          "startByte": 1021,
+          "endByte": 1087,
+          "line": 16,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "// only the separate trusted core instance gets Istanbul counters."
+        },
+        {
+          "startUtf16": 2788,
+          "endUtf16": 2857,
+          "startByte": 2788,
+          "endByte": 2857,
+          "line": 41,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "// Istanbul adds the runtime hash when initializing coverageData, not"
+        },
+        {
+          "startUtf16": 2860,
+          "endUtf16": 2931,
+          "startByte": 2860,
+          "endByte": 2931,
+          "line": 42,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// to lastFileCoverage(). Bind the report to that exact generated hash."
+        },
+        {
+          "startUtf16": 5587,
+          "endUtf16": 5663,
+          "startByte": 5587,
+          "endByte": 5713,
+          "line": 88,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 126,
+          "text": "// Неявный else не имеет собственных координат, но имеет родителя и ordinal."
+        },
+        {
+          "startUtf16": 7352,
+          "endUtf16": 7425,
+          "startByte": 7402,
+          "endByte": 7475,
+          "line": 112,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// Refuse silently omitted new or modified production JS modules. Broader"
+        },
+        {
+          "startUtf16": 7427,
+          "endUtf16": 7491,
+          "startByte": 7477,
+          "endByte": 7541,
+          "line": 113,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 64,
+          "text": "// inventory (including build/Python and cash code) remains #66."
+        },
+        {
+          "startUtf16": 7615,
+          "endUtf16": 7689,
+          "startByte": 7665,
+          "endByte": 7739,
+          "line": 115,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "// The Python builder has its own original-source maps and mandatory gate."
+        },
+        {
+          "startUtf16": 9518,
+          "endUtf16": 9591,
+          "startByte": 9568,
+          "endByte": 9641,
+          "line": 141,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// Removing an inventory module needs explicit independent review, not an"
+        },
+        {
+          "startUtf16": 9594,
+          "endUtf16": 9669,
+          "startByte": 9644,
+          "endByte": 9719,
+          "line": 142,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "// implicit exclusion. A genuinely new module has no BASE elements/samples."
+        },
+        {
+          "startUtf16": 10784,
+          "endUtf16": 10853,
+          "startByte": 10834,
+          "endByte": 10903,
+          "line": 158,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "// A HEAD element is unchanged only if its entire location AND parent"
+        },
+        {
+          "startUtf16": 10858,
+          "endUtf16": 10930,
+          "startByte": 10908,
+          "endByte": 10980,
+          "line": 159,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "// map contiguously to BASE and the original structural identity exists."
+        }
+      ],
+      "literalMarkers": [
+        {
+          "startUtf16": 2620,
+          "bytes": 22,
+          "text": "/* SANDBOX_DOCUMENT */"
+        },
+        {
+          "startUtf16": 2730,
+          "bytes": 17,
+          "text": "/* JSON_EDITOR */"
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "path": "tests/coverage-structural.sh",
+      "sha": "e5cd2bccb2b1a78d10724372dc4ab11029f25897",
+      "scope": "test-ci-infrastructure",
+      "method": "BASE-shell-yaml-full-line-scan; inline-hash-review",
+      "sourceBytes": 2938,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 84
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 1,
+          "bytes": 19
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 19,
+          "startByte": 0,
+          "endByte": 19,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "semantic-directive",
+          "bytes": 19,
+          "text": "#!/usr/bin/env bash"
+        },
+        {
+          "startUtf16": 20,
+          "endUtf16": 104,
+          "startByte": 20,
+          "endByte": 104,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 84,
+          "text": "# Structural coverage on temporary copies of exact Git trees; no production changes."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/coverage_report.py",
+      "sha": "0ff115d9a6d87fad0f2160e74435291dfe9620c9",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 3909,
+      "totals": {
+        "explanatory": {
+          "count": 2,
+          "bytes": 140
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 728,
+          "endUtf16": 798,
+          "startByte": 728,
+          "endByte": 798,
+          "line": 25,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "# Outer function ranges are overridden by nested functions and blocks."
+        },
+        {
+          "startUtf16": 807,
+          "endUtf16": 877,
+          "startByte": 807,
+          "endByte": 877,
+          "line": 26,
+          "columnUtf16": 8,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "# Then take the union of executed offsets across all script instances."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/docs-language.test.cjs",
+      "sha": "7546e4435d569ff537759b33e32d790bbd6e7054",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 240,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/dump-demo.cjs",
+      "sha": "34894db857235def9ef5068d84b68d24933946c6",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 2184,
+      "totals": {
+        "explanatory": {
+          "count": 2,
+          "bytes": 171
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 114,
+          "startByte": 14,
+          "endByte": 114,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 100,
+          "text": "/** Decrypt demo with current HTML_DBMS core; calculate reports using entry source (not fixture). */"
+        },
+        {
+          "startUtf16": 1137,
+          "endUtf16": 1208,
+          "startByte": 1142,
+          "endByte": 1213,
+          "line": 18,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// The oracle must see the type contract, not a coerced numeric string."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/editor60-mixed.test.cjs",
+      "sha": "06206c85fea93f6ecb87479e8ff5824bf2736ea7",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 3902,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 83
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 97,
+          "startByte": 14,
+          "endByte": 97,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 83,
+          "text": "// Seeded mixed RFC6902 groups, including late failures, independent Python states."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/editor60-mutation.test.cjs",
+      "sha": "cdf7d9484a9b02735b3badd8097bbcb78bee7afe",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 3848,
+      "totals": {
+        "explanatory": {
+          "count": 5,
+          "bytes": 369
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 91,
+          "startByte": 14,
+          "endByte": 91,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// Mutation witnesses: exact source, one isolated semantic change per module."
+        },
+        {
+          "startUtf16": 92,
+          "endUtf16": 173,
+          "startByte": 92,
+          "endByte": 173,
+          "line": 3,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 81,
+          "text": "// A mutant must load and run; an unrelated syntax/runtime failure is not a kill."
+        },
+        {
+          "startUtf16": 2780,
+          "endUtf16": 2856,
+          "startByte": 2814,
+          "endByte": 2890,
+          "line": 41,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// The final mutant must suppress all work charged before a rejected append,"
+        },
+        {
+          "startUtf16": 2858,
+          "endUtf16": 2934,
+          "startByte": 2892,
+          "endByte": 2968,
+          "line": 42,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// not just the inner patch model. Use a dedicated replacement of the parent"
+        },
+        {
+          "startUtf16": 2936,
+          "endUtf16": 2995,
+          "startByte": 2970,
+          "endByte": 3029,
+          "line": 43,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 59,
+          "text": "// budget with a scratch budget at the draft entry instead."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/editor60-oracle.py",
+      "sha": "da7e77ec2a4c19f1a1858f09054d1b069f756325",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 3069,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/editor60-resources.cjs",
+      "sha": "fc635519524692cd42a8094154de38de4b3a096f",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 22233,
+      "totals": {
+        "explanatory": {
+          "count": 16,
+          "bytes": 1187
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 94,
+          "startByte": 14,
+          "endByte": 94,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 80,
+          "text": "// External resource witnesses: exact production Node core, real admission caps."
+        },
+        {
+          "startUtf16": 1342,
+          "endUtf16": 1415,
+          "startByte": 1342,
+          "endByte": 1415,
+          "line": 27,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// Independent expected result for every prefix of this replace sequence."
+        },
+        {
+          "startUtf16": 3257,
+          "endUtf16": 3331,
+          "startByte": 3259,
+          "endByte": 3333,
+          "line": 52,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "// Deterministic incompressible payload. Measured M must exceed detail cap"
+        },
+        {
+          "startUtf16": 3333,
+          "endUtf16": 3410,
+          "startByte": 3335,
+          "endByte": 3412,
+          "line": 53,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// while the authenticated chain itself remains complete under replay limits."
+        },
+        {
+          "startUtf16": 7697,
+          "endUtf16": 7774,
+          "startByte": 7699,
+          "endByte": 7776,
+          "line": 116,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// Real chain, both events accepted and verified. The extra detail/view lease"
+        },
+        {
+          "startUtf16": 7776,
+          "endUtf16": 7852,
+          "startByte": 7778,
+          "endByte": 7854,
+          "line": 117,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// makes a fresh detached replay exceed temporary reservation, distinct from"
+        },
+        {
+          "startUtf16": 7854,
+          "endUtf16": 7915,
+          "startByte": 7856,
+          "endByte": 7917,
+          "line": 118,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 61,
+          "text": "// a completed replay with only an oversized selected detail."
+        },
+        {
+          "startUtf16": 11648,
+          "endUtf16": 11717,
+          "startByte": 11650,
+          "endByte": 11719,
+          "line": 169,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "// Reuse the real 20k-event fixture. A foreign producer can supply an"
+        },
+        {
+          "startUtf16": 11719,
+          "endUtf16": 11793,
+          "startByte": 11721,
+          "endByte": 11795,
+          "line": 170,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 74,
+          "text": "// authenticated wire event even though the local writer correctly refuses"
+        },
+        {
+          "startUtf16": 11795,
+          "endUtf16": 11863,
+          "startByte": 11797,
+          "endByte": 11865,
+          "line": 171,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 68,
+          "text": "// event 20001. Do not patch caps, fake counters or override replay."
+        },
+        {
+          "startUtf16": 13987,
+          "endUtf16": 14065,
+          "startByte": 13989,
+          "endByte": 14067,
+          "line": 196,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// A real admissible historical anchor in exactly the same source still works."
+        },
+        {
+          "startUtf16": 17320,
+          "endUtf16": 17396,
+          "startByte": 17324,
+          "endByte": 17400,
+          "line": 244,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// Seek only on the final repeat: exact final Unicode scalar and JSON quote."
+        },
+        {
+          "startUtf16": 17880,
+          "endUtf16": 17955,
+          "startByte": 17886,
+          "endByte": 17961,
+          "line": 251,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "// Small bounded candidate, growing heterogeneous P: changing the candidate"
+        },
+        {
+          "startUtf16": 17957,
+          "endUtf16": 18035,
+          "startByte": 17963,
+          "endByte": 18041,
+          "line": 252,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// shape is intentionally avoided so a growth in append cost would be visible."
+        },
+        {
+          "startUtf16": 20421,
+          "endUtf16": 20496,
+          "startByte": 20427,
+          "endByte": 20502,
+          "line": 289,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "// Failed input consumes work but must never consume accepted Patch, state,"
+        },
+        {
+          "startUtf16": 20498,
+          "endUtf16": 20574,
+          "startByte": 20504,
+          "endByte": 20580,
+          "line": 290,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// or proof. After reaching the work cap a new lease starts with fresh work."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/editor60.test.cjs",
+      "sha": "1592d36c27f81f935efa5486fb43cc47217317a1",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 20975,
+      "totals": {
+        "explanatory": {
+          "count": 16,
+          "bytes": 1117
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 82,
+          "startByte": 14,
+          "endByte": 99,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 85,
+          "text": "// Внешний witness U1 A/B, без второго production Patch interpreter."
+        },
+        {
+          "startUtf16": 2210,
+          "endUtf16": 2283,
+          "startByte": 2229,
+          "endByte": 2302,
+          "line": 30,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// A newly imported, unopened physical chain has no open ticket or proof."
+        },
+        {
+          "startUtf16": 7240,
+          "endUtf16": 7275,
+          "startByte": 7270,
+          "endByte": 7305,
+          "line": 99,
+          "columnUtf16": 93,
+          "category": "explanatory",
+          "bytes": 35,
+          "text": "// only explicit snapshot witnesses"
+        },
+        {
+          "startUtf16": 8205,
+          "endUtf16": 8272,
+          "startByte": 8235,
+          "endByte": 8302,
+          "line": 109,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 67,
+          "text": "// History and debug use the same verified ancestry; page reads are"
+        },
+        {
+          "startUtf16": 8274,
+          "endUtf16": 8350,
+          "startByte": 8304,
+          "endByte": 8380,
+          "line": 110,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// crypto-free, selection is a detached replay and does not install a proof."
+        },
+        {
+          "startUtf16": 10273,
+          "endUtf16": 10353,
+          "startByte": 10303,
+          "endByte": 10383,
+          "line": 128,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 80,
+          "text": "// Search crosses chunk boundary, returns bounded handles, supports cancellation"
+        },
+        {
+          "startUtf16": 10355,
+          "endUtf16": 10416,
+          "startByte": 10385,
+          "endByte": 10446,
+          "line": 129,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 61,
+          "text": "// and selecting one result without retaining the result set."
+        },
+        {
+          "startUtf16": 12000,
+          "endUtf16": 12083,
+          "startByte": 12032,
+          "endByte": 12115,
+          "line": 144,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 83,
+          "text": "// Stored depth remains unchanged; metadata wrappers add separate bounded UI depth."
+        },
+        {
+          "startUtf16": 12621,
+          "endUtf16": 12705,
+          "startByte": 12653,
+          "endByte": 12737,
+          "line": 152,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 84,
+          "text": "// N60: explicit negative/lease and bounded read witnesses, with exact state checks."
+        },
+        {
+          "startUtf16": 13948,
+          "endUtf16": 13971,
+          "startByte": 13984,
+          "endByte": 14007,
+          "line": 171,
+          "columnUtf16": 48,
+          "category": "explanatory",
+          "bytes": 23,
+          "text": "// no active draft view"
+        },
+        {
+          "startUtf16": 16161,
+          "endUtf16": 16245,
+          "startByte": 16199,
+          "endByte": 16283,
+          "line": 205,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 84,
+          "text": "// Retained trusted debug API: exact decrypted messages, legacy coverage regression."
+        },
+        {
+          "startUtf16": 16726,
+          "endUtf16": 16804,
+          "startByte": 16764,
+          "endByte": 16842,
+          "line": 212,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "// Real WebCrypto failure injection in this isolated process; no ciphertext or"
+        },
+        {
+          "startUtf16": 16806,
+          "endUtf16": 16886,
+          "startByte": 16844,
+          "endByte": 16924,
+          "line": 213,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 80,
+          "text": "// proof mutation. Recheck the untouched store using normal WebCrypto afterward."
+        },
+        {
+          "startUtf16": 17778,
+          "endUtf16": 17845,
+          "startByte": 17816,
+          "endByte": 17883,
+          "line": 225,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 67,
+          "text": "// Saturate real view handles; a search which exceeds the remaining"
+        },
+        {
+          "startUtf16": 17847,
+          "endUtf16": 17920,
+          "startByte": 17885,
+          "endByte": 17958,
+          "line": 226,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// capacity must release its own result handles and leave old ones valid."
+        },
+        {
+          "startUtf16": 18560,
+          "endUtf16": 18628,
+          "startByte": 18598,
+          "endByte": 18666,
+          "line": 236,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 68,
+          "text": "// A06: actual UTF-8 byte sums, all children and every continuation."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/n2-oracle.py",
+      "sha": "5c4e158bfd2fe6cab9e31a9403359bb14cca61f7",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 4577,
+      "totals": {
+        "explanatory": {
+          "count": 2,
+          "bytes": 151
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 509,
+          "endUtf16": 599,
+          "startByte": 509,
+          "endByte": 599,
+          "line": 17,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 90,
+          "text": "# Reference encoder via bucket -> last two absolute positions; independent data structure."
+        },
+        {
+          "startUtf16": 3733,
+          "endUtf16": 3794,
+          "startByte": 3733,
+          "endByte": 3794,
+          "line": 88,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 61,
+          "text": "# Oracle boundary and strict EOF witnesses independent of JS."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/n3-build.py",
+      "sha": "ab3c55179d33fc48988904ee3924d2bc6c2a5d4e",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 1726,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/n3-cash.cjs",
+      "sha": "16b950e4103baf1af4da0e0879c7d2123439fade",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 10655,
+      "totals": {
+        "explanatory": {
+          "count": 6,
+          "bytes": 601
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 89,
+          "startByte": 14,
+          "endByte": 142,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 128,
+          "text": "// Обязательная эксплуатационная синтетика N3: 7200 операций, пакеты по 10."
+        },
+        {
+          "startUtf16": 90,
+          "endUtf16": 165,
+          "startByte": 143,
+          "endByte": 279,
+          "line": 3,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 136,
+          "text": "// Независимый новый генератор, не исходная книга и не архив супераудитора."
+        },
+        {
+          "startUtf16": 4120,
+          "endUtf16": 4220,
+          "startByte": 4479,
+          "endByte": 4579,
+          "line": 35,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 100,
+          "text": "// Independent OpenSSL AES-GCM and SHA-256 for every exact M, then Python grammar/decode/RFC replay."
+        },
+        {
+          "startUtf16": 5004,
+          "endUtf16": 5079,
+          "startByte": 5363,
+          "endByte": 5438,
+          "line": 42,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 75,
+          "text": "// Editor history witness on the same independently authenticated 721-event"
+        },
+        {
+          "startUtf16": 5081,
+          "endUtf16": 5152,
+          "startByte": 5440,
+          "endByte": 5511,
+          "line": 43,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 71,
+          "text": "// chain (no change to synthetic fixtures, wire or accepted N3 oracle)."
+        },
+        {
+          "startUtf16": 6419,
+          "endUtf16": 6510,
+          "startByte": 6778,
+          "endByte": 6869,
+          "line": 55,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 91,
+          "text": "// C1 uses the exact same independently authenticated financial fixture; no fixture change."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/n3-oracle.py",
+      "sha": "126115bcdffd9f75c128c0b3f530b0a8a751a924",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 5735,
+      "totals": {
+        "explanatory": {
+          "count": 1,
+          "bytes": 56
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 1672,
+          "endUtf16": 1728,
+          "startByte": 1672,
+          "endByte": 1728,
+          "line": 41,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 56,
+          "text": "# Independent mutable deep-copy implementation, not COW."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/n3-resources.cjs",
+      "sha": "a09032e55436dd894b3397aeaeb340ff61c8a092",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 1765,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/n3.test.cjs",
+      "sha": "e8c39a41f2f06e87713fdb93df96d80700c41d88",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 14285,
+      "totals": {
+        "explanatory": {
+          "count": 3,
+          "bytes": 246
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 8660,
+          "endUtf16": 8730,
+          "startByte": 8660,
+          "endByte": 8730,
+          "line": 84,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "// Values returned to trusted callers are detached, not proof aliases."
+        },
+        {
+          "startUtf16": 9653,
+          "endUtf16": 9747,
+          "startByte": 9653,
+          "endByte": 9747,
+          "line": 90,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 94,
+          "text": "// Known independently verified adjacent recovery is required, not caller's fabricated report."
+        },
+        {
+          "startUtf16": 10224,
+          "endUtf16": 10306,
+          "startByte": 10224,
+          "endByte": 10306,
+          "line": 92,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 82,
+          "text": "// Intermediate amplification before final remove must fail, even if result small."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/numeric47-oracle.py",
+      "sha": "619d0f2e86c84c1771cbb24a531265a592cb0eba",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 3035,
+      "totals": {
+        "explanatory": {
+          "count": 2,
+          "bytes": 166
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 357,
+          "endUtf16": 445,
+          "startByte": 357,
+          "endByte": 445,
+          "line": 15,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 88,
+          "text": "# Explicit resource bounds on the exact test oracle, not candidate production semantics."
+        },
+        {
+          "startUtf16": 2228,
+          "endUtf16": 2306,
+          "startByte": 2230,
+          "endByte": 2308,
+          "line": 51,
+          "columnUtf16": 4,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "# Exact dyadic midpoint 2^-1075 and its decimal neighbors, signs; ties near 1."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/numeric47.test.cjs",
+      "sha": "6b5dbadbd8f005de6078eb82ff59abc1531a80e7",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 2615,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/pages-data.test.cjs",
+      "sha": "bf22e66af0f9c072526a402d44b7d11fa1d968fd",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 796,
+      "totals": {
+        "explanatory": {
+          "count": 0,
+          "bytes": 0
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/preview49-bench.cjs",
+      "sha": "7708402bc4c5add8a7512cd5472aa59fe30b9ba1",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 3316,
+      "totals": {
+        "explanatory": {
+          "count": 5,
+          "bytes": 373
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 14,
+          "endUtf16": 86,
+          "startByte": 14,
+          "endByte": 86,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "// External benchmark, exact JSON equality verified by streamed SHA-256."
+        },
+        {
+          "startUtf16": 87,
+          "endUtf16": 163,
+          "startByte": 87,
+          "endByte": 163,
+          "line": 3,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// Fixed inputs match the independently reproduced c340c5d baseline witness."
+        },
+        {
+          "startUtf16": 1587,
+          "endUtf16": 1664,
+          "startByte": 1589,
+          "endByte": 1666,
+          "line": 15,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 77,
+          "text": "// Reverse every actual page boundary on the same cursor: no repeated prefix."
+        },
+        {
+          "startUtf16": 2069,
+          "endUtf16": 2135,
+          "startByte": 2071,
+          "endByte": 2137,
+          "line": 19,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "// A genuine long nonsequential seek after returning to the start."
+        },
+        {
+          "startUtf16": 3088,
+          "endUtf16": 3170,
+          "startByte": 3090,
+          "endByte": 3172,
+          "line": 26,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 82,
+          "text": "// Generous CI guard; old repeated-prefix algorithm took seconds for these inputs."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/preview49.test.cjs",
+      "sha": "68e4fec5ea4a68cb1980227ec5d6d9df368da830",
+      "scope": "test-ci-infrastructure",
+      "method": "acorn-8.14.1-onComment",
+      "sourceBytes": 11941,
+      "totals": {
+        "explanatory": {
+          "count": 8,
+          "bytes": 576
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 0,
+          "bytes": 0
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 7407,
+          "endUtf16": 7476,
+          "startByte": 7417,
+          "endByte": 7486,
+          "line": 87,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 69,
+          "text": "// N49-A01: actual missing/added/deleted entry and invalid operation."
+        },
+        {
+          "startUtf16": 8111,
+          "endUtf16": 8187,
+          "startByte": 8121,
+          "endByte": 8197,
+          "line": 95,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// Escaped Unicode scalar on BOTH internal chunk and public page boundaries."
+        },
+        {
+          "startUtf16": 9071,
+          "endUtf16": 9143,
+          "startByte": 9087,
+          "endByte": 9159,
+          "line": 108,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 72,
+          "text": "// A03: forward/backward within one value, with nested empty containers,"
+        },
+        {
+          "startUtf16": 9145,
+          "endUtf16": 9221,
+          "startByte": 9161,
+          "endByte": 9237,
+          "line": 109,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 76,
+          "text": "// scalar booleans/numbers, keys and escaped Unicode at fragment boundaries."
+        },
+        {
+          "startUtf16": 10113,
+          "endUtf16": 10186,
+          "startByte": 10133,
+          "endByte": 10206,
+          "line": 121,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "// A04.2: canonical boundaries independently derived from the exact JSON."
+        },
+        {
+          "startUtf16": 10188,
+          "endUtf16": 10258,
+          "startByte": 10208,
+          "endByte": 10278,
+          "line": 122,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "// Both old 4096 split and new 4095-grid split; repeated forward/back,"
+        },
+        {
+          "startUtf16": 10260,
+          "endUtf16": 10330,
+          "startByte": 10280,
+          "endByte": 10350,
+          "line": 123,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "// escaped characters, empty/end cases. Test previous REQUEST offsets,"
+        },
+        {
+          "startUtf16": 10332,
+          "endUtf16": 10402,
+          "startByte": 10352,
+          "endByte": 10422,
+          "line": 124,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 70,
+          "text": "// not an externally saved page index supplied to the production code."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tests/sanitize_cash_fixture.py",
+      "sha": "1f414d53b51c51cb1393ed47722ac63a933d4965",
+      "scope": "test-ci-infrastructure",
+      "method": "restricted-python-lexical-scan; CPython-tokenize-crosscheck-pending",
+      "sourceBytes": 7220,
+      "totals": {
+        "explanatory": {
+          "count": 7,
+          "bytes": 611
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 1,
+          "bytes": 22
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 22,
+          "startByte": 0,
+          "endByte": 22,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "semantic-directive",
+          "bytes": 22,
+          "text": "#!/usr/bin/env python3"
+        },
+        {
+          "startUtf16": 1527,
+          "endUtf16": 1618,
+          "startByte": 2036,
+          "endByte": 2127,
+          "line": 18,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 91,
+          "text": "# A journal note can also be reused as a counterparty label; remove that copy consistently."
+        },
+        {
+          "startUtf16": 1833,
+          "endUtf16": 1925,
+          "startByte": 2358,
+          "endByte": 2450,
+          "line": 21,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 92,
+          "text": "# Case-insensitive canonical mapping keeps all report groups and numerical caches unchanged."
+        },
+        {
+          "startUtf16": 2595,
+          "endUtf16": 2673,
+          "startByte": 3122,
+          "endByte": 3200,
+          "line": 31,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 78,
+          "text": "# Sheet names resolved via relationships, not inferred from physical filename."
+        },
+        {
+          "startUtf16": 3269,
+          "endUtf16": 3372,
+          "startByte": 3832,
+          "endByte": 3935,
+          "line": 38,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 103,
+          "text": "# Rewrite cell values, cached labels, and source descriptions. Unchanged formulas/numbers are retained."
+        },
+        {
+          "startUtf16": 4158,
+          "endUtf16": 4247,
+          "startByte": 4721,
+          "endByte": 4810,
+          "line": 54,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 89,
+          "text": "# Compact shared strings, ensuring orphaned original comments and type labels are absent."
+        },
+        {
+          "startUtf16": 4793,
+          "endUtf16": 4866,
+          "startByte": 5356,
+          "endByte": 5429,
+          "line": 63,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Rewrite Excel note objects and author metadata; chart labels if cached."
+        },
+        {
+          "startUtf16": 5496,
+          "endUtf16": 5581,
+          "startByte": 6082,
+          "endByte": 6167,
+          "line": 78,
+          "columnUtf16": 1,
+          "category": "explanatory",
+          "bytes": 85,
+          "text": "# Build the sanitized fixture JSON from the same transformation, not original labels."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    },
+    {
+      "path": "tools/ci-browser.sh",
+      "sha": "beff4c5eb85af3abd20edeca84b7322c5801072f",
+      "scope": "test-ci-infrastructure",
+      "method": "BASE-shell-yaml-full-line-scan; inline-hash-review",
+      "sourceBytes": 2747,
+      "totals": {
+        "explanatory": {
+          "count": 4,
+          "bytes": 297
+        },
+        "functional-marker": {
+          "count": 0,
+          "bytes": 0
+        },
+        "semantic-directive": {
+          "count": 1,
+          "bytes": 19
+        },
+        "license-notice": {
+          "count": 0,
+          "bytes": 0
+        }
+      },
+      "rows": [
+        {
+          "startUtf16": 0,
+          "endUtf16": 19,
+          "startByte": 0,
+          "endByte": 19,
+          "line": 1,
+          "columnUtf16": 0,
+          "category": "semantic-directive",
+          "bytes": 19,
+          "text": "#!/usr/bin/env bash"
+        },
+        {
+          "startUtf16": 20,
+          "endUtf16": 99,
+          "startByte": 20,
+          "endByte": 99,
+          "line": 2,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 79,
+          "text": "# CI-only: use the hosted runner's existing system libraries whenever possible."
+        },
+        {
+          "startUtf16": 253,
+          "endUtf16": 326,
+          "startByte": 253,
+          "endByte": 326,
+          "line": 7,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 73,
+          "text": "# Both distributions are required: ordinary tests use headless shell; CDP"
+        },
+        {
+          "startUtf16": 327,
+          "endUtf16": 406,
+          "startByte": 327,
+          "endByte": 406,
+          "line": 8,
+          "columnUtf16": 0,
+          "category": "explanatory",
+          "bytes": 79,
+          "text": "# coverage starts the full Chromium executable. Do not change browser versions."
+        },
+        {
+          "startUtf16": 2275,
+          "endUtf16": 2341,
+          "startByte": 2275,
+          "endByte": 2341,
+          "line": 51,
+          "columnUtf16": 2,
+          "category": "explanatory",
+          "bytes": 66,
+          "text": "# Only missing-library diagnostics warrant installing OS packages."
+        }
+      ],
+      "literalMarkers": [],
+      "warnings": []
+    }
+  ]
+}

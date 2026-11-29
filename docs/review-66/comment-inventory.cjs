@@ -7,7 +7,7 @@ function bytes(s){let n=0;for(const ch of s){const c=ch.codePointAt(0);n+=c<128?
 function cls(raw,path){
  const inner=raw.replace(/^(?:\/\/|\/\*|<!--|#)\s*/,'').replace(/(?:\*\/|-->)$/,'').trim();
  if(marker.test(inner))return 'functional-marker';
- if(/^(?:#!|#.*coding[:=]|\/\/[#!]|\/\*[#!])/.test(raw)||/^(?:istanbul\b|c8\b|v8\b|@(?:ts-|jsx|license\b|preserve\b)|type\s*:|noqa\b|pylint\b|ruff\b|fmt\s*:|pragma\b|shellcheck\b|sourceMappingURL\b|sourceURL\b|eslint\b|prettier\b|webpack\b|@__PURE__|#__PURE__)/i.test(inner)){
+ if(/^(?:#!|#.*coding[:=]|\/\/[#!]|\/\*[#!])/.test(raw)||/^(?:istanbul\s+ignore\b|c8\s+ignore\b|v8\s+ignore\b|@(?:ts-|jsx|license\b|preserve\b)|type\s*:|noqa\b|pylint\b|ruff\b|fmt\s*:|pragma\b|shellcheck\b|sourceMappingURL\b|sourceURL\b|eslint\b|prettier\b|webpack\b|@__PURE__|#__PURE__)/i.test(inner)){
   if(/^(?:@license\b|@preserve\b)/i.test(inner))return 'license-notice';
   return 'semantic-directive';
  }
