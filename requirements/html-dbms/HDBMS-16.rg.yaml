@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-16
 normative: |
   ### HDBMS-16 — Архитектурная открытость #55
-  Поставляемые HTML/XML содержат читаемые исходники JS/HTML/CSS, sandbox, полное русское описание фактической архитектуры, протокола, API и инвариантов, оригинальный LICENSE. Один Python stdlib builder, явный ограниченный ESM seam, без минификации, обфускации/mangling/удаления смысловых комментариев, npm runtime, внешней сети. Интеллектуальная доступность, не гарантия исполнения через десятилетия. Точная identity общих исходников и native dual.
+  Поставляемые HTML/XML содержат читаемые исходники JS/HTML/CSS, sandbox, полное русское описание фактической архитектуры, протокола, API и инвариантов, оригинальный LICENSE. Один Python stdlib builder, явный ограниченный ESM seam и точный однократный стык json-editor, без минификации, обфускации/mangling/удаления смысловых комментариев, npm runtime, внешней сети. Интеллектуальная доступность, не гарантия исполнения через десятилетия. Точная identity общих исходников и native dual.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/core.js'}

@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-11
 normative: |
   ### HDBMS-11 — Два автономных исполняемых контейнера
-  Один build.py и общие core/app/sandbox; настоящая XML/XHTML namespace+CDATA, те же readable scripts, автономная native crypto, save/reopen, import HTML/XML без исполнения, opaque store. Не сериализовать расшифрованный DOM. Native Windows/MAX #31 отдельный независимый gate.
+  Один build.py и общие core/app/json-editor/sandbox; настоящая XML/XHTML namespace+CDATA, те же readable scripts, автономная native crypto, save/reopen, import HTML/XML без исполнения, opaque store. Не сериализовать расшифрованный DOM. Native Windows/MAX #31 отдельный независимый gate.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'build.py'}
