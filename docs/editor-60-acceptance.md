@@ -23,3 +23,15 @@ Test implementation mapping (future): tests/editor60.test.cjs (Node core/view/dr
 Structural coverage: update tests/coverage-structural.cjs/.sh and coverage-browser.py where required to include editor source and exact builder seam; BASE module absence supported explicitly, all new HEAD elements classified changed, no synthetic BASE hits; original hash/maps/samples, module observed required; independent self-test new module covered/uncovered/missing samples. Preserve A04 coverage classification and deletion-only regression. Full new/changed statements/lines/functions/branches 100%, individual unchanged regression 0, all old gates. API/error/state and requirement coverage independent matrix with evidence paths. Build twice, exact HTML/XML and source/license identity, no runtime deps. HDBMS-20 same approved cash exact shell + native CRUD, no public deployment before future independent acceptance/owner permission. Release #48/#4/#31/#50/#66 separately. No #58 implementation.
 
 U0 review checklist: exact BASE/tree, source inventory and conflicts, candidate lifecycle false, only docs/requirements changed, actual RepoGuard validation, no false implementation/test claims; approve or correct proposal before U1. STOP.
+
+## Обязательные дополнительные witnesses U1-A01–A05 (план)
+
+| Уточнение | Наблюдаемый критерий |
+|---|---|
+| A01 | При 1..10000 append измерить накопленную работу/размер P, включая невалидный большой ввод и длинные pointers; отказ не меняет X/P; после каждого успеха независимый oracle X=Patch(S0,P); завершение аннулирует все handles, continuations, callbacks, release logical reserve. Нет повторного O(P) scan на append. |
+| A02 | Допустимый JSON depth=32 внутри genesis/patch payload с дополнительными wrapper уровнями, native HTML/XML reach leaf; недопустимая stored depth отклоняется прежним кодом. |
+| A03 | Verified complete DB, detail превышает бюджет: локальный RESOURCE_LIMIT, DB остаётся readable и verified; full replay failure остаётся отличимым. Head=null и invalid open → diagnostic без proof, никакой recovery/record mutation. |
+| A04 | Native open collapsed на широком root/большом entry: instrumentation подтверждает отсутствие root serialization и whole-entry clone; source read только после explicit launch/consent и admission, отказ не запускает iframe. |
+| A05 | Dirty Save cancel сохраняет X/P и не создаёт файл; discard+Save сохраняет committed state, no new event, no plaintext; stale context отменяет draft, не переносит его. |
+
+U0 ACCEPT, разрешено U1, но эти и прежние U1 witnesses ещё предстоит выполнить.
