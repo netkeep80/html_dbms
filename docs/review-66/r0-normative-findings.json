@@ -1,0 +1,41 @@
+{
+  "method": "Ревью по Вигерсу и Битти, 3-е изд., гл. 1,10,11,14,17,27–29. R0: классификация, без изменения нормы.",
+  "findings": [
+    {
+      "id": "R0-N01",
+      "type": "contradiction/stale",
+      "evidence": "docs/SRS.md:77–79: #58/C0 назван неактивной кандидатной спецификацией; HDBMS-36–41 lifecycle accepted/current/published true, #58 завершена.",
+      "action": "только регистрация"
+    },
+    {
+      "id": "R0-N02",
+      "type": "stale labels",
+      "evidence": "HDBMS-36–41: заголовки всё ещё содержат «проект C0» при lifecycle true."
+    },
+    {
+      "id": "R0-N03",
+      "type": "missing formal verification links",
+      "evidence": "HDBMS-04: отсутствуют implemented_by и verified_by; HDBMS-15: отсутствует verified_by. Наличие лицензии и checkpoint само по себе не заменяет формальную связь."
+    },
+    {
+      "id": "R0-N04",
+      "type": "mixed product/project",
+      "evidence": "HDBMS-03 включает проектную воспроизводимость и продуктовую безопасность; HDBMS-20 — поставку и свойства демонстрации; HDBMS-05/15/22 проектные."
+    },
+    {
+      "id": "R0-N05",
+      "type": "compound/overlapping candidate",
+      "evidence": "HDBMS-01/06/18/19 и HDBMS-02/21/23–35 пересекаются по формулировкам. Не доказано, что нормы избыточны; требуется разложение на атомарные утверждения."
+    },
+    {
+      "id": "R0-N06",
+      "type": "lifecycle metadata",
+      "evidence": "HDBMS-01–22 без явной lifecycle строки; 23–41 явно true. Отсутствие поля не классифицируется как inactive."
+    },
+    {
+      "id": "R0-N07",
+      "type": "orphan candidates",
+      "evidence": "37 baseline-файлов без входящей декларативной связи. Назначение, достижимость и служебная роль требуют проверки; не основание для удаления."
+    }
+  ]
+}

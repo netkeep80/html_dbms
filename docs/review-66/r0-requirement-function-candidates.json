@@ -1,0 +1,4580 @@
+{
+  "method": "Предварительное соответствие по смыслу нормы и именам/компонентам AST. Ссылки на точный source range. Не полное доказательство каждого утверждения, тестового результата или отсутствия orphan.",
+  "rows": [
+    {
+      "id": "HDBMS-01",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 41,
+          "name": "packHead",
+          "range": [
+            10102,
+            10239,
+            10611,
+            10748,
+            127,
+            0,
+            127,
+            137
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 44,
+          "name": "decodeHead",
+          "range": [
+            10389,
+            10511,
+            10898,
+            11020,
+            130,
+            0,
+            130,
+            122
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 48,
+          "name": "sha",
+          "range": [
+            10943,
+            11040,
+            11474,
+            11571,
+            135,
+            0,
+            135,
+            97
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 49,
+          "name": "address",
+          "range": [
+            11041,
+            11113,
+            11572,
+            11644,
+            136,
+            0,
+            136,
+            72
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 50,
+          "name": "rootId",
+          "range": [
+            11114,
+            11199,
+            11645,
+            11730,
+            137,
+            0,
+            137,
+            85
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 51,
+          "name": "successorId",
+          "range": [
+            11200,
+            11283,
+            11731,
+            11814,
+            138,
+            0,
+            138,
+            83
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 74,
+          "name": "seal",
+          "range": [
+            16711,
+            17189,
+            17555,
+            18033,
+            233,
+            0,
+            239,
+            1
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 126,
+          "name": "authenticated",
+          "range": [
+            31570,
+            32573,
+            33510,
+            34513,
+            403,
+            0,
+            412,
+            1
+          ],
+          "component": "Crypto/wire"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-02",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/app.js",
+          "functionId": 18,
+          "name": "renderEntry",
+          "range": [
+            2973,
+            3677,
+            3181,
+            4032,
+            29,
+            0,
+            36,
+            1
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 20,
+          "name": "open",
+          "range": [
+            3678,
+            4211,
+            4033,
+            4619,
+            37,
+            0,
+            43,
+            1
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 28,
+          "name": "trustedPreview",
+          "range": [
+            6247,
+            10621,
+            6977,
+            12080,
+            71,
+            0,
+            121,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 42,
+          "name": "launch",
+          "range": [
+            12194,
+            14466,
+            13941,
+            16326,
+            146,
+            0,
+            180,
+            1
+          ],
+          "component": "Sandbox/RPC"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 54,
+          "name": "exportDocument",
+          "range": [
+            17353,
+            18226,
+            19571,
+            20604,
+            207,
+            0,
+            222,
+            1
+          ],
+          "component": "Build/export"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 55,
+          "name": "save",
+          "range": [
+            18228,
+            18883,
+            20606,
+            21290,
+            224,
+            0,
+            228,
+            1
+          ],
+          "component": "Build/export"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 78,
+          "name": "open",
+          "range": [
+            25308,
+            25318,
+            28604,
+            28614,
+            306,
+            28,
+            306,
+            38
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 81,
+          "name": "save",
+          "range": [
+            25357,
+            25376,
+            28653,
+            28672,
+            306,
+            77,
+            306,
+            96
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/sandbox.js",
+          "functionId": 2,
+          "name": "request",
+          "range": [
+            382,
+            625,
+            504,
+            747,
+            4,
+            14,
+            4,
+            257
+          ],
+          "component": "Sandbox/RPC"
+        },
+        {
+          "path": "src/sandbox.js",
+          "functionId": 4,
+          "name": "read",
+          "range": [
+            657,
+            696,
+            779,
+            818,
+            5,
+            30,
+            5,
+            69
+          ],
+          "component": "Sandbox/RPC"
+        },
+        {
+          "path": "src/sandbox.js",
+          "functionId": 5,
+          "name": "patch",
+          "range": [
+            703,
+            744,
+            825,
+            866,
+            5,
+            76,
+            5,
+            117
+          ],
+          "component": "Sandbox/RPC"
+        },
+        {
+          "path": "src/sandbox.js",
+          "functionId": 6,
+          "name": "getHead",
+          "range": [
+            753,
+            778,
+            875,
+            900,
+            5,
+            126,
+            5,
+            151
+          ],
+          "component": "Sandbox/RPC"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-03",
+      "kind": "mixed",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-04",
+      "kind": "product-or-delivery",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-05",
+      "kind": "project",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-06",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 68,
+          "name": "message",
+          "range": [
+            15264,
+            15613,
+            16108,
+            16457,
+            211,
+            0,
+            217,
+            1
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 70,
+          "name": "header",
+          "range": [
+            15778,
+            16335,
+            16622,
+            17179,
+            219,
+            0,
+            224,
+            1
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 125,
+          "name": "eventApply",
+          "range": [
+            30808,
+            31569,
+            32748,
+            33509,
+            395,
+            0,
+            402,
+            1
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 128,
+          "name": "detached",
+          "range": [
+            33292,
+            37395,
+            35296,
+            39453,
+            417,
+            0,
+            461,
+            1
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 151,
+          "name": "genesis",
+          "range": [
+            42747,
+            42808,
+            44935,
+            44996,
+            504,
+            0,
+            504,
+            61
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 152,
+          "name": "preparePatch",
+          "range": [
+            42809,
+            42881,
+            44997,
+            45069,
+            505,
+            0,
+            505,
+            72
+          ],
+          "component": "Stage/commit/exact preview"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-07",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 145,
+          "name": "prepareInternal",
+          "range": [
+            39368,
+            42641,
+            41426,
+            44829,
+            469,
+            0,
+            502,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 221,
+          "name": "commitInternal",
+          "range": [
+            68465,
+            69082,
+            72003,
+            72668,
+            940,
+            0,
+            945,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 222,
+          "name": "publish",
+          "range": [
+            69083,
+            69347,
+            72669,
+            72933,
+            946,
+            0,
+            946,
+            264
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 223,
+          "name": "unpublish",
+          "range": [
+            69348,
+            69501,
+            72934,
+            73087,
+            947,
+            0,
+            947,
+            153
+          ],
+          "component": "Stage/commit/exact preview"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-08",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 104,
+          "name": "parts",
+          "range": [
+            21540,
+            22059,
+            22591,
+            23110,
+            281,
+            0,
+            281,
+            519
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 115,
+          "name": "patchModel",
+          "range": [
+            24656,
+            29882,
+            26154,
+            31739,
+            320,
+            0,
+            384,
+            1
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 127,
+          "name": "diagnose",
+          "range": [
+            32889,
+            33205,
+            34829,
+            35145,
+            415,
+            0,
+            415,
+            316
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 128,
+          "name": "detached",
+          "range": [
+            33292,
+            37395,
+            35296,
+            39453,
+            417,
+            0,
+            461,
+            1
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 224,
+          "name": "recover",
+          "range": [
+            69745,
+            71256,
+            73497,
+            75128,
+            951,
+            0,
+            963,
+            4
+          ],
+          "component": "Replay/proof"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-09",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/app.js",
+          "functionId": 20,
+          "name": "open",
+          "range": [
+            3678,
+            4211,
+            4033,
+            4619,
+            37,
+            0,
+            43,
+            1
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 50,
+          "name": "readStoreFromDocument",
+          "range": [
+            14618,
+            16510,
+            16478,
+            18692,
+            182,
+            0,
+            204,
+            1
+          ],
+          "component": "Build/export"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 78,
+          "name": "open",
+          "range": [
+            25308,
+            25318,
+            28604,
+            28614,
+            306,
+            28,
+            306,
+            38
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 107,
+          "name": "verifySelected",
+          "range": [
+            27238,
+            27441,
+            30655,
+            30858,
+            329,
+            0,
+            329,
+            203
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 126,
+          "name": "authenticated",
+          "range": [
+            31570,
+            32573,
+            33510,
+            34513,
+            403,
+            0,
+            412,
+            1
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 132,
+          "name": "verifyDatabase",
+          "range": [
+            37396,
+            37773,
+            39454,
+            39831,
+            462,
+            0,
+            462,
+            377
+          ],
+          "component": "Replay/proof"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-10",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 1,
+          "name": "ptr",
+          "range": [
+            10,
+            53,
+            10,
+            53,
+            1,
+            10,
+            1,
+            53
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 2,
+          "name": "norm",
+          "range": [
+            1253,
+            1303,
+            1548,
+            1598,
+            17,
+            18,
+            17,
+            68
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 3,
+          "name": "dateFromExcel",
+          "range": [
+            1332,
+            1410,
+            1627,
+            1705,
+            18,
+            27,
+            18,
+            105
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 4,
+          "name": "dateToExcel",
+          "range": [
+            1437,
+            1514,
+            1732,
+            1809,
+            19,
+            25,
+            19,
+            102
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 5,
+          "name": "idByLabel",
+          "range": [
+            1523,
+            1635,
+            1818,
+            1930,
+            20,
+            7,
+            20,
+            119
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 6,
+          "name": "<callback:(doc?.order||[]).find>",
+          "range": [
+            1582,
+            1626,
+            1877,
+            1921,
+            20,
+            66,
+            20,
+            110
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 7,
+          "name": "labelById",
+          "range": [
+            1659,
+            1710,
+            1954,
+            2007,
+            21,
+            23,
+            21,
+            74
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 8,
+          "name": "entityAlias",
+          "range": [
+            1737,
+            1861,
+            2034,
+            2158,
+            22,
+            25,
+            22,
+            149
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 9,
+          "name": "validateReferences",
+          "range": [
+            1870,
+            2498,
+            2167,
+            2807,
+            23,
+            7,
+            36,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 10,
+          "name": "parseMinor",
+          "range": [
+            2563,
+            3083,
+            2872,
+            3533,
+            39,
+            7,
+            48,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 11,
+          "name": "minorAmount",
+          "range": [
+            3091,
+            3376,
+            3541,
+            3882,
+            49,
+            7,
+            52,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 12,
+          "name": "validateMoneyRows",
+          "range": [
+            3384,
+            3613,
+            3890,
+            4169,
+            53,
+            7,
+            58,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 13,
+          "name": "formatMinor",
+          "range": [
+            3621,
+            3923,
+            4177,
+            4512,
+            59,
+            7,
+            64,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 14,
+          "name": "decimalMinor",
+          "range": [
+            4031,
+            4231,
+            4620,
+            4820,
+            66,
+            7,
+            69,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 15,
+          "name": "calculateLedger",
+          "range": [
+            4239,
+            4526,
+            4828,
+            5115,
+            70,
+            7,
+            75,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 16,
+          "name": "calculateReport",
+          "range": [
+            4626,
+            6634,
+            5215,
+            7369,
+            78,
+            7,
+            107,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 17,
+          "name": "<callback:(documents.entityTypes?.order||[]).find>",
+          "range": [
+            4949,
+            4995,
+            5560,
+            5606,
+            82,
+            61,
+            82,
+            107
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 18,
+          "name": "<callback:categoryIds.some>",
+          "range": [
+            5313,
+            5334,
+            5932,
+            5953,
+            85,
+            126,
+            85,
+            147
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 19,
+          "name": "<callback:categoryIds.map>",
+          "range": [
+            5423,
+            5468,
+            6080,
+            6125,
+            86,
+            28,
+            86,
+            73
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 20,
+          "name": "<callback:data.map>",
+          "range": [
+            5500,
+            5511,
+            6157,
+            6168,
+            87,
+            29,
+            87,
+            40
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 21,
+          "name": "add",
+          "range": [
+            5574,
+            5689,
+            6231,
+            6381,
+            88,
+            11,
+            88,
+            126
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 22,
+          "name": "describeTransaction",
+          "range": [
+            6642,
+            7000,
+            7377,
+            7735,
+            108,
+            7,
+            111,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 23,
+          "name": "main",
+          "range": [
+            7008,
+            30109,
+            7743,
+            32339,
+            112,
+            7,
+            320,
+            1
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 24,
+          "name": "$",
+          "range": [
+            11050,
+            11081,
+            11848,
+            11879,
+            142,
+            9,
+            142,
+            40
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 25,
+          "name": "<callback:SOURCE_CATALOGS.map>",
+          "range": [
+            11162,
+            11171,
+            11960,
+            11969,
+            143,
+            79,
+            143,
+            88
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 26,
+          "name": "<callback:catalogList.some>",
+          "range": [
+            11374,
+            11389,
+            12172,
+            12187,
+            144,
+            125,
+            144,
+            140
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 27,
+          "name": "el",
+          "range": [
+            12029,
+            12176,
+            12858,
+            13005,
+            150,
+            10,
+            150,
+            157
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 28,
+          "name": "btn",
+          "range": [
+            12189,
+            12349,
+            13018,
+            13178,
+            151,
+            11,
+            151,
+            171
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 29,
+          "name": "<callback:b.addEventListener>",
+          "range": [
+            12278,
+            12337,
+            13107,
+            13166,
+            151,
+            100,
+            151,
+            159
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 30,
+          "name": "<callback:Promise.resolve(fn()).catch>",
+          "range": [
+            12310,
+            12336,
+            13139,
+            13165,
+            151,
+            132,
+            151,
+            158
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 31,
+          "name": "line",
+          "range": [
+            12363,
+            12438,
+            13192,
+            13267,
+            152,
+            12,
+            152,
+            87
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 32,
+          "name": "dropdown",
+          "range": [
+            12441,
+            12714,
+            13270,
+            13543,
+            153,
+            1,
+            153,
+            274
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 33,
+          "name": "<callback:s.addEventListener>",
+          "range": [
+            12681,
+            12702,
+            13510,
+            13531,
+            153,
+            241,
+            153,
+            262
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 34,
+          "name": "choose",
+          "range": [
+            12716,
+            12931,
+            13545,
+            13760,
+            154,
+            1,
+            154,
+            216
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 35,
+          "name": "<callback:s.addEventListener>",
+          "range": [
+            12898,
+            12919,
+            13727,
+            13748,
+            154,
+            183,
+            154,
+            204
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 36,
+          "name": "td",
+          "range": [
+            12942,
+            13001,
+            13771,
+            13830,
+            155,
+            10,
+            155,
+            69
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 37,
+          "name": "th",
+          "range": [
+            13011,
+            13070,
+            13840,
+            13899,
+            155,
+            79,
+            155,
+            138
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 38,
+          "name": "message",
+          "range": [
+            13113,
+            13201,
+            13942,
+            14030,
+            157,
+            15,
+            157,
+            103
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 39,
+          "name": "bindWriteAction",
+          "range": [
+            13452,
+            14102,
+            14281,
+            14931,
+            161,
+            1,
+            174,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 40,
+          "name": "<callback:button.addEventListener>",
+          "range": [
+            13672,
+            13927,
+            14501,
+            14756,
+            164,
+            34,
+            170,
+            3
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 41,
+          "name": "<callback:panel.addEventListener>",
+          "range": [
+            13965,
+            14097,
+            14794,
+            14926,
+            171,
+            35,
+            173,
+            3
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 42,
+          "name": "timeRange",
+          "range": [
+            14121,
+            14209,
+            14950,
+            15047,
+            176,
+            17,
+            176,
+            105
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 43,
+          "name": "renderTabs",
+          "range": [
+            14212,
+            14458,
+            15050,
+            15317,
+            177,
+            1,
+            177,
+            247
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 44,
+          "name": "<callback:REPORTS.map>",
+          "range": [
+            14328,
+            14336,
+            15176,
+            15184,
+            177,
+            117,
+            177,
+            125
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 45,
+          "name": "<callback:btn>",
+          "range": [
+            14378,
+            14431,
+            15237,
+            15290,
+            177,
+            167,
+            177,
+            220
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 46,
+          "name": "controlPeriod",
+          "range": [
+            14460,
+            14926,
+            15319,
+            15813,
+            178,
+            1,
+            181,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 47,
+          "name": "<callback:choose>",
+          "range": [
+            14600,
+            14621,
+            15484,
+            15505,
+            178,
+            141,
+            178,
+            162
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 48,
+          "name": "<anonymous>",
+          "range": [
+            14669,
+            14678,
+            15554,
+            15563,
+            179,
+            43,
+            179,
+            52
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 49,
+          "name": "<anonymous>",
+          "range": [
+            14689,
+            14696,
+            15576,
+            15583,
+            179,
+            63,
+            179,
+            70
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 50,
+          "name": "<callback:inp.addEventListener>",
+          "range": [
+            14799,
+            14863,
+            15686,
+            15750,
+            179,
+            173,
+            179,
+            237
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 51,
+          "name": "renderMetrics",
+          "range": [
+            14928,
+            15294,
+            15815,
+            16216,
+            182,
+            1,
+            182,
+            367
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 52,
+          "name": "visibleTransaction",
+          "range": [
+            15296,
+            15472,
+            16218,
+            16394,
+            183,
+            1,
+            183,
+            177
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 53,
+          "name": "transactionForm",
+          "range": [
+            15474,
+            18455,
+            16396,
+            19602,
+            184,
+            1,
+            208,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 54,
+          "name": "input",
+          "range": [
+            15687,
+            15873,
+            16627,
+            16813,
+            185,
+            14,
+            185,
+            200
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 55,
+          "name": "selectField",
+          "range": [
+            16002,
+            16159,
+            16953,
+            17110,
+            187,
+            20,
+            187,
+            177
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 56,
+          "name": "<anonymous>",
+          "range": [
+            16067,
+            16073,
+            17018,
+            17024,
+            187,
+            85,
+            187,
+            91
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 57,
+          "name": "toAlias",
+          "range": [
+            16286,
+            16320,
+            17254,
+            17288,
+            189,
+            16,
+            189,
+            50
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 58,
+          "name": "fromAlias",
+          "range": [
+            16663,
+            16699,
+            17671,
+            17707,
+            193,
+            18,
+            193,
+            54
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 59,
+          "name": "reloadEntity",
+          "range": [
+            16797,
+            16996,
+            17813,
+            18012,
+            195,
+            2,
+            195,
+            201
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 60,
+          "name": "<callback:dropdown>",
+          "range": [
+            16894,
+            16900,
+            17910,
+            17916,
+            195,
+            99,
+            195,
+            105
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 61,
+          "name": "<callback:toType.addEventListener>",
+          "range": [
+            17032,
+            17069,
+            18048,
+            18085,
+            196,
+            35,
+            196,
+            72
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 62,
+          "name": "<callback:fromType.addEventListener>",
+          "range": [
+            17106,
+            17142,
+            18122,
+            18158,
+            196,
+            109,
+            196,
+            145
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 63,
+          "name": "<callback:btn>",
+          "range": [
+            17575,
+            17607,
+            18671,
+            18703,
+            199,
+            187,
+            199,
+            219
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 64,
+          "name": "<callback:bindWriteAction>",
+          "range": [
+            17667,
+            18406,
+            18763,
+            19553,
+            200,
+            30,
+            207,
+            3
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 65,
+          "name": "<callback:tx.rows.map>",
+          "range": [
+            17823,
+            17840,
+            18919,
+            18936,
+            204,
+            57,
+            204,
+            74
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 66,
+          "name": "renderTransactions",
+          "range": [
+            18457,
+            19919,
+            19604,
+            21145,
+            209,
+            1,
+            219,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 67,
+          "name": "<callback:q.addEventListener>",
+          "range": [
+            18674,
+            18704,
+            19838,
+            19868,
+            209,
+            218,
+            209,
+            248
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 68,
+          "name": "<callback:btn>",
+          "range": [
+            18791,
+            18829,
+            19976,
+            20014,
+            210,
+            64,
+            210,
+            102
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 69,
+          "name": "<callback:tx.rows.filter>",
+          "range": [
+            18982,
+            19171,
+            20167,
+            20356,
+            212,
+            32,
+            212,
+            221
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 70,
+          "name": "<callback:visibleTransaction(r).forEach>",
+          "range": [
+            19657,
+            19691,
+            20846,
+            20880,
+            217,
+            75,
+            217,
+            109
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 71,
+          "name": "renderHistogram",
+          "range": [
+            19921,
+            21935,
+            21147,
+            23255,
+            220,
+            1,
+            242,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 72,
+          "name": "ns",
+          "range": [
+            20442,
+            20653,
+            21718,
+            21929,
+            226,
+            11,
+            226,
+            222
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 73,
+          "name": "pixels",
+          "range": [
+            20823,
+            20863,
+            22099,
+            22139,
+            229,
+            33,
+            229,
+            73
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 74,
+          "name": "<callback:rows.forEach>",
+          "range": [
+            20987,
+            21691,
+            22263,
+            22967,
+            231,
+            15,
+            238,
+            3
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 75,
+          "name": "renderReport",
+          "range": [
+            21937,
+            23558,
+            23257,
+            25054,
+            243,
+            1,
+            251,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 76,
+          "name": "<callback:dropdown>",
+          "range": [
+            22137,
+            22174,
+            23464,
+            23501,
+            243,
+            201,
+            243,
+            238
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 77,
+          "name": "selectDictionaryForm",
+          "range": [
+            23560,
+            25054,
+            25056,
+            26769,
+            252,
+            1,
+            267,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 78,
+          "name": "<callback:btn>",
+          "range": [
+            24243,
+            24272,
+            25829,
+            25858,
+            257,
+            201,
+            257,
+            230
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 79,
+          "name": "<callback:bindWriteAction>",
+          "range": [
+            24330,
+            25023,
+            25916,
+            26738,
+            258,
+            28,
+            265,
+            3
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 80,
+          "name": "dictionaryRowForm",
+          "range": [
+            25056,
+            27959,
+            26771,
+            30002,
+            268,
+            1,
+            299,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 81,
+          "name": "<callback:catalogList.filter>",
+          "range": [
+            25843,
+            25914,
+            27646,
+            27717,
+            275,
+            49,
+            275,
+            120
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 82,
+          "name": "<callback:btn>",
+          "range": [
+            26362,
+            26406,
+            28225,
+            28269,
+            278,
+            223,
+            278,
+            267
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 83,
+          "name": "<callback:bindWriteAction>",
+          "range": [
+            26464,
+            27928,
+            28327,
+            29971,
+            279,
+            28,
+            297,
+            3
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 84,
+          "name": "<callback:document.order.some>",
+          "range": [
+            26590,
+            26651,
+            28478,
+            28539,
+            281,
+            26,
+            281,
+            87
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 85,
+          "name": "path",
+          "range": [
+            26993,
+            27052,
+            29003,
+            29062,
+            284,
+            50,
+            284,
+            109
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 86,
+          "name": "<callback:ops.map>",
+          "range": [
+            27625,
+            27740,
+            29635,
+            29750,
+            295,
+            26,
+            295,
+            141
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 87,
+          "name": "renderDictionaries",
+          "range": [
+            27961,
+            29585,
+            30004,
+            31717,
+            300,
+            1,
+            314,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 88,
+          "name": "<callback:btn>",
+          "range": [
+            28104,
+            28168,
+            30147,
+            30211,
+            301,
+            108,
+            301,
+            172
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 89,
+          "name": "<callback:btn>",
+          "range": [
+            28318,
+            28407,
+            30371,
+            30460,
+            302,
+            90,
+            302,
+            179
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 90,
+          "name": "<callback:btn>",
+          "range": [
+            28458,
+            28537,
+            30517,
+            30596,
+            303,
+            37,
+            303,
+            116
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 91,
+          "name": "<callback:(row.extra||[]).filter>",
+          "range": [
+            29330,
+            29349,
+            31453,
+            31472,
+            311,
+            127,
+            311,
+            146
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 92,
+          "name": "<callback:btn>",
+          "range": [
+            29428,
+            29472,
+            31560,
+            31604,
+            312,
+            55,
+            312,
+            99
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 93,
+          "name": "render",
+          "range": [
+            29588,
+            30006,
+            31720,
+            32181,
+            316,
+            1,
+            318,
+            2
+          ],
+          "component": "Cash example (shared/other)"
+        },
+        {
+          "path": "examples/cash/cash-entry.js",
+          "functionId": 94,
+          "name": "<callback:REPORTS.find>",
+          "range": [
+            29986,
+            30000,
+            32161,
+            32175,
+            317,
+            205,
+            317,
+            219
+          ],
+          "component": "Cash example (shared/other)"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-11",
+      "kind": "product-or-delivery",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-12",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/app.js",
+          "functionId": 11,
+          "name": "needHead",
+          "range": [
+            1738,
+            1842,
+            1836,
+            1957,
+            18,
+            0,
+            18,
+            104
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 16,
+          "name": "fragment",
+          "range": [
+            2671,
+            2836,
+            2866,
+            3044,
+            27,
+            0,
+            27,
+            165
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 17,
+          "name": "syncUrl",
+          "range": [
+            2837,
+            2972,
+            3045,
+            3180,
+            28,
+            0,
+            28,
+            135
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 41,
+          "name": "packHead",
+          "range": [
+            10102,
+            10239,
+            10611,
+            10748,
+            127,
+            0,
+            127,
+            137
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 42,
+          "name": "validHead",
+          "range": [
+            10240,
+            10336,
+            10749,
+            10845,
+            128,
+            0,
+            128,
+            96
+          ],
+          "component": "Crypto/wire"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 44,
+          "name": "decodeHead",
+          "range": [
+            10389,
+            10511,
+            10898,
+            11020,
+            130,
+            0,
+            130,
+            122
+          ],
+          "component": "Crypto/wire"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-13",
+      "kind": "project",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-14",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 1,
+          "name": "units",
+          "range": [
+            867,
+            888,
+            907,
+            928,
+            6,
+            12,
+            6,
+            33
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 2,
+          "name": "spend",
+          "range": [
+            956,
+            1103,
+            1050,
+            1197,
+            8,
+            0,
+            8,
+            147
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 3,
+          "name": "temporary",
+          "range": [
+            1104,
+            1270,
+            1198,
+            1364,
+            9,
+            0,
+            9,
+            166
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 13,
+          "name": "resource",
+          "range": [
+            2022,
+            2089,
+            2154,
+            2221,
+            18,
+            0,
+            18,
+            67
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 14,
+          "name": "sizeCheck",
+          "range": [
+            2195,
+            2416,
+            2410,
+            2631,
+            20,
+            0,
+            20,
+            221
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 16,
+          "name": "measureJson",
+          "range": [
+            3209,
+            4755,
+            3533,
+            5079,
+            39,
+            0,
+            56,
+            1
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 76,
+          "name": "exclusive",
+          "range": [
+            17679,
+            17971,
+            18681,
+            18973,
+            247,
+            0,
+            251,
+            1
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 79,
+          "name": "proofReservation",
+          "range": [
+            17972,
+            18053,
+            18974,
+            19055,
+            252,
+            0,
+            252,
+            81
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 81,
+          "name": "ticketCheck",
+          "range": [
+            18241,
+            18373,
+            19243,
+            19375,
+            254,
+            0,
+            254,
+            132
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 123,
+          "name": "counts",
+          "range": [
+            30258,
+            30726,
+            32198,
+            32666,
+            389,
+            0,
+            393,
+            1
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 145,
+          "name": "prepareInternal",
+          "range": [
+            39368,
+            42641,
+            41426,
+            44829,
+            469,
+            0,
+            502,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 221,
+          "name": "commitInternal",
+          "range": [
+            68465,
+            69082,
+            72003,
+            72668,
+            940,
+            0,
+            945,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-15",
+      "kind": "project",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-16",
+      "kind": "product-or-delivery",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-17",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 20,
+          "name": "assertJson",
+          "range": [
+            4756,
+            4795,
+            5080,
+            5119,
+            57,
+            0,
+            57,
+            39
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 23,
+          "name": "classify",
+          "range": [
+            5000,
+            6009,
+            5324,
+            6333,
+            60,
+            0,
+            82,
+            1
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 26,
+          "name": "validNumber",
+          "range": [
+            6010,
+            6149,
+            6334,
+            6473,
+            83,
+            0,
+            83,
+            139
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 29,
+          "name": "strictText",
+          "range": [
+            7151,
+            8887,
+            7660,
+            9396,
+            95,
+            0,
+            118,
+            1
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 33,
+          "name": "strictBytes",
+          "range": [
+            8945,
+            9176,
+            9454,
+            9685,
+            120,
+            0,
+            120,
+            231
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-18",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 125,
+          "name": "eventApply",
+          "range": [
+            30808,
+            31569,
+            32748,
+            33509,
+            395,
+            0,
+            402,
+            1
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 128,
+          "name": "detached",
+          "range": [
+            33292,
+            37395,
+            35296,
+            39453,
+            417,
+            0,
+            461,
+            1
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 132,
+          "name": "verifyDatabase",
+          "range": [
+            37396,
+            37773,
+            39454,
+            39831,
+            462,
+            0,
+            462,
+            377
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 135,
+          "name": "openDatabase",
+          "range": [
+            37774,
+            38072,
+            39832,
+            40130,
+            463,
+            0,
+            463,
+            298
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 138,
+          "name": "currentProof",
+          "range": [
+            38073,
+            38239,
+            40131,
+            40297,
+            464,
+            0,
+            464,
+            166
+          ],
+          "component": "Replay/proof"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-19",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 60,
+          "name": "dictionaryDelta",
+          "range": [
+            12276,
+            12867,
+            12910,
+            13595,
+            155,
+            0,
+            166,
+            1
+          ],
+          "component": "Codec/LZ/FIFO"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 61,
+          "name": "applyDelta",
+          "range": [
+            12868,
+            13003,
+            13596,
+            13731,
+            167,
+            0,
+            167,
+            135
+          ],
+          "component": "Codec/LZ/FIFO"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 62,
+          "name": "compress",
+          "range": [
+            13004,
+            14464,
+            13732,
+            15234,
+            168,
+            0,
+            195,
+            1
+          ],
+          "component": "Codec/LZ/FIFO"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 67,
+          "name": "decompress",
+          "range": [
+            14554,
+            15232,
+            15398,
+            16076,
+            197,
+            0,
+            209,
+            1
+          ],
+          "component": "Codec/LZ/FIFO"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-20",
+      "kind": "mixed",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-21",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 145,
+          "name": "prepareInternal",
+          "range": [
+            39368,
+            42641,
+            41426,
+            44829,
+            469,
+            0,
+            502,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 154,
+          "name": "previewInfo",
+          "range": [
+            43276,
+            43829,
+            45558,
+            46111,
+            513,
+            0,
+            516,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 156,
+          "name": "previewOperation",
+          "range": [
+            44000,
+            44383,
+            46282,
+            46665,
+            518,
+            0,
+            521,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 166,
+          "name": "previewText",
+          "range": [
+            46257,
+            47221,
+            48786,
+            49750,
+            574,
+            0,
+            589,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 219,
+          "name": "cancel",
+          "range": [
+            68181,
+            68382,
+            71719,
+            71920,
+            938,
+            0,
+            938,
+            201
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 221,
+          "name": "commitInternal",
+          "range": [
+            68465,
+            69082,
+            72003,
+            72668,
+            940,
+            0,
+            945,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 28,
+          "name": "trustedPreview",
+          "range": [
+            6247,
+            10621,
+            6977,
+            12080,
+            71,
+            0,
+            121,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 40,
+          "name": "edit",
+          "range": [
+            10622,
+            11655,
+            12081,
+            13338,
+            122,
+            0,
+            138,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-22",
+      "kind": "project",
+      "candidateLinks": [],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": true
+    },
+    {
+      "id": "HDBMS-23",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/app.js",
+          "functionId": 85,
+          "name": "openEditor",
+          "range": [
+            25426,
+            25697,
+            28722,
+            29050,
+            308,
+            0,
+            315,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 12,
+          "name": "reset",
+          "range": [
+            2154,
+            2285,
+            2219,
+            2350,
+            16,
+            1,
+            16,
+            132
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 15,
+          "name": "close",
+          "range": [
+            2529,
+            2612,
+            2646,
+            2729,
+            19,
+            1,
+            19,
+            84
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 71,
+          "name": "open",
+          "range": [
+            14486,
+            14666,
+            15388,
+            15568,
+            194,
+            1,
+            197,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-24",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/json-editor.js",
+          "functionId": 29,
+          "name": "drawProperties",
+          "range": [
+            5628,
+            7752,
+            5847,
+            8285,
+            66,
+            1,
+            86,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 53,
+          "name": "drawTree",
+          "range": [
+            11256,
+            11770,
+            12023,
+            12551,
+            145,
+            1,
+            157,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 57,
+          "name": "drawDocuments",
+          "range": [
+            11772,
+            12182,
+            12553,
+            12977,
+            158,
+            1,
+            165,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 60,
+          "name": "draw",
+          "range": [
+            12184,
+            12281,
+            12979,
+            13076,
+            166,
+            1,
+            166,
+            98
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-25",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 184,
+          "name": "beginView",
+          "range": [
+            54175,
+            54724,
+            57342,
+            57891,
+            707,
+            0,
+            714,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 186,
+          "name": "editorNode",
+          "range": [
+            55072,
+            55325,
+            58239,
+            58492,
+            720,
+            0,
+            724,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 187,
+          "name": "viewNode",
+          "range": [
+            55326,
+            55554,
+            58493,
+            58721,
+            725,
+            0,
+            729,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 192,
+          "name": "nodeInfo",
+          "range": [
+            56568,
+            56996,
+            59788,
+            60216,
+            754,
+            0,
+            760,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 193,
+          "name": "children",
+          "range": [
+            56997,
+            57891,
+            60217,
+            61111,
+            761,
+            0,
+            772,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 194,
+          "name": "resolvePointer",
+          "range": [
+            57892,
+            58816,
+            61112,
+            62084,
+            773,
+            0,
+            785,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 197,
+          "name": "nodePointer",
+          "range": [
+            59020,
+            59591,
+            62288,
+            62898,
+            787,
+            0,
+            805,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 199,
+          "name": "viewTextPage",
+          "range": [
+            59592,
+            60121,
+            62899,
+            63428,
+            806,
+            0,
+            814,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-26",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 172,
+          "name": "discardDraft",
+          "range": [
+            49586,
+            49779,
+            52445,
+            52638,
+            632,
+            0,
+            635,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 178,
+          "name": "beginDraft",
+          "range": [
+            50959,
+            51545,
+            53818,
+            54404,
+            661,
+            0,
+            668,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 179,
+          "name": "draftInfo",
+          "range": [
+            51546,
+            51734,
+            54405,
+            54593,
+            669,
+            0,
+            672,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 181,
+          "name": "appendDraft",
+          "range": [
+            52239,
+            54004,
+            55262,
+            57171,
+            677,
+            0,
+            702,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 183,
+          "name": "takeDraft",
+          "range": [
+            54005,
+            54174,
+            57172,
+            57341,
+            703,
+            0,
+            706,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-27",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 80,
+          "name": "invalidate",
+          "range": [
+            18054,
+            18240,
+            19056,
+            19242,
+            253,
+            0,
+            253,
+            186
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 81,
+          "name": "ticketCheck",
+          "range": [
+            18241,
+            18373,
+            19243,
+            19375,
+            254,
+            0,
+            254,
+            132
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 175,
+          "name": "editorCurrent",
+          "range": [
+            50240,
+            50513,
+            53099,
+            53372,
+            646,
+            0,
+            652,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 183,
+          "name": "takeDraft",
+          "range": [
+            54005,
+            54174,
+            57172,
+            57341,
+            703,
+            0,
+            706,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 74,
+          "name": "apply",
+          "range": [
+            14866,
+            15274,
+            15838,
+            16301,
+            199,
+            1,
+            203,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 73,
+          "name": "applyFromEditor",
+          "range": [
+            24695,
+            24943,
+            27971,
+            28239,
+            298,
+            0,
+            301,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-28",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 29,
+          "name": "strictText",
+          "range": [
+            7151,
+            8887,
+            7660,
+            9396,
+            95,
+            0,
+            118,
+            1
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 33,
+          "name": "strictBytes",
+          "range": [
+            8945,
+            9176,
+            9454,
+            9685,
+            120,
+            0,
+            120,
+            231
+          ],
+          "component": "JSON/N0/Pointer/Patch"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 201,
+          "name": "viewReadText",
+          "range": [
+            60205,
+            60952,
+            63512,
+            64259,
+            816,
+            0,
+            824,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 25,
+          "name": "exactText",
+          "range": [
+            5017,
+            5626,
+            5191,
+            5845,
+            58,
+            1,
+            65,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 38,
+          "name": "editText",
+          "range": [
+            7754,
+            8703,
+            8287,
+            9297,
+            87,
+            1,
+            99,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 42,
+          "name": "appendValue",
+          "range": [
+            8705,
+            8884,
+            9299,
+            9478,
+            100,
+            1,
+            103,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 71,
+          "name": "exportValue",
+          "range": [
+            24355,
+            24694,
+            27631,
+            27970,
+            295,
+            0,
+            297,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 83,
+          "name": "exportValue",
+          "range": [
+            25389,
+            25421,
+            28685,
+            28717,
+            306,
+            109,
+            306,
+            141
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-29",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 202,
+          "name": "clearSearch",
+          "range": [
+            61102,
+            61254,
+            64506,
+            64658,
+            829,
+            0,
+            831,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 203,
+          "name": "cancelRead",
+          "range": [
+            61255,
+            61520,
+            64659,
+            64924,
+            832,
+            0,
+            837,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 205,
+          "name": "searchView",
+          "range": [
+            61614,
+            64318,
+            65018,
+            67767,
+            839,
+            0,
+            883,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 51,
+          "name": "leaveSearch",
+          "range": [
+            10816,
+            10927,
+            11571,
+            11694,
+            132,
+            1,
+            134,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 75,
+          "name": "search",
+          "range": [
+            15276,
+            16140,
+            16303,
+            17319,
+            204,
+            1,
+            211,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-30",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 128,
+          "name": "detached",
+          "range": [
+            33292,
+            37395,
+            35296,
+            39453,
+            417,
+            0,
+            461,
+            1
+          ],
+          "component": "Replay/proof"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 208,
+          "name": "historyOpen",
+          "range": [
+            64533,
+            65243,
+            67982,
+            68692,
+            888,
+            0,
+            897,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 211,
+          "name": "historyPage",
+          "range": [
+            65244,
+            65673,
+            68693,
+            69122,
+            898,
+            0,
+            903,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 213,
+          "name": "historyEvent",
+          "range": [
+            65674,
+            66894,
+            69123,
+            70432,
+            904,
+            0,
+            916,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 61,
+          "name": "historyMode",
+          "range": [
+            12283,
+            12942,
+            13078,
+            13737,
+            167,
+            1,
+            173,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 63,
+          "name": "selectEvent",
+          "range": [
+            12944,
+            13564,
+            13739,
+            14393,
+            174,
+            1,
+            179,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 65,
+          "name": "drawEvents",
+          "range": [
+            13566,
+            14151,
+            14395,
+            15014,
+            180,
+            1,
+            187,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-31",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 142,
+          "name": "debugDatabase",
+          "range": [
+            38829,
+            39367,
+            40887,
+            41425,
+            468,
+            0,
+            468,
+            538
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 216,
+          "name": "beginDiagnostic",
+          "range": [
+            66895,
+            67450,
+            70433,
+            70988,
+            917,
+            0,
+            925,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/json-editor.js",
+          "functionId": 70,
+          "name": "switchMode",
+          "range": [
+            14153,
+            14484,
+            15016,
+            15386,
+            188,
+            1,
+            193,
+            2
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-32",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 151,
+          "name": "genesis",
+          "range": [
+            42747,
+            42808,
+            44935,
+            44996,
+            504,
+            0,
+            504,
+            61
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 41,
+          "name": "create",
+          "range": [
+            11656,
+            12193,
+            13339,
+            13940,
+            139,
+            0,
+            145,
+            1
+          ],
+          "component": "Stage/commit/exact preview"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 79,
+          "name": "create",
+          "range": [
+            25326,
+            25351,
+            28622,
+            28647,
+            306,
+            46,
+            306,
+            71
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-33",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 217,
+          "name": "entryInfo",
+          "range": [
+            67451,
+            67683,
+            70989,
+            71221,
+            926,
+            0,
+            929,
+            1
+          ],
+          "component": "Sandbox/RPC"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 218,
+          "name": "entryLaunch",
+          "range": [
+            67684,
+            68179,
+            71222,
+            71717,
+            930,
+            0,
+            936,
+            1
+          ],
+          "component": "Sandbox/RPC"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 14,
+          "name": "stopApp",
+          "range": [
+            2172,
+            2388,
+            2334,
+            2550,
+            21,
+            0,
+            25,
+            1
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 18,
+          "name": "renderEntry",
+          "range": [
+            2973,
+            3677,
+            3181,
+            4032,
+            29,
+            0,
+            36,
+            1
+          ],
+          "component": "System shell"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 42,
+          "name": "launch",
+          "range": [
+            12194,
+            14466,
+            13941,
+            16326,
+            146,
+            0,
+            180,
+            1
+          ],
+          "component": "Sandbox/RPC"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-34",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/app.js",
+          "functionId": 42,
+          "name": "launch",
+          "range": [
+            12194,
+            14466,
+            13941,
+            16326,
+            146,
+            0,
+            180,
+            1
+          ],
+          "component": "Sandbox/RPC"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 50,
+          "name": "readStoreFromDocument",
+          "range": [
+            14618,
+            16510,
+            16478,
+            18692,
+            182,
+            0,
+            204,
+            1
+          ],
+          "component": "Build/export"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 54,
+          "name": "exportDocument",
+          "range": [
+            17353,
+            18226,
+            19571,
+            20604,
+            207,
+            0,
+            222,
+            1
+          ],
+          "component": "Build/export"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 55,
+          "name": "save",
+          "range": [
+            18228,
+            18883,
+            20606,
+            21290,
+            224,
+            0,
+            228,
+            1
+          ],
+          "component": "Build/export"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 81,
+          "name": "save",
+          "range": [
+            25357,
+            25376,
+            28653,
+            28672,
+            306,
+            77,
+            306,
+            96
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/sandbox.js",
+          "functionId": 2,
+          "name": "request",
+          "range": [
+            382,
+            625,
+            504,
+            747,
+            4,
+            14,
+            4,
+            257
+          ],
+          "component": "Sandbox/RPC"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-35",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 171,
+          "name": "endView",
+          "range": [
+            49397,
+            49585,
+            52256,
+            52444,
+            628,
+            0,
+            631,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 173,
+          "name": "closeEditorLeases",
+          "range": [
+            49780,
+            49990,
+            52639,
+            52849,
+            636,
+            0,
+            641,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 174,
+          "name": "editorIdle",
+          "range": [
+            49991,
+            50239,
+            52850,
+            53098,
+            642,
+            0,
+            645,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 177,
+          "name": "draftReserve",
+          "range": [
+            50712,
+            50958,
+            53571,
+            53817,
+            657,
+            0,
+            660,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 188,
+          "name": "releaseNode",
+          "range": [
+            55555,
+            55797,
+            58722,
+            58964,
+            730,
+            0,
+            735,
+            1
+          ],
+          "component": "JSON editor/draft/history/debug"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 196,
+          "name": "editorRetained",
+          "range": [
+            58817,
+            59019,
+            62085,
+            62287,
+            786,
+            0,
+            786,
+            202
+          ],
+          "component": "JSON editor/draft/history/debug"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-36",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 229,
+          "name": "prepareCompact",
+          "range": [
+            71532,
+            74135,
+            75404,
+            78007,
+            970,
+            0,
+            1006,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 234,
+          "name": "compactExport",
+          "range": [
+            74208,
+            74958,
+            78080,
+            78830,
+            1008,
+            0,
+            1017,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 235,
+          "name": "finishCompact",
+          "range": [
+            74959,
+            75210,
+            78831,
+            79082,
+            1018,
+            0,
+            1021,
+            1
+          ],
+          "component": "Compaction"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-37",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 228,
+          "name": "compactCurrent",
+          "range": [
+            71344,
+            71531,
+            75216,
+            75403,
+            966,
+            0,
+            969,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 229,
+          "name": "prepareCompact",
+          "range": [
+            71532,
+            74135,
+            75404,
+            78007,
+            970,
+            0,
+            1006,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 236,
+          "name": "cancelCompact",
+          "range": [
+            75211,
+            75347,
+            79083,
+            79219,
+            1022,
+            0,
+            1025,
+            1
+          ],
+          "component": "Compaction"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-38",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 228,
+          "name": "compactCurrent",
+          "range": [
+            71344,
+            71531,
+            75216,
+            75403,
+            966,
+            0,
+            969,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 229,
+          "name": "prepareCompact",
+          "range": [
+            71532,
+            74135,
+            75404,
+            78007,
+            970,
+            0,
+            1006,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 235,
+          "name": "finishCompact",
+          "range": [
+            74959,
+            75210,
+            78831,
+            79082,
+            1018,
+            0,
+            1021,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 236,
+          "name": "cancelCompact",
+          "range": [
+            75211,
+            75347,
+            79083,
+            79219,
+            1022,
+            0,
+            1025,
+            1
+          ],
+          "component": "Compaction"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-39",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 233,
+          "name": "compactInfo",
+          "range": [
+            74136,
+            74207,
+            78008,
+            78079,
+            1007,
+            0,
+            1007,
+            71
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 234,
+          "name": "compactExport",
+          "range": [
+            74208,
+            74958,
+            78080,
+            78830,
+            1008,
+            0,
+            1017,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 58,
+          "name": "compactCopy",
+          "range": [
+            18952,
+            23683,
+            21359,
+            26959,
+            231,
+            0,
+            284,
+            1
+          ],
+          "component": "Compaction"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-40",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 234,
+          "name": "compactExport",
+          "range": [
+            74208,
+            74958,
+            78080,
+            78830,
+            1008,
+            0,
+            1017,
+            1
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 57,
+          "name": "abortCompact",
+          "range": [
+            18885,
+            18951,
+            21292,
+            21358,
+            230,
+            0,
+            230,
+            66
+          ],
+          "component": "Compaction"
+        },
+        {
+          "path": "src/app.js",
+          "functionId": 58,
+          "name": "compactCopy",
+          "range": [
+            18952,
+            23683,
+            21359,
+            26959,
+            231,
+            0,
+            284,
+            1
+          ],
+          "component": "Compaction"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    },
+    {
+      "id": "HDBMS-41",
+      "kind": "product-or-delivery",
+      "candidateLinks": [
+        {
+          "path": "src/core.js",
+          "functionId": 3,
+          "name": "temporary",
+          "range": [
+            1104,
+            1270,
+            1198,
+            1364,
+            9,
+            0,
+            9,
+            166
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 75,
+          "name": "compactIdle",
+          "range": [
+            17552,
+            17678,
+            18554,
+            18680,
+            246,
+            0,
+            246,
+            126
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 76,
+          "name": "exclusive",
+          "range": [
+            17679,
+            17971,
+            18681,
+            18973,
+            247,
+            0,
+            251,
+            1
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 79,
+          "name": "proofReservation",
+          "range": [
+            17972,
+            18053,
+            18974,
+            19055,
+            252,
+            0,
+            252,
+            81
+          ],
+          "component": "Resource admission"
+        },
+        {
+          "path": "src/core.js",
+          "functionId": 229,
+          "name": "prepareCompact",
+          "range": [
+            71532,
+            74135,
+            75404,
+            78007,
+            970,
+            0,
+            1006,
+            1
+          ],
+          "component": "Compaction"
+        }
+      ],
+      "verification": "candidate implementation mapping, not proof of normative compliance",
+      "unmapped": false
+    }
+  ]
+}
