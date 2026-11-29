@@ -35,3 +35,5 @@ relations:
     target: {kind: artifact, path: 'tests/browser_editor60.py'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/browser_editor60_wide.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_faults.py'}

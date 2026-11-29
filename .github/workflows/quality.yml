@@ -71,6 +71,8 @@ jobs:
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" HDBMS_EDITOR_SCREENSHOTS="$RUNNER_TEMP/editor60-screenshots" .venv/bin/python tests/browser_editor60.py
       - name: Wide-root collapsed open and bounded renderer A04
         run: .venv/bin/python tests/browser_editor60_wide.py
+      - name: Native editor cancellation, diagnostic and entry errors
+        run: .venv/bin/python tests/browser_editor60_faults.py
       - name: Upload editor screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
