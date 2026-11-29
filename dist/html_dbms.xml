@@ -39,6 +39,8 @@ input{min-width:0}
 .diagnostic{white-space:pre-wrap; overflow:auto; max-height:55vh; padding:12px; background:#07111c; color:#c4e1e8; border-radius:6px; font:12px/1.45 ui-monospace,Consolas,monospace}
 .pane h2{font-size:15px; margin:0 0 9px}
 .pane p{margin:8px 0}
+#compact-preview p{overflow-wrap:anywhere}
+#compact-preview button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .pane .row{margin:8px 0}
 .pane label{font-size:12px; color:#adc4d9}
 .pane label input{font:12px ui-monospace,Consolas,monospace; width:290px; max-width:85vw}
@@ -75,7 +77,7 @@ details#recovery-section summary{cursor:pointer}
 <header class="toolbar">
  <strong class="brand">HTML DBMS</strong><span class="version">5.0.0</span>
  <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url" />
- <button id="open-head">Открыть</button><button id="save">Сохранить</button>
+ <button id="open-head">Открыть</button><button id="save">Сохранить</button><button id="compact" title="Компактифицировать и сохранить копию">Компактификация</button>
  <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button>
  <input id="input-html" type="file" accept=".html,.xml,text/html,application/xml" hidden="hidden" />
 </header>
@@ -169,6 +171,11 @@ Genesis по умолчанию {"entry":null}; произвольный стр�
 доказанной границе и известном проверенном recovery IDH. Нет поиска genesis,
 автоматического удаления, GC, DAG или скрытой миграции.
 Один Python stdlib builder, исходники читаемы, HTML/XML автономны.
+
+Компактификация #58: verified root S в независимый пустой store, один genesis,
+новый словарь от empty(), проверка обычным replay, точный immutable Blob до
+подтверждения. Исходный store не меняется. Приватная копия по умолчанию;
+непубликация IDH не отзывает доступ. Размер и IDH могут не измениться.
 
 ЛИЦЕНЗИЯ (оригинал):
 This is free and unencumbered software released into the public domain.
@@ -442,10 +449,12 @@ async function seal(M,previous,check,admit){
 const stores=new WeakMap(),stages=new WeakMap();
 // Один тяжёлый async-job на экземпляр ядра. Только open может ждать; устаревшие
 // открытия проверяют ticket до входа и после каждой асинхронной границы.
-let heavy=null,stageLease=null;
+let heavy=null,stageLease=null,compactLease=null;
+const compactions=new WeakMap();
+function compactIdle(){ensure(!compactions.has(compactLease?.deref()),'STALE_TRANSACTION','Release compact candidate first');}
 async function exclusive(fn,check=()=>{},wait=false){
  while(heavy){ensure(wait,'STALE_TRANSACTION','Heavy operation in progress');await heavy;check();}
- check();let release;heavy=new Promise(resolve=>{release=resolve;});
+ compactIdle();check();let release;heavy=new Promise(resolve=>{release=resolve;});
  try{return await fn();}finally{heavy=null;release();}
 }
 function proofReservation(p){return p?p.size.bytes+p.D.length+16*p.size.nodes:0;}
@@ -469,14 +478,14 @@ function validateStore(s){
  for(const id of ids){const ct=s.records[id];validCipher(id,ct);bytes+=slotBytes(ct);resource(envelopeBytes(s.head)+bytes+Math.max(0,ids.length-1)<=LIMITS.containerBytes,'Store size');}
  return {count:ids.length,bytes};
 }
-function adoptStore(s){instrument('storeScan');const {count,bytes}=validateStore(s);return handle(stores,{raw:Object.assign(Object.create(null),s.records),head:s.head,count,bytes,rev:0,proof:null});}
+function adoptStore(s){compactIdle();instrument('storeScan');const {count,bytes}=validateStore(s);return handle(stores,{raw:Object.assign(Object.create(null),s.records),head:s.head,count,bytes,rev:0,proof:null});}
 function newStore(){return handle(stores,{raw:Object.create(null),head:null,count:0,bytes:0,rev:0,proof:null});}
-function parseStore(text){resource(typeof text==='string'&&text.length<=LIMITS.containerBytes,'Store text');temporary(3*text.length);return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2},x=>temporary(3*text.length,16*x.nodes)).value);}
-function snapshot(s){instrument('storeScan');const m=meta(s);return {format:VERSION,head:m.head,records:{...m.raw}};}
+function parseStore(text){compactIdle();resource(typeof text==='string'&&text.length<=LIMITS.containerBytes,'Store text');temporary(3*text.length);return adoptStore(strictText(text,{bytes:LIMITS.containerBytes,nodes:MAX_RECORDS+4,depth:2},x=>temporary(3*text.length,16*x.nodes)).value);}
+function snapshot(s){compactIdle();instrument('storeScan');const m=meta(s);return {format:VERSION,head:m.head,records:{...m.raw}};}
 function storeInfo(s){const m=meta(s);return {count:m.count,head:m.head,bytes:storeBytes(m)};}
 function readCipher(s,id){return meta(s).raw[id];}
 function projected(m,id,ct,head){const prior=m.raw[id],count=m.count+(prior===undefined?1:0),bytes=m.bytes+slotBytes(ct)-(prior===undefined?0:slotBytes(prior));resource(count<=MAX_RECORDS&&envelopeBytes(head)+bytes+Math.max(0,count-1)<=LIMITS.containerBytes,'Store size/count');return {count,bytes};}
-function writePhysical(s,id,ct){validCipher(id,ct);const m=meta(s),p=projected(m,id,ct,m.head);invalidate(s,true);put(m.raw,id,ct);Object.assign(m,p);m.rev++;}
+function writePhysical(s,id,ct){compactIdle();validCipher(id,ct);const m=meta(s),p=projected(m,id,ct,m.head);invalidate(s,true);put(m.raw,id,ct);Object.assign(m,p);m.rev++;}
 function parts(pointer){ensure(typeof pointer==='string'&&(pointer===''||pointer[0]==='/'),'INVALID_POINTER','Not a JSON Pointer');if(pointer==='')return [];scalar(pointer);resource(pointer.length<=LIMITS.stateBytes,'Pointer too long');let depth=0;for(let i=0;i<pointer.length;i++)if(pointer[i]==='/')resource(++depth<=MAX_DEPTH,'Pointer depth exceeded');return pointer.slice(1).split('/').map(s=>{ensure(!/~(?![01])/.test(s),'INVALID_POINTER','Invalid tilde escape');return s.replace(/~1/g,'/').replace(/~0/g,'~');});}
 function indexOfToken(t,len,insert=false){ensure(t==='-'&&insert||/^(0|[1-9]\d*)$/.test(t),'INVALID_POINTER','Invalid array index');if(t==='-')return len;const i=Number(t);ensure(Number.isSafeInteger(i)&&i<=(insert?len:len-1),'INVALID_POINTER','Array index out of bounds');return i;}
 function jsonEqual(a,b){
@@ -613,7 +622,7 @@ const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISM
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
-async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null}){
+async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null,compaction=false}){
  // Every private caller supplies its captured cancellation guard.
  const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);guard();};
  check();noStage();editorIdle(allowedHistory);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
@@ -634,11 +643,12 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
    const remain=LIMITS.replayBytes-(proof?.counters.bytes||0),remainingNodes=LIMITS.replayNodes-(proof?.counters.nodes||0),remainingWork=LIMITS.replayWork-(proof?.counters.work||0);
    const U=new DataView(v.C.buffer,v.C.byteOffset,v.C.byteLength).getUint32(0);
    resource(U<=remain&&baseWork(v.M.length,U,0,0,v.A.length,v.C.length)<=remainingWork,'Forward byte/work budget');
-   temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes);
+   const scratch=compaction?2*U+32*RECORD.nodes:0;
+   temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes,scratch);
    spend(local,6*U+v.C.length+(v.A.length?W+v.A.length:0));const nextD=applyDelta(D,v.A);
    const B=decompress(v.C,nextD,Math.min(MAX,remain),{limit:LIMITS.replayWork});
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
-   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)}),head:v.head,revision:rev};D=nextD;
+   proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)+scratch}),head:v.head,revision:rev};D=nextD;
    if(observer){
     if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
     if(observer.ordinal===steps-1){
@@ -660,12 +670,12 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
 async function verifyDatabase(s,head,opts={}){return exclusive(async()=>{const owner=opts.owner,rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const result=await detached(s,head,{anchor:opts.anchorHead??null,guard:check,extra:owner&&owner!==s?proofReservation(meta(owner).proof):0});check();return result.report;});}
 async function openDatabase(s,head){const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket);return exclusive(async()=>{const result=await detached(s,head,{guard:check});check();if(result.report.status==='complete')m.proof=result.proof;return result.report;},check,true);}
 function currentProof(s,head){const m=meta(s),p=m.proof;ensure(p&&p.head===head&&p.revision===m.rev,'UNVERIFIED_HEAD','Open and verify selected IDH first');return p;}
-function readState(s,head,pointer=''){editorIdle();const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
+function readState(s,head,pointer=''){compactIdle();editorIdle();const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
-function readText(s,head,pointer='',full=false){editorIdle();const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
+function readText(s,head,pointer='',full=false){compactIdle();editorIdle();const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
 async function debugDatabase(s,head,opts={}){return exclusive(async()=>{const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const v=await detached(s,head,{debug:true,guard:check});check();const out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
-async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false,preview=false}={}){
- const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket),prior=head===null?null:currentProof(s,head),retained=proofReservation(prior);
+async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false,preview=false}={},extra=0,guard=()=>{}){
+ const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>{ticketCheck(s,rev,ticket);guard();},prior=head===null?null:currentProof(s,head),retained=proofReservation(prior)+extra;
  noStage();editorIdle();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
  resource((prior?.counters.events||0)+1<=LIMITS.replayEvents&&(prior?.counters.bytes||0)+size.bytes<=LIMITS.replayBytes&&(prior?.counters.nodes||0)+size.nodes<=LIMITS.replayNodes&&(prior?.counters.work||0)+6*size.bytes+16*size.nodes<=LIMITS.replayWork,'Projected history budget');
@@ -856,7 +866,7 @@ function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.leng
  const r=units(size)+3*bytes+32*nodes+256*count+t.clipboard+2*EDITOR_LIMITS.textBytes;
  resource(r<=EDITOR_LIMITS.draftBytes,'Draft retained budget');return r;
 }
-function beginDraft(s,head){
+function beginDraft(s,head){compactIdle();
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
  ensure(!drafts.has(activeDraft())&&!histories.has(activeHistory()),'STALE_TRANSACTION','Release existing editor lease');
  const v=activeView();if(views.has(v))endView(v);
@@ -902,7 +912,7 @@ function takeDraft(draft){
  const t=editorCurrent(drafts.get(draft));ensure(t.ops.length>0,'INVALID_PATCH','Empty draft');
  const P=t.ops;discardDraft(draft);return P;
 }
-function beginView(s,head,draft=null){
+function beginView(s,head,draft=null){compactIdle();
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
  const ctx=editorContext(s,head),d=draft===null?null:editorCurrent(drafts.get(draft));
  ensure(!histories.has(activeHistory())&&(d?d.s===s&&d.head===head:!drafts.has(activeDraft())),'STALE_TRANSACTION','Wrong draft context');
@@ -1112,7 +1122,7 @@ async function historyEvent(history,ordinal,mode,opts={}){
  if(observer.limited)return {report:r.report,verifiedAnchor:true,detailStatus:'limited',code:'RESOURCE_LIMIT',size:observer.limited};
  return {...createEditorView(t,observer.detail,null,mode,history),report:r.report,detailStatus:'complete'};
 }
-function beginDiagnostic(s,report){
+function beginDiagnostic(s,report){compactIdle();
  ensure(!heavy&&!drafts.has(activeDraft()),'STALE_TRANSACTION','Release draft before diagnosis');
  const v=activeView(),h=activeHistory();if(views.has(v))endView(v);if(histories.has(h))endHistory(h);
  noStage();
@@ -1125,7 +1135,7 @@ function entryInfo(s,head){
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
  return {available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
 }
-function entryLaunch(s,head){
+function entryLaunch(s,head){compactIdle();
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
  ensure(plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string','INVALID_JSON','Entry unavailable');
  const name=own(v,'export')?v.export||'main':'main';ensure(typeof name==='string','INVALID_JSON','Entry export name');
@@ -1134,14 +1144,15 @@ function entryLaunch(s,head){
 }
 
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
-function commit(s,stage,{overwrite=false}={}){
+function commit(s,stage,opts){compactIdle();return commitInternal(s,stage,opts);}
+function commitInternal(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
  ensure(!t.occupied||overwrite===true,'SUCCESSOR_OCCUPIED','Explicit historical overwrite required');
  // Все проверки выполнены до изменения единственного slot. Без await и callback.
  put(m.raw,t.sealed.id,t.sealed.ct);m.count=t.sizeStore.count;m.bytes=t.sizeStore.bytes;m.head=t.publication;m.rev++;m.proof=t.proof;cancel(stage);return t.sealed.head;
 }
-function publish(s,head){const m=meta(s),p=currentProof(s,head);resource(envelopeBytes(head)+m.bytes+Math.max(0,m.count-1)<=LIMITS.containerBytes,'Publication size');if(m.head!==head){invalidate(s);m.head=head;m.rev++;m.proof={...p,revision:m.rev};}}
-function unpublish(s){const m=meta(s);if(m.head!==null){invalidate(s);m.head=null;m.rev++;if(m.proof)m.proof={...m.proof,revision:m.rev};}}
+function publish(s,head){compactIdle();const m=meta(s),p=currentProof(s,head);resource(envelopeBytes(head)+m.bytes+Math.max(0,m.count-1)<=LIMITS.containerBytes,'Publication size');if(m.head!==head){invalidate(s);m.head=head;m.rev++;m.proof={...p,revision:m.rev};}}
+function unpublish(s){compactIdle();const m=meta(s);if(m.head!==null){invalidate(s);m.head=null;m.rev++;if(m.proof)m.proof={...m.proof,revision:m.rev};}}
 // Восстановление не угадывает genesis. Требуется полностью проверенный независимый
 // IDH, чей канонический successor совпадает с доказанным повреждённым slot.
 // Без этой доказуемой границы удаление запрещено; orphan records не сканируются.
@@ -1158,8 +1169,71 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
+
+/* #58: one source-bound candidate, no public materialized state or target handle. */
+function compactCurrent(candidate){
+ const t=compactions.get(candidate);ensure(t&&compactLease?.deref()===candidate,'STALE_TRANSACTION','Compact candidate closed');
+ t.check();return t;
+}
+async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
+ return exclusive(async()=>{
+  noStage();editorIdle();ensure(validHead(h),'INVALID_HEAD','Invalid IDH');
+  ensure(typeof publish==='boolean','INVALID_RECORD','Publication choice');
+  const p=currentProof(s,h),rev=revision(s),ticket=meta(s).openSeq,source=storeInfo(s);
+  const check=()=>{guard();ticketCheck(s,rev,ticket);ensure(meta(s).proof===p,'STALE_TRANSACTION','Compact source proof changed');};
+  check();
+  const b=p.size.bytes,n=p.size.nodes,base=proofReservation(p)+2*source.bytes+16*source.count;
+  const scratch=2*b+32*RECORD.nodes+32*n+16*MAX_DEPTH;
+  temporary(base,scratch);
+  const t={check,base,phase:'preparing'},candidate=handle(compactions,t);compactLease=new WeakRef(candidate);
+  let target,stage;
+  try{
+   const documents=Object.keys(p.S).length;
+   target=newStore();
+   const res=await prepareInternal(target,null,p.S,{publish},base+scratch,check);stage=res.stage;check();
+   ensure(!res.occupied,'COMPACTION_MISMATCH','Fresh store occupied');
+   temporary(base,proofReservation(stages.get(stage).proof),2*res.storeBytes,16);
+   commitInternal(target,stage);stage=null;
+   const m=meta(target),dest=storeInfo(target),rt=2*dest.bytes+16;
+   m.proof=null; // Release prepared state before independent replay.
+   t.phase='verifying';
+   const verified=await detached(target,res.head,{guard:check,extra:base+rt,compaction:true});check();
+   ensure(verified.report.status==='complete',verified.report.code||'COMPACTION_MISMATCH','Candidate verification: '+verified.report.status);
+   ensure(verified.report.head===res.head&&verified.report.events===1&&verified.ids.size===1&&verified.ids.has(res.slot)&&dest.count===1&&dest.head===(publish?res.head:null),'COMPACTION_MISMATCH','Candidate ancestry/publication');
+   const q=verified.proof,nn=q.size.nodes;
+   temporary(base,rt,proofReservation(q),32*(n+nn),16*MAX_DEPTH);
+   resource(b+q.size.bytes+32*(n+nn)<=LIMITS.patchWork,'Compact equality work');
+   ensure(q.size.bytes===b&&nn===n&&jsonEqual(p.S,q.S),'COMPACTION_MISMATCH','Candidate state differs');
+   t.data=Object.freeze({format:VERSION,head:dest.head,records:Object.freeze({[res.slot]:m.raw[res.slot]})});
+   t.rt=rt;
+   t.info=Object.freeze({sourceHead:h,head:res.head,sourcePublication:source.head,publication:dest.head,events:p.counters.events,count:source.count,documents,beforeBytes:source.bytes,afterBytes:dest.bytes,deltaBytes:dest.bytes-source.bytes});
+   t.phase='verified';return {candidate,info:t.info};
+  }catch(e){cancelCompact(candidate);throw e;}
+  finally{if(stage)cancel(stage);}
+ });
+}
+function compactInfo(candidate){return compactCurrent(candidate).info;}
+function compactExport(candidate,{format,templateBytes,templateNodes}){
+ const t=compactCurrent(candidate);ensure(t.phase==='verified','STALE_TRANSACTION','Compact export already taken');
+ ensure(format==='html'||format==='xml','INVALID_RECORD','Compact format');
+ resource(Number.isSafeInteger(templateBytes)&&templateBytes>=0&&Number.isSafeInteger(templateNodes)&&templateNodes>=0,'Compact template size');
+ const expectedBytes=templateBytes+t.info.afterBytes;
+ resource(expectedBytes<=LIMITS.containerBytes,'Compact container size');
+ temporary(t.base,t.rt,12*expectedBytes,4*templateBytes,32*templateNodes,EDITOR_LIMITS.uiBytes);
+ t.phase='exported';t.expectedBytes=expectedBytes;
+ return Object.freeze({data:t.data,info:t.info,expectedBytes});
+}
+function finishCompact(candidate,bytes){
+ const t=compactCurrent(candidate);ensure(t.phase==='exported','STALE_TRANSACTION','Compact export not ready');
+ ensure(bytes===t.expectedBytes,'COMPACTION_MISMATCH','Compact Blob size');t.phase='delivering';
+}
+function cancelCompact(candidate){
+ const t=compactions.get(candidate);if(!t)return;
+ compactions.delete(candidate);compactLease=null;
+}
+
 // Только доверенная оболочка. Физические примитивы, codec, proof и счётчики инструментирования не экспортируются.
-globalThis.HTML_DBMS=Object.freeze({admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
+globalThis.HTML_DBMS=Object.freeze({prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
 
 })();]]></script>
 <script id="app-source"><![CDATA[/* Доверенная системная оболочка /5. Приложение никогда не получает store или proof. */
@@ -1422,7 +1496,7 @@ parent.postMessage({kind:'html-dbms-ready'},'*',[channel.port2]);})();<\/script>
 </body>
 </html>
 `;
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,pendingPreview=null,lastReport={status:'unselected',head:null};
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
@@ -1435,7 +1509,7 @@ function needHead(){if(!head||$('head').value!==head)throw Error('Откройт
 function report(v){lastReport=v;$('validation-report').textContent=JSON.stringify(v,null,2);}
 function update(){const i=db.storeInfo(store);$('store-summary').textContent=i.count+' сообщений · '+i.bytes+' Б · '+(i.head?'опубликована':'не опубликована');$('current-root').textContent=head||'Не открыта';$('head').value=head||'';}
 function stopApp(){
- abortPreview();
+ abortCompact();abortPreview();
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
@@ -1447,11 +1521,12 @@ function renderEntry(){
  const {available}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(available){
   const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>{try{if(editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
+  button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
  }
 }
 async function open(h){
- clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
+ const compact=pendingCompact;clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
+ if(compact){const waiting=context();await compact.done;if(!current(waiting))return;}
  const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
  head=h;update();syncUrl();renderEntry();notice('БД проверена и открыта.');
@@ -1641,11 +1716,71 @@ function save(site=false){
  checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site);checkSize(output.length);const blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
  const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
 }
+
+function abortCompact(){if(pendingCompact)pendingCompact.abort();}
+async function compactCopy(){
+ needHead();
+ if(editor.isOpen()&&!editor.close())return;
+ if(frame){
+  if(!confirm('Остановить приложение и отозвать его RPC-сессию?'))return;
+  epoch++;db.invalidate(store);stopApp();renderEntry();
+ }
+ const ctx=context(),box=makeElement('section');box.id='compact-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','compact-title');
+ appendText(box,'h2','Компактифицировать и сохранить копию','compact-title');
+ appendText(box,'p','По умолчанию IDH не публикуется. Публикация открывает доступ ко всей БД. Непубликация не отзывает доступ у прежних держателей того же IDH.');
+ const priv=appendText(box,'button','Приватная копия','compact-private'),pub=appendText(box,'button','Опубликовать IDH в копии','compact-public'),no=appendText(box,'button','Отмена','compact-cancel');
+ let candidate=null,blob=null,url=null,cancelled=false,delivering=false,resolveChoice,resolveConfirm,settled;
+ const choice=new Promise(resolve=>{resolveChoice=resolve;});
+ const control={done:new Promise(resolve=>{settled=resolve;}),abort:()=>{if(delivering)return;cancelled=true;box.remove();resolveChoice(null);if(resolveConfirm)resolveConfirm(false);}};
+ pendingCompact=control;
+ const check=()=>{guard(ctx);if(cancelled||pendingCompact!==control)throw Object.assign(Error('Компактификация отменена'),{code:'STALE_TRANSACTION'});};
+ try{
+  priv.onclick=()=>resolveChoice(false);pub.onclick=()=>resolveChoice(true);no.onclick=control.abort;
+  document.querySelector('main').insertBefore(box,$('status').nextSibling);priv.focus();
+  const publish=await choice;if(publish===null)return;check();
+  priv.remove();pub.remove();appendText(box,'p','Подготовка и проверка копии…','compact-progress');
+  const res=await db.prepareCompact(ctx.store,ctx.head,{publish,guard:check});candidate=res.candidate;check();
+  const data=db.compactExport(candidate,{format:XML_CONTAINER?'xml':'html',templateBytes:compactTemplateBytes,templateNodes:compactTemplateNodes});
+  checkSize(data.expectedBytes);check();
+  blob=new Blob([exportDocument(data.data)],{type:XML_CONTAINER?'application/xml':'text/html'});
+  if(blob.size!==data.expectedBytes)throw Object.assign(Error('Размер компактной копии не совпадает'),{code:'COMPACTION_MISMATCH'});
+  check();const i=db.compactInfo(candidate);
+  $('compact-progress').remove();
+  appendText(box,'p','Исходный IDH: '+i.sourceHead,'compact-source');
+  appendText(box,'p','Новый IDH: '+i.head,'compact-head');
+  appendText(box,'p','Публикация источника: '+(i.sourcePublication||'нет')+'; копии: '+(i.publication||'нет'),'compact-publication');
+  appendText(box,'p','События выбранной истории: '+i.events+' → 1; не перенесено: '+(i.events-1)+'; физических записей: '+i.count+' → 1; полей корня: '+i.documents,'compact-count');
+  const delta=i.deltaBytes,sign=(delta>=0?'+':'')+delta;
+  appendText(box,'p','Store: '+i.beforeBytes+' → '+i.afterBytes+' Б (Δ '+sign+' Б)','compact-store-size');
+  appendText(box,'p','Нормализованный экспорт текущего формата (не размер исходного файла): '+(compactTemplateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
+  appendText(box,'p','История не переносится в копию. Исходная БД и файл остаются неизменными. Старые anchors в копии не гарантируются. Размер может увеличиться; IDH может совпасть.');
+  appendText(box,'p','Сохраните новый IDH отдельно. Непубликация не отзывает доступ: если IDH совпадает, прежние держатели IDH сохраняют доступ к копии.','compact-access');
+  appendText(box,'p',i.head===i.sourceHead?'IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');
+  appendText(box,'button','Показать IDH для копирования','compact-copy-id').onclick=()=>{try{check();prompt('Сохраните IDH компактной копии',i.head);}catch(e){control.abort();}};
+  const yes=appendText(box,'button','Скачать компактную копию','compact-confirm');yes.className='primary';
+  const accepted=new Promise(resolve=>{resolveConfirm=resolve;yes.onclick=()=>resolve(true);});no.focus();
+  if(!await accepted)return;check();db.finishCompact(candidate,blob.size);
+  delivering=true;
+  url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);
+  try{a.click();}catch(e){a.remove();throw e;}
+  try{a.remove();box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);}catch(e){console.error('Compact download initiated',e);}
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }finally{
+  try{if(url)URL.revokeObjectURL(url);}finally{
+   blob=null;box.remove();if(candidate)db.cancelCompact(candidate);
+   pendingCompact=null;settled();
+  }
+ }
+}
+
 function toggle(which){for(const n of ['info','validation']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}}
 async function init(){
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
- templateBytes=Math.max(new Blob([exportDocument({},XML_CONTAINER)]).size,new Blob([exportDocument({},false)]).size)-2;checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
+ compactTemplateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;
+ templateBytes=Math.max(compactTemplateBytes,new Blob([exportDocument({},false)]).size-2);
+ compactTemplateNodes=1;const walker=document.createTreeWalker(exportTemplate,NodeFilter.SHOW_ALL);while(walker.nextNode())compactTemplateNodes++;
+ checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
 function exportValue(pointer,c){
  guard(c);needHead();const text=db.readText(store,head,pointer,true),url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'})),a=makeElement('a');a.href=url;a.download='document.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
@@ -1673,6 +1808,7 @@ $('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);
 $('head').addEventListener('input',()=>{editor.reset();epoch++;if(store)db.invalidate(store);stopApp();});
 $('save').onclick=()=>run(save);
+$('compact').onclick=()=>{if(!pendingRpc)run(compactCopy);};
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
 $('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});

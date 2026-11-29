@@ -38,6 +38,8 @@ input{min-width:0}
 .diagnostic{white-space:pre-wrap; overflow:auto; max-height:55vh; padding:12px; background:#07111c; color:#c4e1e8; border-radius:6px; font:12px/1.45 ui-monospace,Consolas,monospace}
 .pane h2{font-size:15px; margin:0 0 9px}
 .pane p{margin:8px 0}
+#compact-preview p{overflow-wrap:anywhere}
+#compact-preview button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .pane .row{margin:8px 0}
 .pane label{font-size:12px; color:#adc4d9}
 .pane label input{font:12px ui-monospace,Consolas,monospace; width:290px; max-width:85vw}
@@ -74,7 +76,7 @@ details#recovery-section summary{cursor:pointer}
 <header class="toolbar">
  <strong class="brand">HTML DBMS</strong><span class="version">5.0.0</span>
  <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url">
- <button id="open-head">Открыть</button><button id="save">Сохранить</button>
+ <button id="open-head">Открыть</button><button id="save">Сохранить</button><button id="compact" title="Компактифицировать и сохранить копию">Компактификация</button>
  <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button>
  <input id="input-html" type="file" accept=".html,.xml,text/html,application/xml" hidden>
 </header>

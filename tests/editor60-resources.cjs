@@ -162,6 +162,47 @@ async function long(){
  assert.deepEqual(db.readState(s,h),{v:count-1});
  stats.events=count;stats.counters=proof.counters;stats.store=db.storeInfo(s);
  stats.samples={historyOpenMs:opens,selectedEventMs:details,allMetadataPagesMs:pages,afterReleaseMemory:heap};
+ const compactStart=performance.now(),compact=await db.prepareCompact(s,h),out=db.compactExport(compact.candidate,{format:'html',templateBytes:150000,templateNodes:256});
+ db.cancelCompact(compact.candidate);const copy=db.adoptStore(out.data);assert.equal((await db.openDatabase(copy,compact.info.head)).events,1);assert.deepEqual(db.readState(copy,compact.info.head),{v:count-1});
+ assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);assert.equal(db.revision(s),rev);
+ stats.compact={ms:performance.now()-compactStart,info:compact.info};
+ // Reuse the real 20k-event fixture. A foreign producer can supply an
+ // authenticated wire event even though the local writer correctly refuses
+ // event 20001. Do not patch caps, fake counters or override replay.
+ const crypto=require('node:crypto');
+ const rawPrev=Buffer.from(h,'base64url'),D=Buffer.from(proof.dictionary,'base64url');
+ const payload=Buffer.from(JSON.stringify([{op:'replace',path:'/v',value:count}]));
+ const A=db.dictionaryDelta(D,payload),nextD=db.applyDelta(D,A),C=db.compress(payload,nextD);
+ const M=Buffer.from(db.message(rawPrev,'2026-11-29T00:00:00.000Z',A,C));
+ const key=crypto.createHash('sha256').update(M).digest(),id=crypto.createHash('sha256').update(rawPrev).digest().subarray(0,16);
+ const cipher=crypto.createCipheriv('aes-256-gcm',key,id.subarray(0,12));
+ const ct=Buffer.concat([cipher.update(M),cipher.final(),cipher.getAuthTag()]);
+ const selected=Buffer.concat([id,key]).toString('base64url'),slot=id.toString('base64url');
+ assert.ok(!Object.hasOwn(before.records,slot));
+ const verify=crypto.createDecipheriv('aes-256-gcm',key,id.subarray(0,12));verify.setAuthTag(ct.subarray(-16));
+ assert.deepEqual(Buffer.concat([verify.update(ct.subarray(0,-16)),verify.final()]),M);
+ assert.deepEqual(Buffer.from(db.header(M).previous),rawPrev);
+ assert.deepEqual(Buffer.from(db.decompress(C,nextD)),payload);
+ const foreign=db.adoptStore({...before,head:selected,records:{...before.records,[slot]:ct.toString('base64url')}});
+ const digest=()=>crypto.createHash('sha256').update(JSON.stringify(db.snapshot(foreign))).digest('hex');
+ const shaBefore=digest(),foreignRev=db.revision(foreign),storeBefore=db.storeInfo(foreign);
+ const limited=await db.openDatabase(foreign,selected);assert.equal(limited.status,'limited');assert.equal(limited.code,'RESOURCE_LIMIT');
+ assert.match(limited.message,/History events/);
+ assert.equal(limited.authenticatedDescendants,undefined);
+ const meter=db.measureOperations();await assert.rejects(db.prepareCompact(foreign,selected),{code:'UNVERIFIED_HEAD'});
+ assert.deepEqual(meter(),{sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0});
+ await assert.rejects(db.recover(foreign,selected,h,{confirm:true}),{code:'RECOVERY_DENIED'});
+ assert.equal(digest(),shaBefore);assert.deepEqual(db.storeInfo(foreign),storeBefore);assert.equal(db.revision(foreign),foreignRev);
+ // A real admissible historical anchor in exactly the same source still works.
+ assert.equal((await db.openDatabase(foreign,h)).status,'complete');
+ const retry=await db.prepareCompact(foreign,h);
+ const exported=db.compactExport(retry.candidate,{format:'html',templateBytes:150000,templateNodes:256});
+ db.finishCompact(retry.candidate,exported.expectedBytes);db.cancelCompact(retry.candidate);
+ const target=db.adoptStore(exported.data);assert.equal((await db.openDatabase(target,retry.info.head)).events,1);
+ assert.deepEqual(db.readState(target,retry.info.head),{v:count-1});
+ assert.equal(digest(),shaBefore);assert.equal(db.revision(foreign),foreignRev);assert.equal(db.storeInfo(foreign).head,selected);
+ stats.sc2Replay={limit:count,actualSlots:storeBefore.count,limited,compact:'UNVERIFIED_HEAD',recovery:'RECOVERY_DENIED',beforeSha256:shaBefore,afterSha256:digest(),retryEvents:retry.info.events,retryTarget:db.storeInfo(target),revision:foreignRev};
+ console.log('SC2 REAL REPLAY LIMITED PASS',JSON.stringify(stats.sc2Replay));
 }
 async function wide(){
  const S={};for(let i=0;i<400000;i++)S['k'+i]=i;

@@ -6,7 +6,7 @@ const db=HTML_DBMS,$=id=>document.getElementById(id);
 const XHTML_NS='http://www.w3.org/1999/xhtml',XML_CONTAINER=/\b(?:xml|xhtml\+xml)\b/i.test(document.contentType||'');
 const makeElement=tag=>XML_CONTAINER?document.createElementNS(XHTML_NS,tag):document.createElement(tag);
 const SANDBOX_DOCUMENT='/* SANDBOX_DOCUMENT */';
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,pendingPreview=null,lastReport={status:'unselected',head:null};
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
@@ -19,7 +19,7 @@ function needHead(){if(!head||$('head').value!==head)throw Error('Откройт
 function report(v){lastReport=v;$('validation-report').textContent=JSON.stringify(v,null,2);}
 function update(){const i=db.storeInfo(store);$('store-summary').textContent=i.count+' сообщений · '+i.bytes+' Б · '+(i.head?'опубликована':'не опубликована');$('current-root').textContent=head||'Не открыта';$('head').value=head||'';}
 function stopApp(){
- abortPreview();
+ abortCompact();abortPreview();
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
@@ -31,11 +31,12 @@ function renderEntry(){
  const {available}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(available){
   const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>{try{if(editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
+  button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
  }
 }
 async function open(h){
- clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
+ const compact=pendingCompact;clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
+ if(compact){const waiting=context();await compact.done;if(!current(waiting))return;}
  const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
  head=h;update();syncUrl();renderEntry();notice('БД проверена и открыта.');
@@ -225,11 +226,71 @@ function save(site=false){
  checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site);checkSize(output.length);const blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
  const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
 }
+
+function abortCompact(){if(pendingCompact)pendingCompact.abort();}
+async function compactCopy(){
+ needHead();
+ if(editor.isOpen()&&!editor.close())return;
+ if(frame){
+  if(!confirm('Остановить приложение и отозвать его RPC-сессию?'))return;
+  epoch++;db.invalidate(store);stopApp();renderEntry();
+ }
+ const ctx=context(),box=makeElement('section');box.id='compact-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','compact-title');
+ appendText(box,'h2','Компактифицировать и сохранить копию','compact-title');
+ appendText(box,'p','По умолчанию IDH не публикуется. Публикация открывает доступ ко всей БД. Непубликация не отзывает доступ у прежних держателей того же IDH.');
+ const priv=appendText(box,'button','Приватная копия','compact-private'),pub=appendText(box,'button','Опубликовать IDH в копии','compact-public'),no=appendText(box,'button','Отмена','compact-cancel');
+ let candidate=null,blob=null,url=null,cancelled=false,delivering=false,resolveChoice,resolveConfirm,settled;
+ const choice=new Promise(resolve=>{resolveChoice=resolve;});
+ const control={done:new Promise(resolve=>{settled=resolve;}),abort:()=>{if(delivering)return;cancelled=true;box.remove();resolveChoice(null);if(resolveConfirm)resolveConfirm(false);}};
+ pendingCompact=control;
+ const check=()=>{guard(ctx);if(cancelled||pendingCompact!==control)throw Object.assign(Error('Компактификация отменена'),{code:'STALE_TRANSACTION'});};
+ try{
+  priv.onclick=()=>resolveChoice(false);pub.onclick=()=>resolveChoice(true);no.onclick=control.abort;
+  document.querySelector('main').insertBefore(box,$('status').nextSibling);priv.focus();
+  const publish=await choice;if(publish===null)return;check();
+  priv.remove();pub.remove();appendText(box,'p','Подготовка и проверка копии…','compact-progress');
+  const res=await db.prepareCompact(ctx.store,ctx.head,{publish,guard:check});candidate=res.candidate;check();
+  const data=db.compactExport(candidate,{format:XML_CONTAINER?'xml':'html',templateBytes:compactTemplateBytes,templateNodes:compactTemplateNodes});
+  checkSize(data.expectedBytes);check();
+  blob=new Blob([exportDocument(data.data)],{type:XML_CONTAINER?'application/xml':'text/html'});
+  if(blob.size!==data.expectedBytes)throw Object.assign(Error('Размер компактной копии не совпадает'),{code:'COMPACTION_MISMATCH'});
+  check();const i=db.compactInfo(candidate);
+  $('compact-progress').remove();
+  appendText(box,'p','Исходный IDH: '+i.sourceHead,'compact-source');
+  appendText(box,'p','Новый IDH: '+i.head,'compact-head');
+  appendText(box,'p','Публикация источника: '+(i.sourcePublication||'нет')+'; копии: '+(i.publication||'нет'),'compact-publication');
+  appendText(box,'p','События выбранной истории: '+i.events+' → 1; не перенесено: '+(i.events-1)+'; физических записей: '+i.count+' → 1; полей корня: '+i.documents,'compact-count');
+  const delta=i.deltaBytes,sign=(delta>=0?'+':'')+delta;
+  appendText(box,'p','Store: '+i.beforeBytes+' → '+i.afterBytes+' Б (Δ '+sign+' Б)','compact-store-size');
+  appendText(box,'p','Нормализованный экспорт текущего формата (не размер исходного файла): '+(compactTemplateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
+  appendText(box,'p','История не переносится в копию. Исходная БД и файл остаются неизменными. Старые anchors в копии не гарантируются. Размер может увеличиться; IDH может совпасть.');
+  appendText(box,'p','Сохраните новый IDH отдельно. Непубликация не отзывает доступ: если IDH совпадает, прежние держатели IDH сохраняют доступ к копии.','compact-access');
+  appendText(box,'p',i.head===i.sourceHead?'IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');
+  appendText(box,'button','Показать IDH для копирования','compact-copy-id').onclick=()=>{try{check();prompt('Сохраните IDH компактной копии',i.head);}catch(e){control.abort();}};
+  const yes=appendText(box,'button','Скачать компактную копию','compact-confirm');yes.className='primary';
+  const accepted=new Promise(resolve=>{resolveConfirm=resolve;yes.onclick=()=>resolve(true);});no.focus();
+  if(!await accepted)return;check();db.finishCompact(candidate,blob.size);
+  delivering=true;
+  url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);
+  try{a.click();}catch(e){a.remove();throw e;}
+  try{a.remove();box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);}catch(e){console.error('Compact download initiated',e);}
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }finally{
+  try{if(url)URL.revokeObjectURL(url);}finally{
+   blob=null;box.remove();if(candidate)db.cancelCompact(candidate);
+   pendingCompact=null;settled();
+  }
+ }
+}
+
 function toggle(which){for(const n of ['info','validation']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}}
 async function init(){
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
- templateBytes=Math.max(new Blob([exportDocument({},XML_CONTAINER)]).size,new Blob([exportDocument({},false)]).size)-2;checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
+ compactTemplateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;
+ templateBytes=Math.max(compactTemplateBytes,new Blob([exportDocument({},false)]).size-2);
+ compactTemplateNodes=1;const walker=document.createTreeWalker(exportTemplate,NodeFilter.SHOW_ALL);while(walker.nextNode())compactTemplateNodes++;
+ checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
 function exportValue(pointer,c){
  guard(c);needHead();const text=db.readText(store,head,pointer,true),url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'})),a=makeElement('a');a.href=url;a.download='document.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
@@ -257,6 +318,7 @@ $('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);
 $('head').addEventListener('input',()=>{editor.reset();epoch++;if(store)db.invalidate(store);stopApp();});
 $('save').onclick=()=>run(save);
+$('compact').onclick=()=>{if(!pendingRpc)run(compactCopy);};
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
 $('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});

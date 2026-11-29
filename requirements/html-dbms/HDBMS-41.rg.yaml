@@ -1,0 +1,37 @@
+format: repo-guard/requirement-v1
+id: HDBMS-41
+lifecycle: {accepted: true, current: true, published: true}
+normative: |
+  ### HDBMS-41 — Совокупная ресурсная admission компактификации (#58, проект C0)
+  Не ослаблять /5 caps/counters. Общий logical temporary 256MiB включает source proof и физический source charge, candidate, projected transient и export/Blob по §5; до опасных allocations, с safe integers, work/size guards, release before competing operations. RESOURCE_LIMIT не broken, не recovery, без частичного результата; не hard heap guarantee.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-14}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-35}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-38}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-39}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-C0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-acceptance.md'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/core.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/app.js'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/compact58.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/compact58-oracle.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_compact58.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-cash.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-resources.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/compact58-reservation.cjs'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-C1-status.md'}
