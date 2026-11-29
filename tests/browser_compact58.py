@@ -110,7 +110,8 @@ def sc2_native(ctx,tmp):
         # Same physical source/publication after all cancelled/refused candidates.
         assert save(p,tmp/f'sc2-unchanged-{kind}.{kind}')==before
         p.wait_for_timeout(2100)
-        choose(p);counts=sc2_counts(p)
+        prior=sc2_counts(p);choose(p);counts=sc2_counts(p)
+        assert counts=={**prior,'exports':prior['exports']+1,'stringifies':prior['stringifies']+1,'xmlSerializations':prior['xmlSerializations']+int(kind=='xml'),'blobs':prior['blobs']+1},(prior,counts)
         p.evaluate('sc2.prepared=sc2.last')
         # Two confirm clicks in one task, then another stale callback after removal.
         with p.expect_download() as d:
