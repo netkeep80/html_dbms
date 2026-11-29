@@ -1166,7 +1166,7 @@ function createJsonEditor(db,$,element,host){
  const button=(parent,text,fn,id)=>{const b=add(parent,'button',text,id),g=generation,v=view;b.onclick=()=>{if(b.isConnected&&!b.disabled&&g===generation&&v===view)action(fn);};return b;};
  const fail=e=>{message.textContent=(e.code?e.code+': ':'')+e.message;host.error(e);};
  function check(g=generation){if(g!==generation||!ctx)throw Object.assign(Error('Контекст редактора изменился'),{code:'STALE_TRANSACTION'});host.guard(ctx);}
- async function action(fn){if(working)return;working=true;const g=generation;try{check(g);await fn();}catch(e){if(g===generation)fail(e);}finally{if(g===generation)working=false;}}
+ async function action(fn){if(working)return;working=true;const g=generation;try{check(g);await fn();}catch(e){if(g===generation)fail(e);}finally{if(g===generation){working=false;if(!panel.hidden&&!panel.inert&&!panel.contains(panel.ownerDocument.activeElement))$('ed-close').focus();}}}
  function clearDom(){tree.replaceChildren();docs.replaceChildren();props.replaceChildren();$('patch-text').value='';$('ed-search').value='';$('ed-pointer').value='';$('ed-location').textContent='';message.textContent='';}
  function releaseView(){textEdit=null;tree.inert=false;docs.inert=false;tree.replaceChildren();props.replaceChildren();if(view)db.endView(view);view=null;root=null;selected=null;branch=null;matches=null;offset=0;known.clear();pageNodes=[];documentNodes=[];trail=[];}
  function release(){releaseView();if(history)db.endHistory(history);history=null;events=null;anchor=null;selectedEvent=null;if(draft)db.discardDraft(draft);draft=null;clipboard=null;query='';}
@@ -1364,7 +1364,7 @@ function createJsonEditor(db,$,element,host){
  });
  $('ed-genesis').onclick=()=>action(async()=>{const raw=$('patch-text').value;reset();await host.create(raw);});
  $('ed-save').onclick=()=>action(async()=>{if(!allowDiscard())return;reset();await host.save();});
- panel.onkeydown=e=>{if(e.key==='Escape'&&!panel.inert){e.preventDefault();close();}};
+ panel.ownerDocument.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden&&!panel.inert){e.preventDefault();close();}});
  return {open,close,reset,isOpen:()=>!panel.hidden,dirty};
 }
 const db=HTML_DBMS,$=id=>document.getElementById(id);
