@@ -35,6 +35,15 @@ jobs:
           node tests/compact58.test.cjs mutation
           node --max-old-space-size=1024 tests/compact58.test.cjs resources
           python3 tests/coverage_report.py "$NODE_V8_COVERAGE"
+      - name: Exact compaction reservation/liveness witness (external observation)
+        run: HDBMS_COMPACT_EVIDENCE="$RUNNER_TEMP/compact58-reservation" node --max-old-space-size=512 tests/compact58-reservation.cjs
+      - name: Preserve compaction reservation trace
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: compact58-reservation
+          path: ${{ runner.temp }}/compact58-reservation/
+          if-no-files-found: warn
       - name: Preview sequential paging and resource witness
         run: node --expose-gc --max-old-space-size=768 tests/preview49-bench.cjs
       - name: Isolated production resource boundaries

@@ -116,7 +116,7 @@ async function resources(){
   assert.ok(db.storeInfo(s).bytes>63*MiB);assert.equal((await db.openDatabase(s,h)).status,'complete');
   const before=db.storeInfo(s),proof=db.proofInfo(s,h),start=performance.now(),m=db.measureOperations();
   if(bytes){const stringify=JSON.stringify;let serialized=0;try{JSON.stringify=(v,...args)=>{if(v&&typeof v.text==='string'&&v.text.length===bytes)serialized++;return stringify(v,...args);};await assert.rejects(db.prepareCompact(s,h),code('RESOURCE_LIMIT'));}finally{JSON.stringify=stringify;}assert.equal(serialized,0);assert.equal(m().encrypt,0);}
-  else{const q=await db.prepareCompact(s,h);assert.throws(()=>db.compactExport(q.candidate,{...template,templateBytes:16*MiB}),code('RESOURCE_LIMIT'));const x=db.compactExport(q.candidate,template);db.cancelCompact(q.candidate);assert.equal(Object.keys(x.data.records).length,1);m();}
+  else{const q=await db.prepareCompact(s,h);assert.throws(()=>db.compactExport(q.candidate,{...template,templateBytes:8*MiB}),code('RESOURCE_LIMIT'));const x=db.compactExport(q.candidate,template);db.cancelCompact(q.candidate);assert.equal(Object.keys(x.data.records).length,1);m();}
   assert.deepEqual(db.storeInfo(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
   console.log('C1 RESOURCE',JSON.stringify({label,bytes,before,ms:performance.now()-start,rss:process.memoryUsage().rss}));
  }
@@ -138,12 +138,21 @@ async function mutation(){
   for(const [name,from,to] of [
    ['publication','const res=await prepareInternal(target,null,p.S,{publish},base+scratch,check);','const res=await prepareInternal(target,null,p.S,{publish:true},base+scratch,check);'],
    ['state','const res=await prepareInternal(target,null,p.S,{publish},base+scratch,check);','const res=await prepareInternal(target,null,{}, {publish},base+scratch,check);'],
-   ['lease','ensure(!compactions.has(compactLease?.deref()),','ensure(true,']
+   ['lease','ensure(!compactions.has(compactLease?.deref()),','ensure(true,'],
+   ['old-D','oldD=prior?.D||empty();',`oldD=prior?.D||(compactLease?.deref()?encoder.encode('{"a":1}'):empty());`],
+   ['stale-guard','const check=()=>{guard();ticketCheck(s,rev,ticket);','const check=()=>{ticketCheck(s,rev,ticket);'],
+   ['aggregate','base=proofReservation(p)+2*source.bytes+16*source.count;','base=proofReservation(p);']
   ]){
    assert.equal(src.split(from).length,2);const file=path.join(tmp,name+'.mjs');fs.writeFileSync(file,src.replace(from,to));const api=require(file);
    const {s,h}=await create(api,{a:1});
    if(name==='lease'){const q=await api.prepareCompact(s,h);await assert.rejects(async()=>assert.throws(()=>api.snapshot(s),code('STALE_TRANSACTION')),e=>e.code==='ERR_ASSERTION');api.cancelCompact(q.candidate);}
-   else await assert.rejects(api.prepareCompact(s,h),code('COMPACTION_MISMATCH'));
+   else if(name==='old-D')await assert.rejects(api.prepareCompact(s,h),code('INVALID_DICTIONARY_INDEX'));
+   else if(name==='stale-guard'){const q=await api.prepareCompact(s,h,{guard:()=>{throw Object.assign(Error('stale'),{code:'STALE_TRANSACTION'});}});api.cancelCompact(q.candidate);}
+   else if(name==='aggregate'){
+    api.writePhysical(s,'A'.repeat(22),'A'.repeat(32*MiB));const rem=64*MiB-api.storeInfo(s).bytes-28;
+    api.writePhysical(s,'B'+'A'.repeat(21),'A'.repeat(rem-rem%4));assert.equal((await api.openDatabase(s,h)).status,'complete');
+    const q=await api.prepareCompact(s,h);assert.doesNotThrow(()=>api.compactExport(q.candidate,{...template,templateBytes:8*MiB}));api.cancelCompact(q.candidate);
+   }else await assert.rejects(api.prepareCompact(s,h),code('COMPACTION_MISMATCH'));
    console.log('C1 MUTANT KILLED',name);
   }
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}

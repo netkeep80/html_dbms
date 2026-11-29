@@ -18,7 +18,7 @@ def extract(raw,kind):
     assert m
     return json.loads(m.group(1))
 def shell(raw):
-    return re.sub(rb'(<script id="db-store" type="application/json">).*?(</script>)',rb'\\1\\2',raw,count=1,flags=re.S)
+    return re.sub(rb'(<script id="db-store" type="application/json">).*?(</script>)',rb'\1\2',raw,count=1,flags=re.S)
 def head(p):return p.locator('#current-root').text_content()
 def select(p,h):
     p.locator('#head').evaluate('(e,h)=>{e.value=h;e.dispatchEvent(new Event("input",{bubbles:true}));}',h)
@@ -56,7 +56,7 @@ def install_hooks(p):
       const state=window.c58={blobCount:0,urls:0,revokes:0,crypto:0,hold:false,wrong:false,failURL:false,failNotice:false,failClick:false};
       const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(state.failClick&&this.download.startsWith('html_dbms_5_compact'))throw Error('test click fault');return click.call(this);};
       window.Blob=function(...args){const b=new NativeBlob(...(state.wrong?[['wrong']]:args));state.last=b;state.blobCount++;return b;};
-      URL.createObjectURL=function(b){state.same=b===state.last;if(state.failURL)throw Error('test URL fault');state.urls++;return make.call(URL,b);};
+      URL.createObjectURL=function(b){state.same=b===(state.prepared||state.last);if(state.failURL)throw Error('test URL fault');state.urls++;return make.call(URL,b);};
       URL.revokeObjectURL=function(u){state.revokes++;return revoke.call(URL,u);};
       for(const name of ['digest','encrypt','decrypt']){const original=s[name];s[name]=async function(...args){state.crypto++;const out=await original.apply(this,args);if(name==='digest'&&state.hold){state.entered=true;await new Promise(r=>state.release=r);state.hold=false;}return out;};}
       const status=document.getElementById('status'),desc=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
@@ -101,7 +101,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
                 dest=tmp/f'compact-{transport}.{kind}';new,raw=download(p,dest,before,kind)
                 data=extract(raw,kind);assert data['head']==new and head(p)==h
                 assert save(p,tmp/f'after-{transport}.{kind}')==before
-                dest.write_bytes(raw+b'\\n'*11) # original file has deliberately different disk length
+                dest.write_bytes(raw+b'\n'*11) # original file has deliberately different disk length
                 other=ctx.new_page();other.on('dialog',lambda d:d.accept())
                 other.goto(dest.as_uri());expect(other.locator('#current-root')).to_have_text(new)
                 assert other.locator('#entry-area iframe').count()==0 and read_value(other)=={'entry':None,'doc':S}
@@ -115,7 +115,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
                 assert 'не размер исходного файла' in other.locator('#compact-size').text_content()
                 _,published=download(other,tmp/f'republished-{transport}.{kind}',same,kind)
                 assert extract(published,kind)['records']==data['records'] and extract(published,kind)['head']==new
-                assert dest.read_bytes()==raw+b'\\n'*11
+                assert dest.read_bytes()==raw+b'\n'*11
                 nexthead=patch(other,[{'op':'add','path':'/subsequent','value':True}])
                 saved=tmp/f'subsequent-{transport}.{kind}';after=save(other,saved);assert len(extract(after,kind)['records'])==2
                 other.goto(saved.as_uri()+'#head='+nexthead);expect(other.locator('#current-root')).to_have_text(nexthead)
@@ -177,7 +177,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
         choose(p);p.evaluate('window.oldCopy.click()');expect(p.locator('#compact-confirm')).to_be_visible();cancel(p)
         # exact same Blob, zero additional cryptography or construction after confirm; revoke once
         choose(p);counts=p.evaluate('({crypto:c58.crypto,blob:c58.blobCount,urls:c58.urls,revokes:c58.revokes})')
-        p.evaluate('c58.failNotice=true')
+        p.evaluate('c58.prepared=c58.last;c58.failNotice=true')
         with p.expect_download() as d:p.locator('#compact-confirm').click()
         d.value.save_as(tmp/'fault-success.html')
         p.locator('#open-head').click();p.locator('#head').evaluate('(e)=>{e.dispatchEvent(new Event("input",{bubbles:true}));}')
@@ -188,6 +188,20 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
         assert len(downloads)==1
         select(p,g);assert read_value(p)=={'entry':entry,'a':1}
         p.close();print('C1 NATIVE FAULT/IDENTITY PASS',flush=True)
+        # Separate one-seam mutation, never a production acceptance artifact.
+        if os.environ.get('HDBMS_COMPACT_EVIDENCE'):
+            source=(ROOT/'dist'/'html_dbms.html').read_text('utf8')
+            seam='url=URL.createObjectURL(blob);'
+            assert source.count(seam)==1
+            mutant=tmp/'mutant-rebuild.html';mutant.write_text(source.replace(seam,'url=URL.createObjectURL(new Blob([blob],{type:blob.type}));'),'utf8')
+            p=ctx.new_page();p.on('dialog',lambda d:d.accept());setup(p,mutant.as_uri())
+            p.locator('#new-db').click();p.wait_for_function("document.getElementById('current-root').textContent.length===64")
+            install_hooks(p);choose(p);p.evaluate('c58.prepared=c58.last')
+            b=p.evaluate('c58.blobCount')
+            with p.expect_download() as d:p.locator('#compact-confirm').click()
+            d.value.save_as(tmp/'mutant-output.html');p.wait_for_function('c58.revokes===1')
+            assert p.evaluate('c58.blobCount')==b+1 and not p.evaluate('c58.same')
+            p.close();print('C1 MUTANT KILLED rebuild-Blob',flush=True)
         assert not network,network
         out=os.environ.get('HDBMS_COMPACT_EVIDENCE')
         if out:
