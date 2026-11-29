@@ -43,7 +43,7 @@ jobs:
           for mode in draft detail search nodes history replay-limit; do node --max-old-space-size=768 tests/editor60-resources.cjs "$mode"; done
           for mode in long wide large-text mixed-long; do node --expose-gc --max-old-space-size=1024 tests/editor60-resources.cjs "$mode"; done
       - name: Synthetic 7200-row encrypted production replay
-        run: HDBMS_COMPACT_EVIDENCE="$RUNNER_TEMP/compact58-cash" node --max-old-space-size=1024 tests/n3-cash.cjs
+        run: HDBMS_COMPACT_EVIDENCE="$RUNNER_TEMP/compact58-cash" node --max-old-space-size=512 tests/n3-cash.cjs
       - name: Preserve compact cash raw samples
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

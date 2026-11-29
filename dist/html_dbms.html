@@ -1525,8 +1525,8 @@ function renderEntry(){
 }
 async function open(h){
  const compact=pendingCompact;clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
- const c=context();if(compact){await compact.done;if(!current(c))return;}
- let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
+ if(compact){const waiting=context();await compact.done;if(!current(waiting))return;}
+ const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
  head=h;update();syncUrl();renderEntry();notice('БД проверена и открыта.');
 }
@@ -1755,13 +1755,14 @@ async function compactCopy(){
   appendText(box,'p','История не переносится в копию. Исходная БД и файл остаются неизменными. Старые anchors в копии не гарантируются. Размер может увеличиться; IDH может совпасть.');
   appendText(box,'p','Сохраните новый IDH отдельно. Непубликация не отзывает доступ: если IDH совпадает, прежние держатели IDH сохраняют доступ к копии.','compact-access');
   appendText(box,'p',i.head===i.sourceHead?'IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');
+  appendText(box,'button','Показать IDH для копирования','compact-copy-id').onclick=()=>{try{check();prompt('Сохраните IDH компактной копии',i.head);}catch(e){control.abort();}};
   const yes=appendText(box,'button','Скачать компактную копию','compact-confirm');yes.className='primary';
   const accepted=new Promise(resolve=>{resolveConfirm=resolve;yes.onclick=()=>resolve(true);});no.focus();
   if(!await accepted)return;check();db.finishCompact(candidate,blob.size);
   delivering=true;
   url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);
-  try{a.click();}finally{a.remove();}
-  try{box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);}catch(e){console.error('Compact download initiated',e);}
+  try{a.click();}catch(e){a.remove();throw e;}
+  try{a.remove();box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);}catch(e){console.error('Compact download initiated',e);}
   await new Promise(resolve=>setTimeout(resolve,2000));
  }finally{
   try{if(url)URL.revokeObjectURL(url);}finally{

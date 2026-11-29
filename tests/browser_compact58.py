@@ -17,6 +17,8 @@ def extract(raw,kind):
     m=re.search(rb'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)
     assert m
     return json.loads(m.group(1))
+def shell(raw):
+    return re.sub(rb'(<script id="db-store" type="application/json">).*?(</script>)',rb'\\1\\2',raw,count=1,flags=re.S)
 def head(p):return p.locator('#current-root').text_content()
 def select(p,h):
     p.locator('#head').evaluate('(e,h)=>{e.value=h;e.dispatchEvent(new Event("input",{bubbles:true}));}',h)
@@ -40,7 +42,7 @@ def download(p,path,before,kind):
     assert sizes[0]==len(before) and sizes[2]==sizes[1]-sizes[0],sizes
     with p.expect_download() as d:p.locator('#compact-confirm').click()
     d.value.save_as(path);raw=path.read_bytes();assert len(raw)==sizes[1],sizes
-    assert len(extract(raw,kind)['records'])==1
+    assert len(extract(raw,kind)['records'])==1 and shell(raw)==shell(before)
     p.wait_for_timeout(2100)
     return h,raw
 def cancel(p):
@@ -51,7 +53,8 @@ def setup(p,url):
 def install_hooks(p):
     p.evaluate("""()=>{
       const NativeBlob=Blob,make=URL.createObjectURL,revoke=URL.revokeObjectURL,s=crypto.subtle;
-      const state=window.c58={blobCount:0,urls:0,revokes:0,crypto:0,hold:false,wrong:false,failURL:false,failNotice:false};
+      const state=window.c58={blobCount:0,urls:0,revokes:0,crypto:0,hold:false,wrong:false,failURL:false,failNotice:false,failClick:false};
+      const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(state.failClick&&this.download.startsWith('html_dbms_5_compact'))throw Error('test click fault');return click.call(this);};
       window.Blob=function(...args){const b=new NativeBlob(...(state.wrong?[['wrong']]:args));state.last=b;state.blobCount++;return b;};
       URL.createObjectURL=function(b){state.same=b===state.last;if(state.failURL)throw Error('test URL fault');state.urls++;return make.call(URL,b);};
       URL.revokeObjectURL=function(u){state.revokes++;return revoke.call(URL,u);};
@@ -98,6 +101,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
                 dest=tmp/f'compact-{transport}.{kind}';new,raw=download(p,dest,before,kind)
                 data=extract(raw,kind);assert data['head']==new and head(p)==h
                 assert save(p,tmp/f'after-{transport}.{kind}')==before
+                dest.write_bytes(raw+b'\\n'*11) # original file has deliberately different disk length
                 other=ctx.new_page();other.on('dialog',lambda d:d.accept())
                 other.goto(dest.as_uri());expect(other.locator('#current-root')).to_have_text(new)
                 assert other.locator('#entry-area iframe').count()==0 and read_value(other)=={'entry':None,'doc':S}
@@ -106,7 +110,13 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
                 _,same=download(other,samefile,raw,kind);assert extract(same,kind)['records']==data['records'] and extract(same,kind)['head'] is None
                 # private file requires explicit known IDH, then ordinary patch/reopen
                 other.goto(samefile.as_uri());expect(other.locator('#current-root')).to_have_text('Не открыта')
-                select(other,new);nexthead=patch(other,[{'op':'add','path':'/subsequent','value':True}])
+                select(other,new);choose(other,True)
+                assert '+62' in other.locator('#compact-size').text_content()
+                assert 'не размер исходного файла' in other.locator('#compact-size').text_content()
+                _,published=download(other,tmp/f'republished-{transport}.{kind}',same,kind)
+                assert extract(published,kind)['records']==data['records'] and extract(published,kind)['head']==new
+                assert dest.read_bytes()==raw+b'\\n'*11
+                nexthead=patch(other,[{'op':'add','path':'/subsequent','value':True}])
                 saved=tmp/f'subsequent-{transport}.{kind}';after=save(other,saved);assert len(extract(after,kind)['records'])==2
                 other.goto(saved.as_uri()+'#head='+nexthead);expect(other.locator('#current-root')).to_have_text(nexthead)
                 assert read_value(other,'/subsequent') is True
@@ -134,14 +144,14 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
             else:d.accept()
         p.on('dialog',dialog);downloads=[];p.on('download',lambda d:downloads.append(d))
         setup(p,(ROOT/'dist'/'html_dbms.html').as_uri())
-        entry={'type':'application/javascript','source':"export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{try{await db.patch([{op:'add',path:'/rpc',value:true}]);}catch(e){mount.textContent='cancelled'}}}"}
+        entry={'type':'application/javascript','source':"export async function main(db,mount){mount.textContent='ready';mount.dataset.compact=typeof db.prepareCompact;mount.onclick=async()=>{try{await db.patch([{op:'add',path:'/rpc',value:true}]);}catch(e){mount.textContent='cancelled'}}}"}
         create_database(p,json.dumps({'entry':entry,'a':1}));close_editor(p);g=head(p)
         fill_patch(p,'[{"op":"add","path":"/unsaved","value":42}]');p.locator('#ed-append').click()
         expect(p.locator('#ed-apply')).to_be_enabled();decisions['discard']=False
         p.locator('#compact').evaluate('e=>e.click()');expect(p.locator('#json-editor')).to_be_visible();assert p.locator('#compact-preview').count()==0
         decisions['discard']=True;p.locator('#compact').evaluate('e=>e.click()');expect(p.locator('#compact-preview')).to_be_visible();cancel(p)
         assert read_value(p)=={'entry':entry,'a':1}
-        p.locator('#launch-entry').click();frame=p.frame_locator('#entry-area iframe');expect(frame.locator('#app')).to_have_text('ready')
+        p.locator('#launch-entry').click();frame=p.frame_locator('#entry-area iframe');expect(frame.locator('#app')).to_have_text('ready');assert frame.locator('#app').get_attribute('data-compact')=='undefined'
         frame.locator('#app').click();expect(p.locator('#tx-preview')).to_be_visible()
         p.locator('#compact').evaluate('e=>e.click()');assert p.locator('#compact-preview').count()==0
         p.locator('#tx-cancel').click();expect(frame.locator('#app')).to_have_text('cancelled')
@@ -161,6 +171,10 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
         p.wait_for_function("document.getElementById('status').textContent.includes('COMPACTION_MISMATCH')");p.evaluate('c58.wrong=false');assert not downloads
         choose(p);p.evaluate('c58.failURL=true');p.locator('#compact-confirm').click()
         p.wait_for_function("document.getElementById('status').textContent.includes('test URL fault')");p.evaluate('c58.failURL=false');assert not downloads
+        choose(p);p.evaluate('c58.failClick=true');p.locator('#compact-confirm').click()
+        p.wait_for_function("document.getElementById('status').textContent.includes('test click fault')");p.evaluate('c58.failClick=false');assert not downloads
+        choose(p);p.locator('#compact-copy-id').click();p.evaluate("window.oldCopy=document.getElementById('compact-copy-id')");cancel(p)
+        choose(p);p.evaluate('window.oldCopy.click()');expect(p.locator('#compact-confirm')).to_be_visible();cancel(p)
         # exact same Blob, zero additional cryptography or construction after confirm; revoke once
         choose(p);counts=p.evaluate('({crypto:c58.crypto,blob:c58.blobCount,urls:c58.urls,revokes:c58.revokes})')
         p.evaluate('c58.failNotice=true')

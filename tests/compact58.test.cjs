@@ -43,6 +43,7 @@ async function compact(api,s,h,publish=false){
 async function reopen(api,x){const t=api.adoptStore(x.data);const report=await api.openDatabase(t,x.info.head);assert.equal(report.status,'complete');assert.equal(report.events,1);return t;}
 async function fixture(api=db){
  const S=JSON.parse('{"":null,"a/b":{"~":true,"__proto__":"safe","constructor":1.5},"array":[false,1,"😀"],"$refs":{"alias":"user data"},"entry":null}');
+ S.numbers=[0,0.1,Number.MIN_VALUE,Number.MAX_SAFE_INTEGER,-Number.MAX_SAFE_INTEGER];S.unicode='e\u0301😀';
  const {s,h:g}=await create(api,S),h=await patch(api,s,g,[{op:'move',from:'/array/0',path:'/array/2'},{op:'copy',from:'/a~1b',path:'/copied'},{op:'add',path:'/removed',value:7}]);
  const end=await patch(api,s,h,[{op:'remove',path:'/removed'},{op:'replace',path:'/a~1b/~0',value:false}]);
  const other=await create(api,{unrelated:'not transferred'});for(const [id,ct] of Object.entries(api.snapshot(other.s).records))api.writePhysical(s,id,ct);
@@ -65,6 +66,7 @@ async function guards(){
  await assert.rejects(db.prepareCompact(s,'bad'),code('INVALID_HEAD'));
  await assert.rejects(db.prepareCompact(s,h,{publish:'yes'}),code('INVALID_RECORD'));
  const unopened=db.adoptStore(db.snapshot(s));await assert.rejects(db.prepareCompact(unopened,h),code('UNVERIFIED_HEAD'));
+ db.unpublish(unopened);assert.equal(db.storeInfo(unopened).head,null);const unpubRev=db.revision(unopened);db.unpublish(unopened);assert.equal(db.revision(unopened),unpubRev);
  const st=await db.preparePatch(s,h,[{op:'replace',path:'/a',value:2}]);await assert.rejects(db.prepareCompact(s,h),code('STALE_TRANSACTION'));db.cancel(st.stage);
  const view=db.beginView(s,h);await assert.rejects(db.prepareCompact(s,h),code('STALE_TRANSACTION'));db.endView(view.view);
  const r=await db.prepareCompact(s,h);
