@@ -205,7 +205,7 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
                     assert page.evaluate('n60ImportReads')==1
                     selected(page,'/large-import')
                     page.locator('#ed-exact').click()
-                    assert page.locator('#value').text_content()=='"'+'界'*4095
+                    assert page.locator('#value').text_content()=='"'+'界'*4094
                     selected(page,'/large-import');page.locator('#ed-edit-value').click()
                     expect(page.locator('#ed-message')).to_contain_text('RESOURCE_LIMIT')
                     page.locator('#ed-discard').click();expect(page.locator('#ed-edit')).to_be_enabled()

@@ -82,6 +82,15 @@ jobs:
         run: .venv/bin/python tests/browser_editor60_boundaries.py
       - name: Paired production BASE and HEAD editor resource measurements
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" HDBMS_EDITOR_BENCHMARK="$RUNNER_TEMP/editor60-benchmark" .venv/bin/python tests/browser_editor60_bench.py
+      - name: Search chunk and synchronous page computation measurements
+        run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" HDBMS_EDITOR_COMPUTE="$RUNNER_TEMP/editor60-compute" .venv/bin/python tests/browser_editor60_chunks.py
+      - name: Preserve computation samples
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: editor60-compute
+          path: ${{ runner.temp }}/editor60-compute/
+          if-no-files-found: warn
       - name: Preserve paired resource samples
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
