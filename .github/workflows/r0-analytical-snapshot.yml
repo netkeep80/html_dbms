@@ -1,0 +1,38 @@
+name: R0 analytical snapshot (temporary)
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    if: github.event.pull_request.number == 70
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22.16.0'
+      - name: Exact source snapshot and locked test-only instrumentation
+        run: |
+          set -euo pipefail
+          base=5c624bb45e9affacf70ccc9edc0163af0898776f
+          out="$RUNNER_TEMP/r0-snapshot"
+          mkdir -p "$out"
+          git rev-parse HEAD > "$out/HEAD"
+          git ls-tree -r --full-tree "$base" > "$out/base-tree.txt"
+          git archive --format=tar.gz "$base" > "$out/base.tar.gz"
+          git archive --format=tar.gz HEAD docs/review-66 > "$out/review.tar.gz"
+          npm ci --ignore-scripts --no-audit --no-fund
+          tar -czf "$out/locked-devtools.tar.gz" node_modules
+          (cd "$out" && sha256sum *.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r0-analytical-snapshot
+          path: ${{ runner.temp }}/r0-snapshot/
+          if-no-files-found: error
+          retention-days: 1

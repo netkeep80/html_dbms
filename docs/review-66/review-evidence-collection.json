@@ -1,6 +1,7 @@
 {
   "schema": "repo-guard/resource-collection/v0",
   "members": [
+    ".github/workflows/r0-analytical-snapshot.yml",
     "docs/review-66/analyze-js.cjs",
     "docs/review-66/comment-equivalence.cjs",
     "docs/review-66/comment-inventory.cjs",
