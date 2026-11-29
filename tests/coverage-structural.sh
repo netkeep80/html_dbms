@@ -7,11 +7,13 @@ head=$(git rev-parse HEAD)
 python="$root/.venv/bin/python"
 reports="$RUNNER_TEMP/structural-coverage"
 mkdir -p "$reports"
+"$python" -m pip install --disable-pip-version-check coverage==7.13.3
 for label in base head; do
   ref="$base"; if [ "$label" = head ]; then ref="$head"; fi
   work=$(mktemp -d "$RUNNER_TEMP/coverage-$label-XXXXXX")
   out="$reports/$label"; mkdir -p "$out"
   git archive "$ref" | tar -x -C "$work"
+  "$python" "$root/tests/coverage-builder.py" measure "$work" "$out" "$ref"
   node "$root/tests/coverage-structural.cjs" instrument "$work" "$out/meta.json" "$ref"
   (
     cd "$work"
@@ -31,4 +33,7 @@ for label in base head; do
   )
   rm -rf "$work"
 done
+builder_status=0
+"$python" tests/coverage-builder.py report "$reports/base" "$reports/head" "$reports/builder-report.json" || builder_status=$?
 node tests/coverage-structural.cjs report "$reports/base" "$reports/head" "$reports/report.json"
+exit "$builder_status"

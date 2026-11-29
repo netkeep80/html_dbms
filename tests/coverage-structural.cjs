@@ -112,7 +112,25 @@ function report(baseDir,headDir,output){
  // Refuse silently omitted new or modified production JS modules. Broader
  // inventory (including build/Python and cash code) remains #66.
  const changedFiles=cp.execFileSync('git',['diff','--name-only',base.ref,head.ref],{encoding:'utf8'}).trim().split('\n');
- const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!files.includes(f));
+ // The Python builder has its own original-source maps and mandatory gate.
+ const builderPath=path.join(path.dirname(output),'builder-report.json');
+ const builderChanged=changedFiles.includes('build.py');
+ let builderVerified=false;
+ if(fs.existsSync(builderPath)){
+  const b=JSON.parse(fs.readFileSync(builderPath,'utf8'));
+  assert.equal(b.base,base.ref);assert.equal(b.head,head.ref);
+  assert.equal(b.baselineSha256,sha(cp.execFileSync('git',['show',base.ref+':build.py'])));
+  assert.equal(b.headSha256,sha(cp.execFileSync('git',['show',head.ref+':build.py'])));
+  assert.equal(b.pass,b.uncoveredChanged.length===0&&b.regressions.length===0);
+  for(const kind of ['statements','lines','functions','branches']){
+   const m=b.metrics[kind];assert.equal(m.head.total,m.changed.total+m.unchanged.total);
+   if(m.changed.covered!==m.changed.total)assert.equal(b.pass,false);
+  }
+  result.scope=[...result.scope,'build.py'];result.modules['build.py']=b;
+  builderVerified=true;if(!b.pass)result.pass=false;
+ }
+ if(builderChanged&&!builderVerified)result.pass=false;
+ const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!files.includes(f)&&!(f==='build.py'&&builderVerified));
  if(outside.length){result.unmeasuredChanged=outside;result.pass=false;console.error('COVERAGE SCOPE MUST BE EXTENDED',outside);}
  const exists=(ref,file)=>cp.spawnSync('git',['cat-file','-e',ref+':'+file],{stdio:'ignore'}).status===0;
  for(const file of files){
