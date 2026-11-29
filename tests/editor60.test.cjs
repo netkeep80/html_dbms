@@ -197,6 +197,26 @@ function actual(s,h,D){
  const noEntry=await make({});
  assert.deepEqual(db.entryInfo(noEntry.s,noEntry.h),{available:false});
  reject(()=>db.entryLaunch(noEntry.s,noEntry.h),'INVALID_JSON');
+ // Retained trusted debug API: exact decrypted messages, legacy coverage regression.
+ const full=JSON.parse(await db.debugDatabase(s,nh,{guard:()=>{}}));
+ assert.equal(full.status,'complete');assert.equal(full.records.length,2);
+ assert.deepEqual(full.records[0].payload,S);assert.deepEqual(full.records[1].payload,P);
+ assert.equal(full.records[1].message,detail.message);
+ const blankExport=await make({entry:{type:'application/javascript',source:'export function main(){}',export:''}});
+ assert.equal(db.entryLaunch(blankExport.s,blankExport.h).export,'main');
+ // Real WebCrypto failure injection in this isolated process; no ciphertext or
+ // proof mutation. Recheck the untouched store using normal WebCrypto afterward.
+ const fault=await make({x:1}),faultBefore=db.snapshot(fault.s),faultProof=db.proofInfo(fault.s,fault.h),subtle=globalThis.crypto.subtle,decrypt=subtle.decrypt;
+ let historyFault=await db.historyOpen(fault.s,fault.h);
+ try{
+  subtle.decrypt=async()=>{throw Error('injected authentication failure');};
+  const unavailable=await db.historyEvent(historyFault.history,0,'debug');
+  assert.equal(unavailable.detailStatus,'unavailable');assert.equal(unavailable.report.status,'broken');
+  db.endHistory(historyFault.history);
+  const noHistory=await db.historyOpen(fault.s,fault.h);assert.equal(noHistory.report.status,'broken');assert.equal(noHistory.history,undefined);
+ }finally{subtle.decrypt=decrypt;}
+ assert.deepEqual(db.snapshot(fault.s),faultBefore);assert.deepEqual(db.proofInfo(fault.s,fault.h),faultProof);
+ assert.equal((await db.verifyDatabase(fault.s,fault.h)).status,'complete');
  console.log('N60 CORE LEASE/READ/ENTRY EDGE WITNESSES PASS');
  console.log('N60 U1 CORE HISTORY/SEARCH/DIAGNOSTIC PASS');
  console.log('N60 U1 A/B NODE PASS: '+P.length+' operations, '+groups.length+' independent prefix oracles, exact stage and replay');
