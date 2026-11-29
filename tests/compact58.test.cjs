@@ -17,7 +17,7 @@ function events(data,h){
  return out.reverse();
 }
 function independent(source,h,target,h2){
- const input={source:events(source,h),candidate:events(target,h2)};
+ const input={source:events(source,h),candidate:events(target,h2),candidate_slots:Object.keys(target.records)};
  const result=cp.execFileSync('python3',['tests/compact58-oracle.py'],{input:JSON.stringify(input),encoding:'utf8',maxBuffer:16*MiB});
  return JSON.parse(result);
 }
@@ -199,4 +199,65 @@ async function mutation(){
   }
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
-(async()=>{if(process.argv[2]==='resources'){await resources();await boundaryStates();await incompressible();}else if(process.argv[2]==='mutation')await mutation();else{await fixture();await guards();await fuzz();console.log('C1 CORE PASS');}})().catch(e=>{console.error(e);process.exitCode=1;});
+
+// SC1-A01: matched fault/control pair + one disabled production guard.
+// The injected fault is identical in each pair; a valid replay alone is not
+// enough. The unmodified guard must reject, the disabled guard must survive
+// that fault, and the very same rejection witness must then fail.
+async function sc1Mutation(){
+ const src=fs.readFileSync(path.join(__dirname,'../src/core.js'),'utf8'),os=require('node:os'),tmp=fs.mkdtempSync(path.join(os.tmpdir(),'sc1-mutants-'));
+ const prepare='const res=await prepareInternal(target,null,p.S,{publish},base+scratch,check);stage=res.stage;check();';
+ const count='const m=meta(target),dest=storeInfo(target),rt=2*dest.bytes+16;';
+ const ancestry='verified.report.head===res.head&&verified.report.events===1&&verified.ids.size===1&&verified.ids.has(res.slot)&&dest.count===1&&dest.head===(publish?res.head:null)';
+ const variants=[
+  ['semantic-equality',prepare,prepare.replace('p.S,','{a:2},'),'&&jsonEqual(p.S,q.S)','&&true','Candidate state differs'],
+  ['extra-physical-slot',count,'const m=meta(target),old=meta(s),id=Object.keys(old.raw)[0],ct=old.raw[id];ensure(id!==res.slot,"INVALID_RECORD","Fault slot collision");const extra=projected(m,id,ct,m.head);put(m.raw,id,ct);Object.assign(m,extra);const dest=storeInfo(target),rt=2*dest.bytes+16;', '&&dest.count===1','&&true','Candidate ancestry/publication'],
+  ['predecessor',prepare,'const first=await prepareInternal(target,null,p.S,{publish:false},base+scratch,check);commitInternal(target,first.stage);const res=await prepareInternal(target,first.head,[{op:"test",path:"/a",value:1}],{publish},base+scratch,check);stage=res.stage;check();',ancestry,'verified.report.head===res.head&&verified.ids.has(res.slot)&&dest.head===(publish?res.head:null)','Candidate ancestry/publication']
+ ];
+ const replace=(code,from,to)=>{assert.equal(code.split(from).length,2,from);return code.replace(from,to);};
+ const load=(name,code)=>{const file=path.join(tmp,name+'.mjs');fs.writeFileSync(file,code);return require(file);};
+ async function source(api){const {s,h:g}=await create(api,{a:0});return {s,h:await patch(api,s,g,[{op:'replace',path:'/a',value:1}])};}
+ async function rejection(api,message){
+  const {s,h}=await source(api),before=api.snapshot(s),proof=api.proofInfo(s,h),rev=api.revision(s);
+  let candidate,accepted=false;
+  try{
+   await assert.rejects(async()=>{const q=await api.prepareCompact(s,h);candidate=q.candidate;accepted=true;},e=>e.code==='COMPACTION_MISMATCH'&&e.message===message);
+  }finally{
+   if(candidate)api.cancelCompact(candidate);
+   assert.deepEqual(api.snapshot(s),before);assert.deepEqual(api.proofInfo(s,h),proof);assert.equal(api.revision(s),rev);
+   if(accepted)assert.equal(api.storeInfo(s).count,2);
+  }
+ }
+ try{
+  const {s,h}=await source(db);await compact(db,s,h);console.log('SC1 CONTROL PASS unmodified production');
+  for(const [name,at,fault,guard,disabled,message] of variants){
+   const injected=replace(src,at,fault);
+   await rejection(load(name+'-fault',injected),message);
+   console.log('SC1 FAULT REJECTED',name,message);
+   await assert.rejects(rejection(load(name+'-disabled',replace(injected,guard,disabled)),message),{code:'ERR_ASSERTION',message:/Missing expected rejection/});
+   console.log('SC1 PRODUCTION GUARD MUTANT KILLED',name);
+  }
+  // Independent oracle sensitivity: real authenticated wire, no disabled
+  // production guards. Extra physical slot is NOT a second ancestry event.
+  const old=db.snapshot(s),good=await compact(db,s,h),goodEvents=events(good.data,good.info.head);
+  const sourceEvents=events(old,h),slots=Object.keys(good.data.records);
+  const wrong=await create(db,{a:2}),wrongData=db.snapshot(wrong.s);
+  const different=events(wrongData,wrong.h);
+  const prev=sourceEvents.at(-1);
+  const oracle=(candidate,candidate_slots,expected)=>{
+   const p=cp.spawnSync('python3',['tests/compact58-oracle.py'],{input:JSON.stringify({source:sourceEvents,candidate,candidate_slots}),encoding:'utf8'});
+   assert.equal(p.error,undefined);assert.equal(p.signal,null);
+   if(!expected){assert.equal(p.status,0,p.stderr);return;}
+   assert.notEqual(p.status,0);assert.ok(p.stderr.includes('AssertionError: '+expected),p.stderr);
+   console.log('SC1 INDEPENDENT ORACLE REJECTED',expected);
+  };
+  oracle(goodEvents,slots,null);
+  oracle(different,Object.keys(wrongData.records),'candidate semantic equality');
+  const extraId=Object.keys(old.records).find(id=>!slots.includes(id));assert.ok(extraId);
+  oracle(goodEvents,[...slots,extraId],'candidate physical slots');
+  oracle([prev],[db.physicalId(h)],'candidate genesis tag');
+  oracle(sourceEvents,Object.keys(old.records),'candidate event count');
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+}
+
+(async()=>{if(process.argv[2]==='resources'){await resources();await boundaryStates();await incompressible();}else if(process.argv[2]==='mutation'){await mutation();await sc1Mutation();}else{await fixture();await guards();await fuzz();console.log('C1 CORE PASS');}})().catch(e=>{console.error(e);process.exitCode=1;});

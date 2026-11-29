@@ -23,7 +23,12 @@ def replay(events):
         S=P if not i else o.apply(S,P);prev=raw
     return S,B,D
 d=json.load(sys.stdin)
-s,_,_=replay(d['source']);assert len(d['candidate'])==1
-t,B,D=replay(d['candidate']);assert o.equal(s,t)
+s,_,_=replay(d['source']);assert len(d['candidate'])==1, 'candidate event count'
+e=d['candidate'][0]
+assert bytes.fromhex(e['M'])[0]==0, 'candidate genesis tag'
+if 'candidate_slots' in d:
+    expected=base64.urlsafe_b64encode(base64.urlsafe_b64decode(e['head'])[:16]).decode().rstrip('=')
+    assert d['candidate_slots']==[expected], 'candidate physical slots'
+t,B,D=replay(d['candidate']);assert o.equal(s,t), 'candidate semantic equality'
 v=o.codec.vector(b'',B);assert v['M']==d['candidate'][0]['M'] and v['head']==d['candidate'][0]['head'] and v['nextD']==D.hex()
 print(json.dumps({'events':len(d['source']),'newEvents':1,'dictionaryBytes':len(D),'head':v['head']}))
