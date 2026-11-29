@@ -1605,7 +1605,7 @@ function exportValue(pointer,c){
 }
 async function applyFromEditor(P,c){
  if(busy)throw Error('Запись уже выполняется');busy=true;
- try{const r=await edit(P,c);if(r.changed)renderEntry();}finally{busy=false;}
+ try{const r=await edit(P,c);if(r.changed)renderEntry();}catch(e){if(e.code!=='STALE_TRANSACTION'||c.epoch===epoch)err(e);throw e;}finally{busy=false;}
 }
 const editor=createJsonEditor(db,$,makeElement,{
  guard,error:err,context,diagnosis:()=>lastReport,canCreate:()=>!!store&&db.storeInfo(store).count===0,
