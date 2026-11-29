@@ -115,7 +115,14 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 append_raw(page,[{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':'export function main(db,mount){mount.textContent="N60_APP_READY"}'}}])
                 page.locator('#ed-apply').click();h=commit(page);close_editor(page)
                 assert page.locator('iframe').count()==0
-                page.locator('#launch-entry').click();expect(page.frame_locator('#entry-area iframe').locator('#app')).to_have_text('N60_APP_READY')
+                page.locator('#launch-entry').click()
+                page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+                for _ in range(200):
+                    children=[f for f in page.frames if f!=page.main_frame and not f.is_detached()]
+                    if len(children)==1:break
+                    page.wait_for_timeout(50)
+                assert len(children)==1
+                expect(children[0].locator('#app')).to_have_text('N60_APP_READY')
                 choices['stop']=False;page.locator('#editor-toggle').click()
                 expect(page.locator('#json-editor')).to_be_hidden();expect(page.locator('#entry-area iframe')).to_have_count(1)
                 choices['stop']=True;open_editor(page);expect(page.locator('#entry-area iframe')).to_have_count(0);close_editor(page);assert page.locator('iframe').count()==0
