@@ -180,6 +180,38 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
                     page.locator('#head').fill(data['head']);page.locator('#open-head').click()
                     expect(page.locator('#status')).to_contain_text('БД проверена и открыта')
                     assert read_value(page,'/b/x')==1
+                    # A08: real File objects, observe reads at the native IO
+                    # boundary. Both RECORD and aggregate denial precede IO.
+                    open_editor(page);draft(page)
+                    page.evaluate("""()=>{const original=File.prototype.arrayBuffer;window.n60ImportReads=0;
+                      File.prototype.arrayBuffer=function(){window.n60ImportReads++;return original.call(this);};
+                      window.n60RestoreImport=()=>{File.prototype.arrayBuffer=original;};}""")
+                    for size in (40*1024*1024+1,40*1024*1024):
+                        page.locator('#json-file').evaluate("""(e,size)=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(size)],'denied.json'));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",size)
+                        page.wait_for_function("document.getElementById('json-file').value===''")
+                        expect(page.locator('#ed-message')).to_contain_text('RESOURCE_LIMIT')
+                        assert page.evaluate('n60ImportReads')==0
+                        expect(page.locator('#ed-apply')).to_be_disabled()
+                    page.locator('#ed-discard').click();expect(page.locator('#ed-edit')).to_be_enabled()
+                    draft(page);prompts.append('large-import')
+                    # 8MiB+ strict UTF-8 JSON; text-mode limit must not be an
+                    # import cap. CJK makes actual bytes >8MiB while the draft
+                    # remains within accepted work/reservation budgets.
+                    length=2796203
+                    size=page.locator('#json-file').evaluate("""(e,n)=>{const dt=new DataTransfer();const f=new File(['"','界'.repeat(n),'"'],'large.json',{type:'application/json'});dt.items.add(f);e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));return f.size;}""",length)
+                    assert size==3*length+2 and size>8*1024*1024
+                    page.wait_for_function("document.getElementById('json-file').value==='' ",timeout=60000)
+                    expect(page.locator('#ed-apply')).to_be_enabled(timeout=60000)
+                    assert page.evaluate('n60ImportReads')==1
+                    selected(page,'/large-import')
+                    page.locator('#ed-exact').click()
+                    assert page.locator('#value').text_content()=='"'+'界'*4095
+                    selected(page,'/large-import');page.locator('#ed-edit-value').click()
+                    expect(page.locator('#ed-message')).to_contain_text('RESOURCE_LIMIT')
+                    page.locator('#ed-discard').click();expect(page.locator('#ed-edit')).to_be_enabled()
+                    page.evaluate('n60RestoreImport()');close_editor(page)
+                    assert read_value(page,'/b/x')==1
+                    print('N60 A08 IMPORT ADMISSION PASS',kind,json.dumps({'bytes':size,'actualReads':1,'deniedReads':0}),flush=True)
                 assert page.locator('#current-root').text_content()==data['head']
                 assert not errors,errors
                 print('N60 NATIVE BOUNDARY PASS',mode,kind,flush=True)
