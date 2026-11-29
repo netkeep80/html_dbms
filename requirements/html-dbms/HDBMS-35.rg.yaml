@@ -31,3 +31,5 @@ relations:
     target: {kind: artifact, path: 'tests/n3-cash.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/browser_editor60_boundaries.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_bench.py'}
