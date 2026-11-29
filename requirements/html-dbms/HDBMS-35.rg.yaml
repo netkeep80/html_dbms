@@ -1,9 +1,9 @@
 format: repo-guard/requirement-v1
 id: HDBMS-35
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
-  ### HDBMS-35 — Локальные ресурсы редактора (#60, проект U0)
-  Все read/draft/search/history/detail/DOM/IO leases ограничены численными caps и общей admission формулой §8 docs/editor-60-U0.md до опасных выделений, с отменой и stale checks; один heavy job/stage, без полной DOM-копии и без массива материализованных исторических состояний. Нормативные /5 limits/counters/crypto неизменны; RESOURCE_LIMIT отличается от broken и не разрешает recovery. Параметры предложены для независимого U0 утверждения; U1 измерить фактические границы и обосновать любое изменение до приёмки.
+  ### HDBMS-35 — Локальные ресурсы редактора (#60)
+  Все read/draft/search/history/detail/DOM/IO leases ограничены численными caps и общей admission формулой §8 docs/editor-60-U0.md до опасных выделений, с отменой и stale checks; один heavy job/stage, без полной DOM-копии и без массива материализованных исторических состояний. Нормативные /5 limits/counters/crypto неизменны; RESOURCE_LIMIT отличается от broken и не разрешает recovery. Параметры §8 и U1-A01–A08 приняты; logical reserve не равен heap/RSS. Вычислительные latency targets приняты для измеренных fixtures, не гарантия end-to-end.
 relations:
   - predicates: [requires]
     target: {kind: requirement, id: HDBMS-14}
@@ -35,3 +35,5 @@ relations:
     target: {kind: artifact, path: 'tests/browser_editor60_bench.py'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/browser_editor60_chunks.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_wide.py'}

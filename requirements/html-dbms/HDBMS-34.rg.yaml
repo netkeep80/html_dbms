@@ -1,8 +1,8 @@
 format: repo-guard/requirement-v1
 id: HDBMS-34
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
-  ### HDBMS-34 — Изоляция данных интерфейса и сохранение (#60, проект U0)
+  ### HDBMS-34 — Изоляция данных интерфейса и сохранение (#60)
   JSON-данные, ключи, пути, code-looking text и metadata рендерятся как инертный текст в trusted DOM HTML/XML. Не исполнять/отправлять данные, не расширять RPC. Чистый экспортируемый шаблон содержит только физический store и штатный код, без plaintext DOM, draft/debug/search, private dictionary/proof/iframe; отсутствие localStorage/телеметрии. Standalone JSON — только явный экспорт по HDBMS-28.
 relations:
   - predicates: [requires]

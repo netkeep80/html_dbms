@@ -1,8 +1,8 @@
 format: repo-guard/requirement-v1
 id: HDBMS-30
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
-  ### HDBMS-30 — История единственной цепочки (#60, проект U0)
+  ### HDBMS-30 — История единственной цепочки (#60)
   История только по полностью verified ancestry выбранного anchor, в порядке genesis→anchor, ordinal/IDH/predecessor/timestamp/type. Пагинация bounded metadata; снимок всей БД через обычное verified open выбранного IDH, один proof, без кеша historical S/D и сканирования orphan slots. Историческая/неопределённая версия read-only до явного редактирования; occupied подтверждается отдельно по HDBMS-21.
 relations:
   - predicates: [requires]

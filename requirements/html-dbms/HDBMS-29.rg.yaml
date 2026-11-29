@@ -1,9 +1,9 @@
 format: repo-guard/requirement-v1
 id: HDBMS-29
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
-  ### HDBMS-29 — Ограниченный поиск (#60, проект U0)
-  Literal case-sensitive Unicode search ключей/значений в активном источнике, bounded DFS и результаты с переходом к точному узлу; явный incomplete при достижении бюджета. Не писать, не исполнять данные, отменять при смене контекста. Параметры §8 docs/editor-60-U0.md.
+  ### HDBMS-29 — Ограниченный поиск (#60)
+  Literal case-sensitive Unicode search ключей/значений в активном источнике, bounded DFS и результаты с переходом к точному узлу; явный incomplete при достижении бюджета. Не писать, не исполнять данные, отменять при смене контекста. До явной навигации к документу/корню/обычной странице освобождать search continuation и handles. Страница до 200 результатов и 256KiB суммарных UTF-8 previews. Параметры §8 docs/editor-60-U0.md.
 relations:
   - predicates: [requires]
     target: {kind: requirement, id: HDBMS-24}
@@ -25,3 +25,5 @@ relations:
     target: {kind: artifact, path: 'tests/browser_editor60.py'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/browser_editor60_boundaries.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_wide.py'}

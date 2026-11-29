@@ -1,8 +1,8 @@
 format: repo-guard/requirement-v1
 id: HDBMS-31
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
-  ### HDBMS-31 — Аутентифицированная отладка (#60, проект U0)
+  ### HDBMS-31 — Аутентифицированная отладка (#60)
   Отладка read-only в общем renderer: фактические M, ΔD, payload, predecessor/timestamp и разрешённый technical summary выбранного события после полного двухпроходного replay. При broken/limited/invalid-content/incompatible — только достоверный диагностический отчёт, не partial proof; не изменять ciphertext, не выдавать приватный D или proof. Bounded detail согласно §7–8 docs/editor-60-U0.md.
 relations:
   - predicates: [requires]

@@ -103,7 +103,7 @@ details#recovery-section summary{cursor:pointer}
  <div class="ed-grid"><section id="ed-documents" aria-label="Документы и события"></section><section id="ed-tree" aria-label="Дерево JSON"></section><section id="ed-properties" aria-label="Свойства"></section></div>
 </section>
 <!--
-HTML DBMS/5 — автономная темпоральная JSON-БД. Принятая архитектура N3.1; доверенный preview #49.
+HTML DBMS/5 — автономная темпоральная JSON-БД. Принятая архитектура N3.1, доверенный preview #49 и редактор #60.
 Один контейнер, одна БД, один корневой JSON object, одна криптографическая цепочка,
 один байтовый FIFO словарь 16384 Б. Поля корня являются обычными JSON-документами.
 Один непустой RFC 6902 Patch на транзакцию, глобальные RFC 6901 Pointer.
@@ -150,6 +150,10 @@ Apply освобождает view/draft, передаёт накопленный
 Диагностика доступна без proof; локальный отказ детализации не означает broken.
 Резервы draft 96MiB, UI 16MiB, text 8MiB, history 8MiB, detail 64MiB; 1024 handles,
 64 children, 200 search results, 32MiB поискового бюджета, всё в общем temporary 256MiB.
+HDBMS-23–35 приняты. Preview ключа/значения до 256 UTF-16 и 512 UTF-8 Б,
+суммарно до 64KiB на children, 256KiB на search; точное чтение сохраняется.
+Навигация отменяет поиск. JSON import: RECORD и aggregate admission до чтения,
+8MiB ограничивает полнотекстовое редактирование, не импорт.
 Нормативная физическая история и счётчики не изменены. Dirty Save требует выбора.
 Genesis по умолчанию {"entry":null}; произвольный строгий root object допустим.
 В обычном режиме sandbox занимает оставшийся viewport, панель переносит controls.

@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-18
 normative: |
   ### HDBMS-18 — Единая темпоральная БД N3 #59/#63
-  Строгие UTF8/JSON/scalars/decoded duplicates, произвольный root object, одно физическое событие, historical S/D, два прохода, whole-DB IDH, минимальный RPC, нет старой многоканальной архитектуры. N3.1 и #49 приняты и интегрированы в main BASE c1148e7d00897cd2ead734d5d6e7b09b538a0836; #60/U1 — кандидат Draft PR #68, no merge/close до независимой приёмки; #58 не начат.
+  Строгие UTF8/JSON/scalars/decoded duplicates, произвольный root object, одно физическое событие, historical S/D, два прохода, whole-DB IDH, минимальный RPC, нет старой многоканальной архитектуры. N3.1, #49 и системный JSON-редактор #60 приняты независимо; нормы HDBMS-23–35 действуют. #58 отдельный этап.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/core.js'}

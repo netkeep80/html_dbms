@@ -1,8 +1,8 @@
-# #60 — U1 план приёмки (не исполненные проверки)
+# #60 — действующая матрица приёмки U1
 
-Статус: проект U0. BASE c1148e7d00897cd2ead734d5d6e7b09b538a0836. Канонические нормы HDBMS-23–35 — предлагаемые; этот документ перечисляет будущие наблюдаемые witnesses, не утверждает выполнение. Существующие tests/n3.test.cjs, numeric47.test.cjs, n3-resources.cjs, n3-cash.cjs, browser_n3.py, browser_preview49.py, preview49.test.cjs, preview49-bench.cjs, cash-delivery.test.cjs, cash-money.test.cjs, pages-data.test.cjs, n3-build.py, coverage-gate.test.cjs сохраняются. Ни один из них сам по себе не доказывает #60.
+Статус: **ACCEPT U1**. Независимый ACCEPT U1 (P1=P2=P3=0): HEAD `0289e2265825fa75a2e716a454b8c68f41279780`, TREE `e6114bc525bda87adc88fbb2057bd574e3c004fa`, BASE `c1148e7d00897cd2ead734d5d6e7b09b538a0836`. [Решение владельца](https://github.com/netkeep80/html_dbms/pull/68#issuecomment-7255843116). HDBMS-23–35 приняты и активированы; #58 и #66 выполняются отдельно. Все критерии ниже приняты независимым супераудитом. Существующие N3/#49/HDBMS-20 и финальные релизные gates сохраняются; [фактические результаты и оригинальные архивы](editor-60-U1-status.md).
 
-| ID | Планируемый положительный и отрицательный witness |
+| ID | Принятый положительный и отрицательный witness |
 |---|---|
 | HDBMS-23 | Native fresh/fragment/publication open: editor collapsed, no eager root text/read; explicit open occupies viewport; keyboard focus/close/reopen; narrow layout, no forced OS fullscreen; dirty close refusal. |
 | HDBMS-24 | One renderer on Data/History/Debug, six types incl null, root/doc empty key, special pointers, scalar/array/object; no separate editor; RO controls; no misleading DB pointer on metadata. Inspect module/UI wiring and measure DOM. |
@@ -18,13 +18,13 @@
 | HDBMS-34 | HTML/XML XSS strings including script/markup/event handlers/URLs/constructor/__proto__/empty keys, no execution/network on view/edit/search/history/debug; save while dirty and selected debug produces clean static template + store only, reopen parity, explicit JSON export only chosen value; no telemetry/storage. |
 | HDBMS-35 | Numerical bounds §8, limit-1/at/+1 where feasible, wide array/object, long string/keys, deep nesting, cumulative draft/replay/retained, admission before dangerous allocation, cancellation release and stale async, one heavy job/stage; report observed timing/heap/RSS/DOM/bytes and exact norm counter parity. |
 
-Test implementation mapping (future): tests/editor60.test.cjs (Node core/view/draft/actions, error and state table, property/mutation/independent oracle adapter); tests/browser_editor60.py (native dual format, file:// and local HTTPS, editor UI/action/context/entry/XSS/save/preview); tests/editor60-resources.cjs (boundary benchmark and actual reserves, not fake state); existing independent oracle augmented only where required. Names provisional until U1; no files or verified_by edges created for absent tests. Test-only HTTPS harness may use Python stdlib TLS + ephemeral test cert or existing test tooling, no runtime deps; check actual secure context and native crypto, reject other network traffic. Test exact artifacts, no instrumented runtime for native acceptance. All data synthetic.
+Test implementation mapping: tests/editor60.test.cjs (Node core/view/draft/actions, error and state table, property/mutation/independent oracle adapter); tests/browser_editor60.py (native dual format, file:// and local HTTPS, editor UI/action/context/entry/XSS/save/preview); tests/editor60-resources.cjs (boundary benchmark and actual reserves, not fake state); existing independent oracle augmented only where required. Дополнительные фактические тесты и relations перечислены в итоговой матрице. Test-only HTTPS harness may use Python stdlib TLS + ephemeral test cert or existing test tooling, no runtime deps; check actual secure context and native crypto, reject other network traffic. Test exact artifacts, no instrumented runtime for native acceptance. All data synthetic.
 
-Structural coverage: update tests/coverage-structural.cjs/.sh and coverage-browser.py where required to include editor source and exact builder seam; BASE module absence supported explicitly, all new HEAD elements classified changed, no synthetic BASE hits; original hash/maps/samples, module observed required; independent self-test new module covered/uncovered/missing samples. Preserve A04 coverage classification and deletion-only regression. Full new/changed statements/lines/functions/branches 100%, individual unchanged regression 0, all old gates. API/error/state and requirement coverage independent matrix with evidence paths. Build twice, exact HTML/XML and source/license identity, no runtime deps. HDBMS-20 same approved cash exact shell + native CRUD, no public deployment before future independent acceptance/owner permission. Release #48/#4/#31/#50/#66 separately. No #58 implementation.
+Structural coverage: действуют tests/coverage-structural.cjs/.sh and coverage-browser.py where required to include editor source and exact builder seam; BASE module absence supported explicitly, all new HEAD elements classified changed, no synthetic BASE hits; original hash/maps/samples, module observed required; independent self-test new module covered/uncovered/missing samples. Preserve A04 coverage classification and deletion-only regression. Full new/changed statements/lines/functions/branches 100%, individual unchanged regression 0, all old gates. API/error/state and requirement coverage independent matrix with evidence paths. Build twice, exact HTML/XML and source/license identity, no runtime deps. HDBMS-20 same approved cash exact shell + native CRUD, public deployment только по независимому ACCEPT и разрешению владельца (получены для #60). Release #48/#4/#31/#50/#66 separately. No #58 implementation.
 
-U0 review checklist: exact BASE/tree, source inventory and conflicts, candidate lifecycle false, only docs/requirements changed, actual RepoGuard validation, no false implementation/test claims; approve or correct proposal before U1. STOP.
+U0 и U1 независимо приняты. При нормативной активации runtime сохраняется, все gates выполняются повторно.
 
-## Обязательные дополнительные witnesses U1-A01–A05 (план)
+## Обязательные дополнительные witnesses U1-A01–A05 (ACCEPT)
 
 | Уточнение | Наблюдаемый критерий |
 |---|---|
@@ -34,9 +34,9 @@ U0 review checklist: exact BASE/tree, source inventory and conflicts, candidate 
 | A04 | Native open collapsed на широком root/большом entry: instrumentation подтверждает отсутствие root serialization и whole-entry clone; source read только после explicit launch/consent и admission, отказ не запускает iframe. |
 | A05 | Dirty Save cancel сохраняет X/P и не создаёт файл; discard+Save сохраняет committed state, no new event, no plaintext; stale context отменяет draft, не переносит его. |
 
-U0 ACCEPT, разрешено U1, но эти и прежние U1 witnesses ещё предстоит выполнить.
+U0 и U1 ACCEPT; A01–A05 выполнены и независимо приняты.
 
-## U1-A06–A08 — уточнения независимого супераудита
+## U1-A06–A08 — принятые уточнения независимого супераудита
 
 - A06: каждый preview ключа и значения ≤256 UTF-16 и ≤512 UTF-8 Б; 64×1024≤64KiB, 200×1024≤256KiB. Считаются исходные строки summary/key, не метаданные DOM; Unicode scalar не разрезается, точный ключ/значение доступны через прежние handles. Количественная пагинация и search continuation неизменны.
 - A07: явная навигация по документам, страницам и корню прекращает поиск и освобождает handles/continuation до children; committed state не изменяется.
