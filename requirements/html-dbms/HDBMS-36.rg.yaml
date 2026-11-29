@@ -1,6 +1,6 @@
 format: repo-guard/requirement-v1
 id: HDBMS-36
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
   ### HDBMS-36 — Стандартный genesis компактной копии (#58, проект C0)
   Из полностью verified выбранного root S создавать независимый пустой store и ровно один стандартный genesis(S) с D0=empty() и существующим writer/codec/N0/crypto. Полная точная JSON-семантика, все собственные поля и entry без remap; обычный verifier complete и равенство S. Никакого checkpoint, child chains, нового wire, legacy.

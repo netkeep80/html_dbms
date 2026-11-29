@@ -1,6 +1,6 @@
 format: repo-guard/requirement-v1
 id: HDBMS-38
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
   ### HDBMS-38 — Единый проверенный candidate lease (#58, проект C0)
   Один opaque source-bound candidate под общей heavy/stage/editor exclusion, private S без лишнего полного clone; existing genesis/commit только в private T, обычный detached replay и сравнение S, затем замороженный physical envelope. Guard store/rev/IDH/ticket/proof/epoch/session/field/hash, отмена/stale освобождают lease, no retry/rebuild after confirmation; контракт §3.

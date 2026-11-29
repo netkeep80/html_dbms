@@ -1,6 +1,6 @@
 format: repo-guard/requirement-v1
 id: HDBMS-41
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
   ### HDBMS-41 — Совокупная ресурсная admission компактификации (#58, проект C0)
   Не ослаблять /5 caps/counters. Общий logical temporary 256MiB включает source proof и физический source charge, candidate, projected transient и export/Blob по §5; до опасных allocations, с safe integers, work/size guards, release before competing operations. RESOURCE_LIMIT не broken, не recovery, без частичного результата; не hard heap guarantee.

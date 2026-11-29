@@ -1,6 +1,6 @@
 format: repo-guard/requirement-v1
 id: HDBMS-40
-lifecycle: {accepted: false, current: false, published: false}
+lifecycle: {accepted: true, current: true, published: true}
 normative: |
   ### HDBMS-40 — Приватность и согласование UI (#58, проект C0)
   По умолчанию новый head=null, только явный выбор публикации h', приватный IDH доступен для отдельного сохранения. Dirty draft/active app требуют явного consent либо отказ с сохранением соответствующего состояния; no auto-run, no RPC compaction, no plaintext in export, no telemetry/network; §4.
