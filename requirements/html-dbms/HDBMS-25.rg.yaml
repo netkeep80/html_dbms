@@ -1,0 +1,17 @@
+format: repo-guard/requirement-v1
+id: HDBMS-25
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-25 — Ограниченное чтение узлов (#60, проект U0)
+  Только доверенные bounded read capabilities с opaque owner/revision/IDH/epoch-bound handles; lazy children pages, точный ключ/JSON Pointer и Unicode textPage, resolve стандартного RFC6901. Не возвращать приватные ссылки S/D/proof; не клонировать целый контейнер для выбора узла. Контракт и параметры §5, §8 docs/editor-60-U0.md.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-08}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-14}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-24}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

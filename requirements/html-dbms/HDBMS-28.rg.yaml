@@ -1,0 +1,19 @@
+format: repo-guard/requirement-v1
+id: HDBMS-28
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-28 — Строгий текст и standalone JSON (#60, проект U0)
+  Text mode выбранного поддерева, строгий исходный JSON и N0 до parse, без coercion/сокращённого текста. Импорт строгого UTF-8 JSON в собственное поле через draft с явным конфликтом; экспорт только точного выбранного committed значения с plaintext предупреждением. Большие значения доступны точными страницами; отказ полнотекстового режима при лимите не изменяет данные.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-08}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-17}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-25}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-26}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

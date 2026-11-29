@@ -1,0 +1,15 @@
+format: repo-guard/requirement-v1
+id: HDBMS-23
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-23 — Видимость и жизненный цикл редактора (#60, проект U0)
+  При загрузке контейнера системный JSON-редактор свёрнут; явное раскрытие занимает весь доступный viewport без Fullscreen API, скрывая основной экран. Свернуть можно без записи, с явным решением о несохранённом черновике. Поддержать клавиатурный фокус и узкий экран. Доступен независимо от entry; auto-open verified БД не раскрывает редактор.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-02}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-12}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

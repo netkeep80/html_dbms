@@ -1,0 +1,17 @@
+format: repo-guard/requirement-v1
+id: HDBMS-24
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-24 — Единое представление JSON (#60, проект U0)
+  Один renderer и модель узла для Данных, Истории и Отладки. В Данных корень и список его собственных полей (логических документов), дерево и свойства выбранного узла; шесть типов JSON, точный путь, признак сокращения, lazy expand. Служебные узлы истории/debug не являются адресами DB Patch; режимы RO не предоставляют изменение.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-06}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-08}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-23}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

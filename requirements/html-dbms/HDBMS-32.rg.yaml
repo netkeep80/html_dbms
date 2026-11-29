@@ -1,0 +1,19 @@
+format: repo-guard/requirement-v1
+id: HDBMS-32
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-32 — Genesis без прикладного starter (#60, проект U0)
+  Кнопка «Новая» для пустого контейнера при отсутствии явного исходного JSON создаёт ровно {"entry":null} как root object; код редактора не хранится в genesis. Явный допустимый root object, включая {}, сохраняется без навязанного поля entry. Прежняя проверка пустого store, явное подтверждение и publication genesis сохраняются.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-06}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-07}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-17}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-23}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

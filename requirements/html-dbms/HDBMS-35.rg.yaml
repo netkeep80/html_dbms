@@ -1,0 +1,15 @@
+format: repo-guard/requirement-v1
+id: HDBMS-35
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-35 — Локальные ресурсы редактора (#60, проект U0)
+  Все read/draft/search/history/detail/DOM/IO leases ограничены численными caps и общей admission формулой §8 docs/editor-60-U0.md до опасных выделений, с отменой и stale checks; один heavy job/stage, без полной DOM-копии и без массива материализованных исторических состояний. Нормативные /5 limits/counters/crypto неизменны; RESOURCE_LIMIT отличается от broken и не разрешает recovery. Параметры предложены для независимого U0 утверждения; U1 измерить фактические границы и обосновать любое изменение до приёмки.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-14}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-21}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

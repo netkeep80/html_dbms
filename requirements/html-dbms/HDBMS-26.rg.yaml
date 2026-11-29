@@ -1,0 +1,19 @@
+format: repo-guard/requirement-v1
+id: HDBMS-26
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-26 — Локальный последовательный черновик (#60, проект U0)
+  Один private COW draft и упорядоченный RFC6902 P; добавление, удаление, rename с явным конфликтом, тип/value, array move, copy/paste и raw Patch применяются относительно текущей проекции, существующей семантикой patchModel. Каждое действие атомарно для draft; root object после действия, без auto-write, generic diff или постоянного undo tree.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-06}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-08}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-17}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-25}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

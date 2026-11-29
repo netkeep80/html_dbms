@@ -1,0 +1,17 @@
+format: repo-guard/requirement-v1
+id: HDBMS-27
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-27 — Применение черновика и stale (#60, проект U0)
+  Draft связан с store/revision/IDH/epoch и текущим trusted context. Изменение контекста отменяет draft/handles; переход в другой контекст не переносит P. Явное Apply передаёт точный упорядоченный P в единственный HDBMS-21 pipeline; освобождает candidate до prepare, после подтверждения commit того же stage. Отмена/отказ завершают draft без физической мутации; это сообщается до Apply. Один commit — одна запись.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-14}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-21}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-26}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

@@ -1,0 +1,17 @@
+format: repo-guard/requirement-v1
+id: HDBMS-29
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-29 — Ограниченный поиск (#60, проект U0)
+  Literal case-sensitive Unicode search ключей/значений в активном источнике, bounded DFS и результаты с переходом к точному узлу; явный incomplete при достижении бюджета. Не писать, не исполнять данные, отменять при смене контекста. Параметры §8 docs/editor-60-U0.md.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-24}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-25}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-35}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}

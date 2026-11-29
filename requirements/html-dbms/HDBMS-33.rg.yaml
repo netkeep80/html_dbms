@@ -1,0 +1,21 @@
+format: repo-guard/requirement-v1
+id: HDBMS-33
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-33 — Отдельный запуск приложения (#60, проект U0)
+  Auto-open по fragment/publication сохраняется; никакого auto-run entry, включая утверждённую synthetic cash. Явный запуск валидного JavaScript entry в существующем sandbox/RPC; отсутствие/невалидность entry не блокирует редактор. При раскрытии редактора с активным iframe явно предложить остановку; при согласии отзыв сессии, при отказе редактор остаётся свёрнут; при сворачивании не перезапускать приложение автоматически. Сохранить ACK/revoke и контракты read/patch/getHead.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-02}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-12}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-20}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-23}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-27}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}
