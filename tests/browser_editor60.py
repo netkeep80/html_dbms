@@ -165,9 +165,11 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 expect(page.locator('#ed-exact')).to_be_visible()
                 # Invalid UTF-8 and valid strict import through the real input.
                 page.locator('#json-file').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'\xff'})
-                expect(page.locator('#ed-message')).not_to_have_text('')
+                page.wait_for_function("document.getElementById('json-file').value==='' ")
+                expect(page.locator('#ed-message')).to_contain_text('encoded')
                 prompts.append('imported')
                 page.locator('#json-file').set_input_files({'name':'imported.json','mimeType':'application/json','buffer':b'{"n":1}'})
+                page.wait_for_function("document.getElementById('json-file').value==='' ")
                 selected(page,'/imported');assert exact_value(page)=={'n':1}
                 # Dirty mode switch refusal keeps the draft; discard restores proof.
                 choices['discard']=False
