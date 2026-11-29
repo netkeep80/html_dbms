@@ -25,3 +25,9 @@ relations:
     target: {kind: artifact, path: 'src/json-editor.js'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/browser_editor60.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-mixed.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-mutation.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-oracle.py'}
