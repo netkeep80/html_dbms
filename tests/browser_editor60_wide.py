@@ -76,7 +76,7 @@ with TemporaryDirectory(prefix='hdbms60-wide-') as td,sync_playwright() as pw:
                 elif 'Запустить JavaScript' in d.message and not choices['launch']:d.dismiss()
                 else:d.accept()
             page.on('dialog',dialog);page.on('pageerror',lambda e:errors.append(str(e)))
-            page.add_init_script(OBSERVE)
+            page.add_init_script('('+OBSERVE+')()')
             start=perf_counter();page.goto(path.as_uri());expect(page.locator('#current-root')).to_have_text(data['head'],timeout=30000)
             collapsed_ms=(perf_counter()-start)*1000
             expect(page.locator('#json-editor')).to_be_hidden();expect(page.locator('#launch-entry')).to_be_visible()
