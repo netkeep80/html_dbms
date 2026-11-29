@@ -12,6 +12,23 @@ BASE `09923db4cdf7f10daae62c3ff2918517cea93fc0`; normative C0 `04aa5a303aae29552
 
 Общий предел 256 MiB logical reserve, не обещание heap/RSS. base=proofReservation(source)+2*sourceStoreBytes+16*physicalCount. До Object.keys/measure/serialization добавляется scratch=2*b+32*RECORD.nodes+32*n+16*MAX_DEPTH. Все стадии prepareInternal получают base+scratch; после commit в T stage proof освобождён; detached получает base+2*targetStoreBytes+16 и bounded parser scratch. Перед сравнением учитываются source и replayed proof, key arrays/work. Export до serialization допускается по base+2*targetStoreBytes+16+12*expectedBytes+4*templateBytes+32*templateNodes+EDITOR_LIMITS.uiBytes. Source учитывается консервативно; реальный RSS измеряется отдельно. Нормализованный размер текущего формата = размер чистого шаблона с пустым объектом минус 2 + точный размер canonical store. Shell уже проверяет допустимость нормализованного контейнера при открытии и записи. Нет обещания уменьшения размера, нового IDH или доступа к старому anchor в T.
 
+### Liveness по фактическим call sites
+
+| Call site | Что живо и где admission/release |
+|---|---|
+| prepareCompact: до Object.keys / prepareInternal | source proof + physical source, scratch для key vectors и parser; temporary(base,scratch) до обхода |
+| prepareInternal: до JSON.stringify / strictBytes / strictText | retained=base+scratch; существующие 3*b+2W+16*n до сериализации и parse; transient decoded strings/key sets учтены scratch |
+| prepareInternal: dictionaryDelta/applyDelta/compress/message | retained сохраняется, checks до C и M; фактическая C.buffer.byteLength в local.retained; native codec bounds не изменены |
+| prepareInternal: eventApply/seal | p.S и next.S не клонируются второй раз для genesis; local.retained, proofReservation(next), B/C/M, GCM и encode64 bound в existing temporary; projected проверяет target physical cap до encrypt |
+| prepareCompact: commitInternal | source base + stage proof + 2*res.storeBytes+16; commit только T, stage закрыт, T.proof=null до detached |
+| detached: authenticated / reverse pass | extra=base+Rt, retained source/target и существующие ciphertext/M/reverse reservations; guard каждого await |
+| detached: forward pass / strictBytes / eventApply | перед decompress/parse добавлен 2*U+32*RECORD.nodes в temporary и local retained, обычные work/record/state caps |
+| prepareCompact: jsonEqual | base+Rt+replayed proof + 32*(n+n')+16*MAX_DEPTH; work <= patchWork; после возврата нет ссылок на T/replay proof в candidate |
+| compactExport / exportDocument / Blob | единая 12*Ft+4*Tfmt+32*nt+UI над base+Rt до JSON.stringify, cloneNode, HTML/XML serialization, XML parse and Blob; actual Blob.size=Ft |
+| dialog / dispatch / revoke | сохраняется тот же immutable Blob и physical envelope под одним lease; no competing operations, no crypto/serialization on confirm; release в finally после revoke, stale guard before dispatch |
+
+Внешний observer compact58-reservation.cjs фиксирует реально вызванные temporary, measure, strict, seal, replay; production telemetry отсутствует. Свидетель отрицательного aggregate admission использует реальные source/candidate bytes, а template bounds синтетического core-test не являются измерением DOM. Native тесты проверяют exact same-format actual Blob.
+
 ## Трассировка witnesses
 
 | Requirement | Реализация / фактические тесты |

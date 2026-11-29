@@ -3,6 +3,14 @@ import json,sys,hashlib,base64
 from pathlib import Path
 from importlib.machinery import SourceFileLoader
 o=SourceFileLoader('c1_json',str(Path(__file__).with_name('n3-oracle.py'))).load_module()
+def unique_pairs(pairs):
+    out={}
+    for k,v in pairs:
+        assert k not in out
+        out[k]=v
+    return out
+def reject_constant(token):
+    raise ValueError(token)
 def replay(events):
     D=b'';S=None;prev=None
     for i,e in enumerate(events):
@@ -11,7 +19,7 @@ def replay(events):
         assert raw[:16]==hashlib.sha256(prev if i else H).digest()[:16]
         if i:assert M[1:49]==prev
         pos=73 if i else 1;n=M[pos];A=M[pos+1:pos+1+n]
-        D=o.codec.patch(D,A);B=o.codec.decode(M[pos+1+n:],D);P=json.loads(B.decode('utf8'))
+        D=o.codec.patch(D,A);B=o.codec.decode(M[pos+1+n:],D);P=json.loads(B.decode('utf8'),object_pairs_hook=unique_pairs,parse_constant=reject_constant)
         S=P if not i else o.apply(S,P);prev=raw
     return S,B,D
 d=json.load(sys.stdin)

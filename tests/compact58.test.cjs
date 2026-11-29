@@ -52,7 +52,24 @@ async function fixture(api=db){
  assert.equal(x.info.events,2);assert.equal(x.info.count,4);assert.equal(x.info.documents,Object.keys(api.readState(s,h)).length);
  assert.equal(x.data.head,null);assert.equal(old.head,end);
  const t=await reopen(api,x),state=api.readState(s,h);assert.deepEqual(api.readState(t,x.info.head),state);
- if(api===db)independent(old,h,x.data,x.info.head);
+ if(api===db){
+  independent(old,h,x.data,x.info.head);
+  const source=events(old,h),candidate=events(x.data,x.info.head);
+  const rejectOracle=(a,b)=>{const r=cp.spawnSync('python3',['tests/compact58-oracle.py'],{input:JSON.stringify({source:a,candidate:b}),encoding:'utf8'});assert.equal(r.error,undefined);assert.notEqual(r.status,0);};
+  rejectOracle(source,[...candidate,...candidate]);
+  const wrongHead=Buffer.from(candidate[0].head,'base64url');wrongHead[0]^=1;
+  rejectOracle(source,[{...candidate[0],head:wrongHead.toString('base64url')}]);
+  const badPrev=Buffer.from(source[1].M,'hex');badPrev[1]^=1;
+  const badHash=crypto.createHash('sha256').update(badPrev).digest();
+  const badSlot=crypto.createHash('sha256').update(badPrev.subarray(1,49)).digest().subarray(0,16);
+  rejectOracle([source[0],{head:Buffer.concat([badSlot,badHash]).toString('base64url'),M:badPrev.toString('hex')}],candidate);
+  rejectOracle(source,[source[0]]);
+  const latest=await db.openDatabase(s,end);assert.equal(latest.status,'complete');
+  const current=await compact(db,s,end),latestT=await reopen(db,current);
+  assert.equal(Object.hasOwn(db.readState(latestT,current.info.head),'removed'),false);
+  independent(old,end,current.data,current.info.head);
+  await db.openDatabase(s,h);
+ }
  assert.deepEqual((await compact(api,t,x.info.head,false)).data,x.data);
  const pub=await compact(api,t,x.info.head,true);assert.deepEqual(pub.data.records,x.data.records);assert.equal(pub.info.head,x.info.head);assert.equal(pub.info.deltaBytes,62);
  const tp=await reopen(api,pub),priv=await compact(api,tp,pub.info.head,false);assert.deepEqual(priv.data.records,pub.data.records);assert.equal(priv.info.head,pub.info.head);assert.equal(priv.info.deltaBytes,-62);assert.equal(priv.data.head,null);
@@ -66,10 +83,18 @@ async function guards(){
  await assert.rejects(db.prepareCompact(s,'bad'),code('INVALID_HEAD'));
  await assert.rejects(db.prepareCompact(s,h,{publish:'yes'}),code('INVALID_RECORD'));
  const unopened=db.adoptStore(db.snapshot(s));await assert.rejects(db.prepareCompact(unopened,h),code('UNVERIFIED_HEAD'));
+ const broken=db.adoptStore(db.snapshot(s));assert.equal((await db.openDatabase(broken,h)).status,'complete');
+ const id=db.physicalId(h),ct=db.snapshot(broken).records[id];
+ db.writePhysical(broken,id,(ct[0]==='A'?'B':'A')+ct.slice(1));
+ const damaged=db.snapshot(broken),damagedRev=db.revision(broken);
+ assert.equal((await db.openDatabase(broken,h)).status,'broken');
+ await assert.rejects(db.prepareCompact(broken,h),code('UNVERIFIED_HEAD'));
+ assert.deepEqual(db.snapshot(broken),damaged);assert.equal(db.revision(broken),damagedRev);
  db.unpublish(unopened);assert.equal(db.storeInfo(unopened).head,null);const unpubRev=db.revision(unopened);db.unpublish(unopened);assert.equal(db.revision(unopened),unpubRev);
  const st=await db.preparePatch(s,h,[{op:'replace',path:'/a',value:2}]);await assert.rejects(db.prepareCompact(s,h),code('STALE_TRANSACTION'));db.cancel(st.stage);
  const view=db.beginView(s,h);await assert.rejects(db.prepareCompact(s,h),code('STALE_TRANSACTION'));db.endView(view.view);
  const r=await db.prepareCompact(s,h);
+ const fake=Object.freeze({});assert.throws(()=>db.compactInfo(fake),code('STALE_TRANSACTION'));db.cancelCompact(fake);assert.equal(db.compactInfo(r.candidate).sourceHead,h);
  await assert.rejects(db.prepareCompact(s,h),code('STALE_TRANSACTION'));
  await assert.rejects(db.verifyDatabase(s,h),code('STALE_TRANSACTION'));
  for(const f of [()=>db.snapshot(s),()=>db.adoptStore({}),()=>db.parseStore('{}'),()=>db.readState(s,h),()=>db.readText(s,h),()=>db.beginView(s,h),()=>db.beginDraft(s,h),()=>db.beginDiagnostic(s,{}),()=>db.entryLaunch(s,h),()=>db.publish(s,h),()=>db.unpublish(s),()=>db.writePhysical(s,'bad','bad'),()=>db.commit(s,{})])assert.throws(f,code('STALE_TRANSACTION'));
@@ -121,6 +146,23 @@ async function resources(){
   console.log('C1 RESOURCE',JSON.stringify({label,bytes,before,ms:performance.now()-start,rss:process.memoryUsage().rss}));
  }
 }
+async function incompressible(){
+ // Reuse the accepted #60 xorshift fixture generator, not a financial fixture.
+ const bytes=Buffer.alloc(8*MiB);let seed=619;
+ for(let i=0;i<bytes.length;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;bytes[i]=seed&255;}
+ const text=bytes.toString('base64'),{s,h}=await create(db,{text});
+ const before=db.storeInfo(s),proof=db.proofInfo(s,h),rev=db.revision(s),start=performance.now();
+ let phase='prepare',result,q;
+ try{
+  q=await db.prepareCompact(s,h);phase='export';const x=db.compactExport(q.candidate,template);
+  db.finishCompact(q.candidate,x.expectedBytes);db.cancelCompact(q.candidate);q=null;
+  const t=db.adoptStore(x.data);assert.equal((await db.openDatabase(t,x.info.head)).status,'complete');assert.equal(db.readState(t,x.info.head,'/text'),text);
+  result={status:'complete',info:x.info};
+ }catch(e){assert.equal(e.code,'RESOURCE_LIMIT');result={status:'limited',phase,message:e.message};}
+ finally{if(q)db.cancelCompact(q.candidate);}
+ assert.deepEqual(db.storeInfo(s),before);assert.deepEqual(db.proofInfo(s,h),proof);assert.equal(db.revision(s),rev);assert.equal(db.readState(s,h,'/text'),text);
+ console.log('C1 INCOMPRESSIBLE',JSON.stringify({size:proof.size,before,result,ms:performance.now()-start,maxRSSKiB:process.resourceUsage().maxRSS}));
+}
 async function boundaryStates(){
  let deep=null;for(let i=0;i<31;i++)deep={x:deep};
  for(const [label,S] of [['depth32',{deep}],['wide400k',Object.fromEntries(Array.from({length:400000},(_,i)=>['k'+i,i]))],['nodes500k',{a:Array(499998).fill(null)}],['text30MiB',{a:'x'.repeat(30*MiB)}]]){
@@ -157,4 +199,4 @@ async function mutation(){
   }
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
-(async()=>{if(process.argv[2]==='resources'){await resources();await boundaryStates();}else if(process.argv[2]==='mutation')await mutation();else{await fixture();await guards();await fuzz();console.log('C1 CORE PASS');}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{if(process.argv[2]==='resources'){await resources();await boundaryStates();await incompressible();}else if(process.argv[2]==='mutation')await mutation();else{await fixture();await guards();await fuzz();console.log('C1 CORE PASS');}})().catch(e=>{console.error(e);process.exitCode=1;});
