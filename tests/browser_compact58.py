@@ -191,9 +191,9 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
         # Separate one-seam mutation, never a production acceptance artifact.
         if os.environ.get('HDBMS_COMPACT_EVIDENCE'):
             source=(ROOT/'dist'/'html_dbms.html').read_text('utf8')
-            seam='url=URL.createObjectURL(blob);'
+            seam='  url=URL.createObjectURL(blob);const a=makeElement(\'a\');'
             assert source.count(seam)==1
-            mutant=tmp/'mutant-rebuild.html';mutant.write_text(source.replace(seam,'url=URL.createObjectURL(new Blob([blob],{type:blob.type}));'),'utf8')
+            mutant=tmp/'mutant-rebuild.html';mutant.write_text(source.replace(seam,"  url=URL.createObjectURL(new Blob([blob],{type:blob.type}));const a=makeElement('a');"),'utf8')
             p=ctx.new_page();p.on('dialog',lambda d:d.accept());setup(p,mutant.as_uri())
             p.locator('#new-db').click();p.wait_for_function("document.getElementById('current-root').textContent.length===64")
             install_hooks(p);choose(p);p.evaluate('c58.prepared=c58.last')
