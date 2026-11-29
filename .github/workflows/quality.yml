@@ -27,6 +27,7 @@ jobs:
           node tests/numeric47.test.cjs
           node tests/n3.test.cjs
           node tests/preview49.test.cjs
+          node tests/editor60.test.cjs
           python3 tests/coverage_report.py "$NODE_V8_COVERAGE"
       - name: Preview sequential paging and resource witness
         run: node --expose-gc --max-old-space-size=768 tests/preview49-bench.cjs
