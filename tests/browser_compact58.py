@@ -113,6 +113,19 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
                 open_editor(other,'history');assert other.locator('#ed-tree').is_visible();close_editor(other);other.close()
                 evidence.append({'transport':transport,'format':kind,'source':h,'head':new,'sourceBytes':len(before),'targetBytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()})
                 assert not errors,errors;p.close();print('C1 NATIVE PASS',transport,kind,flush=True)
+        # Approved 720-row autonomous cash from exact native delivery, unchanged fixture.
+        cash=os.environ.get('HDBMS_CASH_DEMO')
+        if cash:
+            p=ctx.new_page();p.on('dialog',lambda d:d.accept());setup(p,Path(cash).resolve().as_uri())
+            g=head(p);assert len(g)==64
+            before=save(p,tmp/'cash-source.html');choose(p)
+            assert p.locator('#compact-head').text_content().endswith(g)
+            target=tmp/'compact-cash.html';new,raw=download(p,target,before,'html')
+            assert extract(raw,'html')['records']==extract(before,'html')['records'] and extract(raw,'html')['head'] is None
+            p.goto(target.as_uri()+'#head='+new);expect(p.locator('#current-root')).to_have_text(new)
+            assert p.locator('#entry-area iframe').count()==0
+            p.locator('#launch-entry').click();expect(p.frame_locator('#entry-area iframe').locator('#cash-count')).to_contain_text('720')
+            p.close();print('C1 APPROVED CASH NATIVE PASS',flush=True)
         # Separate native fault/counter witness: actual native crypto and Blob, no replacement codec.
         p=ctx.new_page();decisions={'discard':True,'stop':True}
         def dialog(d):

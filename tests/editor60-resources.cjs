@@ -162,6 +162,10 @@ async function long(){
  assert.deepEqual(db.readState(s,h),{v:count-1});
  stats.events=count;stats.counters=proof.counters;stats.store=db.storeInfo(s);
  stats.samples={historyOpenMs:opens,selectedEventMs:details,allMetadataPagesMs:pages,afterReleaseMemory:heap};
+ const compactStart=performance.now(),compact=await db.prepareCompact(s,h),out=db.compactExport(compact.candidate,{format:'html',templateBytes:150000,templateNodes:256});
+ db.cancelCompact(compact.candidate);const copy=db.adoptStore(out.data);assert.equal((await db.openDatabase(copy,compact.info.head)).events,1);assert.deepEqual(db.readState(copy,compact.info.head),{v:count-1});
+ assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);assert.equal(db.revision(s),rev);
+ stats.compact={ms:performance.now()-compactStart,info:compact.info};
 }
 async function wide(){
  const S={};for(let i=0;i<400000;i++)S['k'+i]=i;

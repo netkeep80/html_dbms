@@ -262,7 +262,7 @@ async function compactCopy(){
   appendText(box,'p','События выбранной истории: '+i.events+' → 1; не перенесено: '+(i.events-1)+'; физических записей: '+i.count+' → 1; полей корня: '+i.documents,'compact-count');
   const delta=i.deltaBytes,sign=(delta>=0?'+':'')+delta;
   appendText(box,'p','Store: '+i.beforeBytes+' → '+i.afterBytes+' Б (Δ '+sign+' Б)','compact-store-size');
-  appendText(box,'p','Нормализованный экспорт текущего формата: '+(compactTemplateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
+  appendText(box,'p','Нормализованный экспорт текущего формата (не размер исходного файла): '+(compactTemplateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
   appendText(box,'p','История не переносится в копию. Исходная БД и файл остаются неизменными. Старые anchors в копии не гарантируются. Размер может увеличиться; IDH может совпасть.');
   appendText(box,'p','Сохраните новый IDH отдельно. Непубликация не отзывает доступ: если IDH совпадает, прежние держатели IDH сохраняют доступ к копии.','compact-access');
   appendText(box,'p',i.head===i.sourceHead?'IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');

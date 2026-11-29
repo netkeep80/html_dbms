@@ -25,3 +25,9 @@ relations:
     target: {kind: artifact, path: 'tests/compact58.test.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/compact58-oracle.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_compact58.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-cash.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-resources.cjs'}

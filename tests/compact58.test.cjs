@@ -88,6 +88,9 @@ async function guards(){
   await assert.rejects(db.prepareCompact(s,h,{guard:()=>{if(++n===cut)throw Object.assign(Error('cancel'),{code:'STALE_TRANSACTION'});}}),code('STALE_TRANSACTION'));
   assert.deepEqual(db.snapshot(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
  }
+ const decrypt=crypto.webcrypto.subtle.decrypt;
+ try{crypto.webcrypto.subtle.decrypt=async()=>{throw Error('candidate GCM fault');};await assert.rejects(db.prepareCompact(s,h),code('INVALID_GCM'));}
+ finally{crypto.webcrypto.subtle.decrypt=decrypt;}
  const q=await db.prepareCompact(s,h);db.cancelCompact(q.candidate);
  console.log('C1 ASYNC GUARDS PASS',calls);
 }
@@ -110,10 +113,21 @@ async function resources(){
   const remaining=64*MiB-db.storeInfo(s).bytes-28;db.writePhysical(s,id2,'A'.repeat(remaining-remaining%4));
   assert.ok(db.storeInfo(s).bytes>63*MiB);assert.equal((await db.openDatabase(s,h)).status,'complete');
   const before=db.storeInfo(s),proof=db.proofInfo(s,h),start=performance.now(),m=db.measureOperations();
-  if(bytes){await assert.rejects(db.prepareCompact(s,h),code('RESOURCE_LIMIT'));assert.equal(m().encrypt,0);}
+  if(bytes){const stringify=JSON.stringify;let serialized=0;try{JSON.stringify=(v,...args)=>{if(v&&typeof v.text==='string'&&v.text.length===bytes)serialized++;return stringify(v,...args);};await assert.rejects(db.prepareCompact(s,h),code('RESOURCE_LIMIT'));}finally{JSON.stringify=stringify;}assert.equal(serialized,0);assert.equal(m().encrypt,0);}
   else{const q=await db.prepareCompact(s,h);assert.throws(()=>db.compactExport(q.candidate,{...template,templateBytes:16*MiB}),code('RESOURCE_LIMIT'));const x=db.compactExport(q.candidate,template);db.cancelCompact(q.candidate);assert.equal(Object.keys(x.data.records).length,1);m();}
   assert.deepEqual(db.storeInfo(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
   console.log('C1 RESOURCE',JSON.stringify({label,bytes,before,ms:performance.now()-start,rss:process.memoryUsage().rss}));
+ }
+}
+async function boundaryStates(){
+ let deep=null;for(let i=0;i<31;i++)deep={x:deep};
+ for(const [label,S] of [['depth32',{deep}],['wide400k',Object.fromEntries(Array.from({length:400000},(_,i)=>['k'+i,i]))],['nodes500k',{a:Array(499998).fill(null)}],['text30MiB',{a:'x'.repeat(30*MiB)}]]){
+  const {s,h}=await create(db,S),p=db.proofInfo(s,h),old=db.storeInfo(s),t0=performance.now();
+  let result;try{const r=await db.prepareCompact(s,h);try{const x=db.compactExport(r.candidate,template);result={status:'complete',info:r.info};db.finishCompact(r.candidate,x.expectedBytes);}finally{db.cancelCompact(r.candidate);}}
+  catch(e){assert.equal(e.code,'RESOURCE_LIMIT');result={status:'limited',code:e.code,message:e.message};}
+  assert.deepEqual(db.proofInfo(s,h),p);assert.deepEqual(db.storeInfo(s),old);
+  if(label==='depth32'||label==='wide400k'||label==='nodes500k')assert.equal(result.status,'complete');
+  console.log('C1 BOUNDARY',JSON.stringify({label,size:p.size,old,result,ms:performance.now()-t0,maxRSSKiB:process.resourceUsage().maxRSS}));
  }
 }
 async function mutation(){
@@ -132,4 +146,4 @@ async function mutation(){
   }
  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 }
-(async()=>{if(process.argv[2]==='resources')await resources();else if(process.argv[2]==='mutation')await mutation();else{await fixture();await guards();await fuzz();console.log('C1 CORE PASS');}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{if(process.argv[2]==='resources'){await resources();await boundaryStates();}else if(process.argv[2]==='mutation')await mutation();else{await fixture();await guards();await fuzz();console.log('C1 CORE PASS');}})().catch(e=>{console.error(e);process.exitCode=1;});

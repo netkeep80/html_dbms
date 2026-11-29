@@ -971,7 +971,7 @@ async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
  return exclusive(async()=>{
   noStage();editorIdle();ensure(validHead(h),'INVALID_HEAD','Invalid IDH');
   ensure(typeof publish==='boolean','INVALID_RECORD','Publication choice');
-  const p=currentProof(s,h),rev=revision(s),ticket=meta(s).openSeq||0,source=storeInfo(s);
+  const p=currentProof(s,h),rev=revision(s),ticket=meta(s).openSeq,source=storeInfo(s);
   const check=()=>{guard();ticketCheck(s,rev,ticket);ensure(meta(s).proof===p,'STALE_TRANSACTION','Compact source proof changed');};
   check();
   const b=p.size.bytes,n=p.size.nodes,base=proofReservation(p)+2*source.bytes+16*source.count;
@@ -995,7 +995,7 @@ async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
    const q=verified.proof,nn=q.size.nodes;
    temporary(base,rt,proofReservation(q),32*(n+nn),16*MAX_DEPTH);
    resource(b+q.size.bytes+32*(n+nn)<=LIMITS.patchWork,'Compact equality work');
-   ensure(jsonEqual(p.S,q.S),'COMPACTION_MISMATCH','Candidate state differs');
+   ensure(q.size.bytes===b&&nn===n&&jsonEqual(p.S,q.S),'COMPACTION_MISMATCH','Candidate state differs');
    t.data=Object.freeze({format:VERSION,head:dest.head,records:Object.freeze({[res.slot]:m.raw[res.slot]})});
    t.rt=rt;
    t.info=Object.freeze({sourceHead:h,head:res.head,sourcePublication:source.head,publication:dest.head,events:p.counters.events,count:source.count,documents,beforeBytes:source.bytes,afterBytes:dest.bytes,deltaBytes:dest.bytes-source.bytes});

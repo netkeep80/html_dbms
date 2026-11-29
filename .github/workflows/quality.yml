@@ -43,7 +43,14 @@ jobs:
           for mode in draft detail search nodes history replay-limit; do node --max-old-space-size=768 tests/editor60-resources.cjs "$mode"; done
           for mode in long wide large-text mixed-long; do node --expose-gc --max-old-space-size=1024 tests/editor60-resources.cjs "$mode"; done
       - name: Synthetic 7200-row encrypted production replay
-        run: node --max-old-space-size=512 tests/n3-cash.cjs
+        run: HDBMS_COMPACT_EVIDENCE="$RUNNER_TEMP/compact58-cash" node --max-old-space-size=1024 tests/n3-cash.cjs
+      - name: Preserve compact cash raw samples
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: compact58-cash
+          path: ${{ runner.temp }}/compact58-cash/
+          if-no-files-found: warn
       - name: Exact money and approved synthetic data
         run: |
           node tests/cash-money.test.cjs
@@ -84,7 +91,7 @@ jobs:
       - name: Native editor history, resource and import boundaries
         run: .venv/bin/python tests/browser_editor60_boundaries.py
       - name: Native compaction exact candidate, cancellation and privacy
-        run: HDBMS_COMPACT_EVIDENCE="$RUNNER_TEMP/compact58-native" .venv/bin/python tests/browser_compact58.py
+        run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" HDBMS_COMPACT_EVIDENCE="$RUNNER_TEMP/compact58-native" .venv/bin/python tests/browser_compact58.py
       - name: Preserve native compaction evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

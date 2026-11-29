@@ -52,5 +52,36 @@ function unseal(s,h){
  assert.equal(detail.head,h);assert.equal(detail.previous,heads[719]);assert.deepEqual(detail.payload,rows.slice(-10).map(value=>({op:'add',path:'/transactions/rows/-',value})));
  db.endHistory(hist.history);assert.deepEqual(db.snapshot(s),snapshot);assert.deepEqual(db.readState(s,h),final);
  console.log('N60 CASH HISTORY 721 PASS',JSON.stringify({historyOpenMs,metadataMs,detailMs,events:hist.count,maxRSSKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed}));
+ // C1 uses the exact same independently authenticated financial fixture; no fixture change.
+ async function compactCash(source,selected,sourceEvents,label){
+  const old=db.snapshot(source),oldProof=db.proofInfo(source,selected),rev=db.revision(source),S=db.readState(source,selected);
+  const samples=[];let exact;
+  for(let i=0;i<5;i++){
+   const start=performance.now(),meter=db.measureOperations();
+   const r=await db.prepareCompact(source,selected,{publish:true});
+   const prepareMs=performance.now()-start,counts=meter();
+   assert.deepEqual(counts,{sha:4,encrypt:1,decrypt:1,headDecode:1,storeScan:0});
+   const x=db.compactExport(r.candidate,{format:'html',templateBytes:150000,templateNodes:256});
+   const done=db.measureOperations();db.finishCompact(r.candidate,x.expectedBytes);assert.deepEqual(done(),{sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0});
+   db.cancelCompact(r.candidate);const target=db.adoptStore(x.data),openStart=performance.now(),v=await db.openDatabase(target,r.info.head),reopenMs=performance.now()-openStart;
+   assert.equal(v.status,'complete');assert.equal(v.events,1);assert.deepEqual(db.readState(target,r.info.head),S);
+   if(i===0){
+    const result=JSON.parse(cp.execFileSync('python3',['tests/compact58-oracle.py'],{input:JSON.stringify({source:sourceEvents,candidate:[{head:r.info.head,M:unseal(target,r.info.head).toString('hex')}]}),encoding:'utf8',maxBuffer:8*1024*1024,timeout:180000}));
+    assert.equal(result.events,sourceEvents.length);exact=x.data;
+   }else assert.deepEqual(x.data,exact);
+   samples.push({prepareMs,reopenMs,counts,heapUsed:process.memoryUsage().heapUsed,rss:process.memoryUsage().rss});
+  }
+  assert.deepEqual(db.snapshot(source),old);assert.deepEqual(db.proofInfo(source,selected),oldProof);assert.equal(db.revision(source),rev);
+  const bytes=Buffer.byteLength(JSON.stringify(exact)),beforeBytes=Buffer.byteLength(JSON.stringify(old));
+  const report={label,events:oldProof.counters.events,physicalBefore:Object.keys(old.records).length,physicalAfter:1,beforeBytes,afterBytes:bytes,deltaBytes:bytes-beforeBytes,samples};
+  console.log('C1 CASH BENCH',JSON.stringify(report));return report;
+ }
+ const largeCompact=await compactCash(s,h,events,'cash7200');
+ const f720=syntheticFixture(),m720=createModel(f720),r720=m720.transactions.rows;m720.transactions.rows=[];
+ const s720=db.newStore(),gen720=await db.genesis(s720,{entry:{type:'application/javascript',export:'main',source:entrySource()},transactions:m720.transactions,...m720.catalogs},{publish:true});
+ let h720=db.commit(s720,gen720.stage),heads720=[h720];
+ for(let i=0;i<r720.length;i+=10){const stage=await db.preparePatch(s720,h720,r720.slice(i,i+10).map(value=>({op:'add',path:'/transactions/rows/-',value})),{timestamp:stamp});h720=db.commit(s720,stage.stage);heads720.push(h720);}
+ const smallCompact=await compactCash(s720,h720,heads720.map(head=>({head,M:unseal(s720,head).toString('hex')})),'cash720');
+ if(process.env.HDBMS_COMPACT_EVIDENCE){const path=require('node:path');fs.mkdirSync(process.env.HDBMS_COMPACT_EVIDENCE,{recursive:true});fs.writeFileSync(path.join(process.env.HDBMS_COMPACT_EVIDENCE,'cash.json'),JSON.stringify([smallCompact,largeCompact],null,2));}
  const p=db.proofInfo(s,h);console.log('N3 CASH 7200 PRODUCTION PASS',JSON.stringify({fixture:f.sourceSha256,rows:7200,entities:476,types:14,notes:5725,records:721,storeBytes:Buffer.byteLength(storeText),containers:sizes,writeMs:Math.round(writeMs),openMs:Math.round(openMs),totalMs:Math.round(performance.now()-t0),maxRSSKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed,counters:p.counters,dictionaryBytes:Buffer.from(p.dictionary,'base64url').length,checkpoints:Object.keys(checkpoints),independent:{events:independent.events,rows:independent.rows,states:independent.states}}));
 })().catch(e=>{console.error(e);process.exitCode=1;});
