@@ -33,10 +33,10 @@ def viewport(page):
 
 def app_viewport(page):
     m=page.evaluate("""()=>{const r=document.querySelector('#entry-area iframe').getBoundingClientRect(),
-      status=document.getElementById('status').getBoundingClientRect(),toolbar=document.querySelector('header').getBoundingClientRect();
+      status=document.getElementById('status').getBoundingClientRect(),bar=document.querySelector('header'),toolbar=bar.getBoundingClientRect();
       return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
         statusBottom:status.bottom,toolbarBottom:toolbar.bottom,viewport:[innerWidth,innerHeight],
-        toolbarHeight:toolbar.height,toolbarScroll:[toolbar.scrollWidth,toolbar.clientWidth],
+        toolbarHeight:toolbar.height,toolbarScroll:[bar.scrollWidth,bar.clientWidth],
         controls:[...document.querySelectorAll('header button, header input:not([hidden])')].map(e=>{const b=e.getBoundingClientRect();return {id:e.id,left:b.left,right:b.right,top:b.top,bottom:b.bottom,hit:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)===e};}),
         scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};}""")
     w,h=m['viewport']
@@ -66,10 +66,14 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
     try:
         for transport in ['file','https']:
             for kind in ['html','xml']:
-                page=ctx.new_page();errors=[];downloads=[];prompts=[];choices={'discard':True,'stop':True}
+                page=ctx.new_page();errors=[];downloads=[];prompts=[];choices={'discard':True,'stop':True,'refuse':None}
                 page.on('pageerror',lambda e:errors.append(str(e)));page.on('download',lambda d:downloads.append(d))
                 def dialog(d):
-                    if d.type=='prompt':d.accept(prompts.pop(0) if prompts else d.default_value)
+                    if d.type=='prompt':
+                        value=prompts.pop(0) if prompts else d.default_value
+                        if value is None:d.dismiss()
+                        else:d.accept(value)
+                    elif choices['refuse'] and choices['refuse'] in d.message:d.dismiss()
                     elif 'Отбросить несохранённый' in d.message and not choices['discard']:d.dismiss()
                     elif 'Остановить приложение' in d.message and not choices['stop']:d.dismiss()
                     else:d.accept()
@@ -129,6 +133,59 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 page.locator('#ed-documents').get_by_role('button',name='Открыть снимок всей БД').click()
                 expect(page.locator('#current-root')).to_have_text(g);assert read_value(page)=={'entry':None}
                 page.locator('#head').fill(h);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(h)
+                # Independent native action witnesses: cancellation, import/export,
+                # navigation, collision, text edit and dirty mode switch.
+                open_editor(page);draft(page)
+                selected(page,'/doc')
+                props=page.locator('#ed-properties')
+                btn=lambda name:props.get_by_role('button',name=name,exact=True)
+                btn('Вставить поддерево').click()
+                expect(page.locator('#ed-message')).to_contain_text('Буфер пуст')
+                prompts.append(None);btn('Добавить').click()
+                prompts.extend(['7',None]);btn('Добавить').click()
+                prompts.extend(['7','~']);choices['refuse']='Поле существует'
+                btn('Добавить').click();choices['refuse']=None
+                selected(page,'/doc/~0');assert exact_value(page)==1.5
+                selected(page,'/doc');prompts.extend(['7','scratch']);btn('Добавить').click()
+                selected(page,'/doc/scratch');assert exact_value(page)==7
+                selected(page,'/doc/scratch');choices['refuse']='Удалить выбранный'
+                btn('Удалить').click();choices['refuse']=None
+                selected(page,'/doc/scratch');assert exact_value(page)==7
+                selected(page,'/doc/scratch');btn('Удалить').click()
+                selected(page,'/doc');assert 'scratch' not in exact_value(page)
+                selected(page,'/doc/a~1b');prompts.append(None);btn('Переименовать / переместить').click()
+                prompts.append('a/b');btn('Переименовать / переместить').click()
+                prompts.append('~');choices['refuse']='Поле существует'
+                btn('Переименовать / переместить').click();choices['refuse']=None
+                selected(page,'/doc/a~1b');assert exact_value(page)=='changed😀'
+                selected(page,'/doc/a~1b');page.locator('#ed-edit-value').click()
+                page.locator('#ed-value-text').fill('"discarded"');btn('Отмена изменения').click()
+                selected(page,'/doc/a~1b');assert exact_value(page)=='changed😀'
+                selected(page,'/doc');page.locator('#ed-exact').click();btn('К свойствам').click()
+                expect(page.locator('#ed-exact')).to_be_visible()
+                # Invalid UTF-8 and valid strict import through the real input.
+                page.locator('#json-file').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'\xff'})
+                expect(page.locator('#ed-message')).not_to_have_text('')
+                prompts.append('imported')
+                page.locator('#json-file').set_input_files({'name':'imported.json','mimeType':'application/json','buffer':b'{"n":1}'})
+                selected(page,'/imported');assert exact_value(page)=={'n':1}
+                # Dirty mode switch refusal keeps the draft; discard restores proof.
+                choices['discard']=False
+                page.locator('#ed-mode').evaluate('(e)=>{e.value="history";e.dispatchEvent(new Event("change",{bubbles:true}));}')
+                assert page.locator('#ed-mode').evaluate('e=>e.value')=='data'
+                selected(page,'/imported');assert exact_value(page)=={'n':1}
+                page.locator('#ed-close').click();expect(page.locator('#json-editor')).to_be_visible()
+                choices['discard']=True;page.locator('#ed-discard').click()
+                expect(page.locator('#ed-edit')).to_be_enabled()
+                selected(page,'/doc');assert exact_value(page)==expected['doc']
+                selected(page,'/doc');choices['refuse']='Экспортировать точный'
+                page.locator('#ed-export').click();expect(page.locator('#json-editor')).to_be_visible()
+                choices['refuse']=None
+                with page.expect_download() as ex:page.locator('#ed-export').click()
+                dest=tmp/f'export-{transport}-{kind}.json';ex.value.save_as(dest)
+                assert json.loads(dest.read_text('utf8'))==expected['doc']
+                expect(page.locator('#json-editor')).to_be_hidden()
+                assert page.locator('#current-root').text_content()==h
                 # Entry launch and explicit revocation on editor open.
                 append_raw(page,[{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':'export function main(db,mount){mount.textContent="N60_APP_READY"}'}}])
                 page.locator('#ed-apply').click();h=commit(page);close_editor(page)
