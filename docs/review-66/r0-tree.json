@@ -1,0 +1,953 @@
+{
+  "status": "R0-in-progress; initial Git object inventory, category assignments provisional; text metrics not yet measured",
+  "base": "5c624bb45e9affacf70ccc9edc0163af0898776f",
+  "tree": "94a53c16d73ef8e02e34121a65805ec85ca08560",
+  "truncated": false,
+  "totals": {
+    "CI/infrastructure": {
+      "files": 6,
+      "bytes": 18541
+    },
+    "documentation": {
+      "files": 12,
+      "bytes": 160580
+    },
+    "build/tools": {
+      "files": 6,
+      "bytes": 20889
+    },
+    "generated artifacts": {
+      "files": 3,
+      "bytes": 934585
+    },
+    "normative requirements": {
+      "files": 42,
+      "bytes": 109278
+    },
+    "production example": {
+      "files": 1,
+      "bytes": 32340
+    },
+    "dependencies": {
+      "files": 2,
+      "bytes": 35964
+    },
+    "production": {
+      "files": 9,
+      "bytes": 154785
+    },
+    "tests/oracles": {
+      "files": 45,
+      "bytes": 392505
+    },
+    "fixtures": {
+      "files": 3,
+      "bytes": 673538
+    }
+  },
+  "files": [
+    {
+      "path": ".anet/memory.json",
+      "mode": "100644",
+      "sha": "b25ae7ac924b63609aaa4c29c019fa00f5a3293d",
+      "size": 755,
+      "category": "CI/infrastructure"
+    },
+    {
+      "path": ".github/workflows/pages.yml",
+      "mode": "100644",
+      "sha": "fd554c460f901a1b0264fb1b794746e6bb7865c7",
+      "size": 5357,
+      "category": "CI/infrastructure"
+    },
+    {
+      "path": ".github/workflows/quality.yml",
+      "mode": "100644",
+      "sha": "bc07e4d6fed26720030099a74eca02f1aabb25bc",
+      "size": 8960,
+      "category": "CI/infrastructure"
+    },
+    {
+      "path": ".github/workflows/repo-guard.yml",
+      "mode": "100644",
+      "sha": "1f1adcd29bb5cb5921bb1d3232b0bf26ebeed6ff",
+      "size": 603,
+      "category": "CI/infrastructure"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "100644",
+      "sha": "fdddb29aa445bf3d6a5d843d6dd77e10a9f99657",
+      "size": 1211,
+      "category": "documentation"
+    },
+    {
+      "path": "README.md",
+      "mode": "100644",
+      "sha": "e6625695ff0a32ff141d5b65dc7f01676eff2e9c",
+      "size": 7471,
+      "category": "documentation"
+    },
+    {
+      "path": "build.py",
+      "mode": "100644",
+      "sha": "f5b8637a54ca75a3334252cef0d964570e279cea",
+      "size": 7185,
+      "category": "build/tools"
+    },
+    {
+      "path": "dist/html_dbms.html",
+      "mode": "100644",
+      "sha": "2c31594b4a88ee32f79a6d4427c552101e93851e",
+      "size": 154101,
+      "category": "generated artifacts"
+    },
+    {
+      "path": "dist/html_dbms.xml",
+      "mode": "100644",
+      "sha": "6d37cbab94ce2f1018e6c1434cec5acac4b8e19a",
+      "size": 154302,
+      "category": "generated artifacts"
+    },
+    {
+      "path": "dist/html_dbms_cash_demo.html",
+      "mode": "100644",
+      "sha": "f6cdb52c84c8339d90591936effb6a1159209cff",
+      "size": 626182,
+      "category": "generated artifacts"
+    },
+    {
+      "path": "docs/SRS.md",
+      "mode": "100644",
+      "sha": "34719459db59e50417036a907e5b88807926bcea",
+      "size": 36584,
+      "category": "normative requirements"
+    },
+    {
+      "path": "docs/compact-58-C0.md",
+      "mode": "100644",
+      "sha": "3168cd9f433de7785587d97bf3d36c4ef046d9cf",
+      "size": 34295,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/compact-58-C1-status.md",
+      "mode": "100644",
+      "sha": "398d2e426fb5d0d05b7132e85aa0cf1c7c406c5e",
+      "size": 12699,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/compact-58-acceptance.md",
+      "mode": "100644",
+      "sha": "24903a40aeecfb61c18482427543ad30592be0ff",
+      "size": 10854,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/editor-60-U0.md",
+      "mode": "100644",
+      "sha": "297d16dc9b479d20c7e54d16ef516af22d9e67dd",
+      "size": 48166,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/editor-60-U1-status.md",
+      "mode": "100644",
+      "sha": "8c7b71800bd44526773f0cf52133f07f4fd57b88",
+      "size": 4665,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/editor-60-acceptance.md",
+      "mode": "100644",
+      "sha": "efb0f53c848f125ff2b597538818c793d9d9c563",
+      "size": 9849,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/numeric-policy-47.md",
+      "mode": "100644",
+      "sha": "19302be76c442dcb72dc3521fe969a9b657f6086",
+      "size": 24223,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/protocol-5-design.md",
+      "mode": "100644",
+      "sha": "b00f6a875229831cd94d4919aa2cdf2f10f1ebb9",
+      "size": 926,
+      "category": "documentation"
+    },
+    {
+      "path": "docs/threat-model-5.md",
+      "mode": "100644",
+      "sha": "31fded95ab0ae963347fe7b1fd18d0d1cd0384d6",
+      "size": 4029,
+      "category": "documentation"
+    },
+    {
+      "path": "examples/cash/README.md",
+      "mode": "100644",
+      "sha": "667a14f113bd7d19cfa4f405079f8dd542349a3f",
+      "size": 2192,
+      "category": "documentation"
+    },
+    {
+      "path": "examples/cash/build-demo.cjs",
+      "mode": "100644",
+      "sha": "0d2f3b9bc290dd682913a24bca062f810f57663c",
+      "size": 2158,
+      "category": "build/tools"
+    },
+    {
+      "path": "examples/cash/build-pages.cjs",
+      "mode": "100644",
+      "sha": "4dfca9c4282a53efa63692c0a1d118024b1a1eae",
+      "size": 2390,
+      "category": "build/tools"
+    },
+    {
+      "path": "examples/cash/cash-entry.js",
+      "mode": "100644",
+      "sha": "1fc02e82b15129cdf044617deb1adec05b5e777d",
+      "size": 32340,
+      "category": "production example"
+    },
+    {
+      "path": "examples/cash/entry-source.cjs",
+      "mode": "100644",
+      "sha": "2659ee1b8666c5a625c68c59c763802e7b77e8c1",
+      "size": 833,
+      "category": "build/tools"
+    },
+    {
+      "path": "examples/cash/import-model.cjs",
+      "mode": "100644",
+      "sha": "bbcf3c9f23632d979ace6127321522eb181894f3",
+      "size": 5150,
+      "category": "build/tools"
+    },
+    {
+      "path": "examples/cash/pages-approval.json",
+      "mode": "100644",
+      "sha": "35ccd9a639863a9b0c58c901e32ea98a4b2f90f4",
+      "size": 119,
+      "category": "CI/infrastructure"
+    },
+    {
+      "path": "examples/cash/synthetic-pages.cjs",
+      "mode": "100644",
+      "sha": "fef8328d2c7a0bf30164930b21aff454ad1738d6",
+      "size": 3173,
+      "category": "build/tools"
+    },
+    {
+      "path": "package-lock.json",
+      "mode": "100644",
+      "sha": "2407e2714367d43a4b58afb8feae487238850128",
+      "size": 35718,
+      "category": "dependencies"
+    },
+    {
+      "path": "package.json",
+      "mode": "100644",
+      "sha": "8377483d574728f5b0fdc5c1ea8f11035953ce38",
+      "size": 246,
+      "category": "dependencies"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "mode": "100644",
+      "sha": "ca92c1fe9417fbf3181119761699fc9cbc17ef85",
+      "size": 1165,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "mode": "100644",
+      "sha": "d767e82f305287049870ffa4cff5146b0471f10c",
+      "size": 2174,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "mode": "100644",
+      "sha": "f8e2c7d277c81ede08d568626acaff8ddeee3dc1",
+      "size": 1329,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-04.rg.yaml",
+      "mode": "100644",
+      "sha": "d7de4636ee30d947b5eb5860f46659dfe0e2caf3",
+      "size": 951,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "mode": "100644",
+      "sha": "ca75001350989792b8dce73ca8e92937744ec806",
+      "size": 1587,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "mode": "100644",
+      "sha": "9ff34448d41dccc45c961c3ee989baa45dda286d",
+      "size": 1093,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "mode": "100644",
+      "sha": "9be97558d18b26024e8161fa2b4c37eead1f4147",
+      "size": 1136,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "mode": "100644",
+      "sha": "16d8ef9a2db492a1a9e3c44f4d0e66d57da8db1d",
+      "size": 1428,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-09.rg.yaml",
+      "mode": "100644",
+      "sha": "bd72aff9710fb2e2c7e6048ad4f220754b1f7620",
+      "size": 1044,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "mode": "100644",
+      "sha": "9a374fe505538f1d0133bb48dd110fa4a1fa9b7b",
+      "size": 2492,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "mode": "100644",
+      "sha": "81e492565eee2a90a9011cccc980dea6535526e5",
+      "size": 1410,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "mode": "100644",
+      "sha": "f87e2aeb462a814f8380718e87069834d05a05a0",
+      "size": 996,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "mode": "100644",
+      "sha": "6aefe7b9821fb1d277cc745d25212f79d55ad554",
+      "size": 1656,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "mode": "100644",
+      "sha": "02077fa16f67842d54d5b1209f2ae3b1ee50c0a6",
+      "size": 2242,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-15.rg.yaml",
+      "mode": "100644",
+      "sha": "3e223a4eb99ceef2900322cb66cf90d94f471c04",
+      "size": 1014,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-16.rg.yaml",
+      "mode": "100644",
+      "sha": "a4cd9d5ca567cb19e35bd4ea5bd7c0a8a6d1abf1",
+      "size": 2930,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-17.rg.yaml",
+      "mode": "100644",
+      "sha": "10d238f7942842ab211b518c3a0ff7521faea4d6",
+      "size": 1320,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-18.rg.yaml",
+      "mode": "100644",
+      "sha": "fd7cb1117f17a825b955900a3097fb4acd6d4630",
+      "size": 1378,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-19.rg.yaml",
+      "mode": "100644",
+      "sha": "8b20b105b903e9e995108058b64df9f67e3d2151",
+      "size": 1206,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-20.rg.yaml",
+      "mode": "100644",
+      "sha": "892022d83465e84b7dfa35e299f19389d8a7f6d4",
+      "size": 2022,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-21.rg.yaml",
+      "mode": "100644",
+      "sha": "49f595e58f60a137946cee58d4acb8d06d3ab017",
+      "size": 2777,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-22.rg.yaml",
+      "mode": "100644",
+      "sha": "d29902ba491f899cde0179bdd29b08ce7910fd28",
+      "size": 2817,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-23.rg.yaml",
+      "mode": "100644",
+      "sha": "2f852dd2ca9f44f22d30429b7bd40b9b84be2037",
+      "size": 1684,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-24.rg.yaml",
+      "mode": "100644",
+      "sha": "4a52cd6bb750aa7206b715be8622651cb1736423",
+      "size": 1348,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-25.rg.yaml",
+      "mode": "100644",
+      "sha": "d8098f216d6d0a60644391d96f5a1d98f42302c2",
+      "size": 1904,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-26.rg.yaml",
+      "mode": "100644",
+      "sha": "21896fcb1478e32606b0dbaa654ef3e9c0af21dd",
+      "size": 1867,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-27.rg.yaml",
+      "mode": "100644",
+      "sha": "cf24f94ed069006a98b4c2b8d6af374d84581186",
+      "size": 1988,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-28.rg.yaml",
+      "mode": "100644",
+      "sha": "e9d17cd64a7f8016f8677cc211f1655417ea3b74",
+      "size": 2049,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-29.rg.yaml",
+      "mode": "100644",
+      "sha": "e5b97d241855f9cb76b26e5b579d6cda0b3c99a3",
+      "size": 1824,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-30.rg.yaml",
+      "mode": "100644",
+      "sha": "0f7733488225d1263811682beb0291a1c1899310",
+      "size": 2243,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-31.rg.yaml",
+      "mode": "100644",
+      "sha": "77e124b18ae0a37369b34fcc28ad0f9f6835de86",
+      "size": 1885,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-32.rg.yaml",
+      "mode": "100644",
+      "sha": "b0465163777f1befa20f3189984eb84e9dbf13c0",
+      "size": 1473,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-33.rg.yaml",
+      "mode": "100644",
+      "sha": "1be5770b7f44b1b595990bb4741771d54732a74c",
+      "size": 3203,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-34.rg.yaml",
+      "mode": "100644",
+      "sha": "4a9a583d5c7cdd93fc323d25d1ab98aed4a28f2a",
+      "size": 1702,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-35.rg.yaml",
+      "mode": "100644",
+      "sha": "15f72a66515a6a10a2603c48bbb0bf89e761c129",
+      "size": 2476,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-36.rg.yaml",
+      "mode": "100644",
+      "sha": "311621a02dc247b8eb0a2e4005c7c71bcc2f26a9",
+      "size": 1501,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-37.rg.yaml",
+      "mode": "100644",
+      "sha": "19330bdbb0b765297a5a47df00fcb71cf6db885b",
+      "size": 1677,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-38.rg.yaml",
+      "mode": "100644",
+      "sha": "b1a91aad36907ddebaaaa16fcdf2c1acad4e9443",
+      "size": 1879,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-39.rg.yaml",
+      "mode": "100644",
+      "sha": "effbe7c573a4e93f6d846dfb1de4e1681ac0087e",
+      "size": 1850,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-40.rg.yaml",
+      "mode": "100644",
+      "sha": "e2eff339c1c7897edd172a3c95a10134c8995487",
+      "size": 1989,
+      "category": "normative requirements"
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-41.rg.yaml",
+      "mode": "100644",
+      "sha": "f72b8285597e53cc9b97ec26e4de618e14376767",
+      "size": 1985,
+      "category": "normative requirements"
+    },
+    {
+      "path": "src/app.js",
+      "mode": "100644",
+      "sha": "5e15d745296883499c8dea7a257fce7111e6e83c",
+      "size": 32480,
+      "category": "production"
+    },
+    {
+      "path": "src/architecture.txt",
+      "mode": "100644",
+      "sha": "dc44392f6e8bbc446575f7030e1553d4924725d4",
+      "size": 8296,
+      "category": "production"
+    },
+    {
+      "path": "src/browser-core.js",
+      "mode": "100644",
+      "sha": "5d704aca771a2362b2d5e808eea45773ecb90c02",
+      "size": 1641,
+      "category": "production"
+    },
+    {
+      "path": "src/core-node.cjs",
+      "mode": "100644",
+      "sha": "06e91f8126b02ed299a8792c8a74bfd9d3d2a1e7",
+      "size": 249,
+      "category": "production"
+    },
+    {
+      "path": "src/core.js",
+      "mode": "100644",
+      "sha": "a34a9946cde1d33adbad18ff3f453495d6966b3c",
+      "size": 80124,
+      "category": "production"
+    },
+    {
+      "path": "src/index.html",
+      "mode": "100644",
+      "sha": "1217edaae9840ab5698a7d6d284608411b3a3fe6",
+      "size": 9959,
+      "category": "production"
+    },
+    {
+      "path": "src/json-editor.js",
+      "mode": "100644",
+      "sha": "2a54e7f9ea0a3eb0afb6d10a0e7d445be72b2a34",
+      "size": 19529,
+      "category": "production"
+    },
+    {
+      "path": "src/sandbox.html",
+      "mode": "100644",
+      "sha": "fa1409a0e577b28201d685945a81f022a709082c",
+      "size": 529,
+      "category": "production"
+    },
+    {
+      "path": "src/sandbox.js",
+      "mode": "100644",
+      "sha": "babd521df1c5ca7177f126a66464995e23665f39",
+      "size": 1978,
+      "category": "production"
+    },
+    {
+      "path": "tests/browser_compact58.py",
+      "mode": "100644",
+      "sha": "68be996a1fe1fc0bd911fffbaabcea7370d471b7",
+      "size": 33516,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_editor60.py",
+      "mode": "100644",
+      "sha": "27aed3ea1f2318474cf4dca0a272bd7b12e4bb24",
+      "size": 23777,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_editor60_bench.py",
+      "mode": "100644",
+      "sha": "9ccb9e5977e5de06a1ab3cb0f21d929346973d4a",
+      "size": 9484,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_editor60_boundaries.py",
+      "mode": "100644",
+      "sha": "b9d834f244d1b19204f17ccd12f40b771b87984c",
+      "size": 16939,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_editor60_chunks.py",
+      "mode": "100644",
+      "sha": "fc7c3ce177984f20c5dd97dbb6ba5100850ba0e3",
+      "size": 6100,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_editor60_faults.py",
+      "mode": "100644",
+      "sha": "b67f8031714bc29284e58711a906ccb564beac83",
+      "size": 16453,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_editor60_wide.py",
+      "mode": "100644",
+      "sha": "79dad5b9bcb5c4c9f81b2fb219f032cf91047379",
+      "size": 9850,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_editor_helpers.py",
+      "mode": "100644",
+      "sha": "eb66d9b37f720e897b66afa60e4dd6a34b1774b5",
+      "size": 4532,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_n3.py",
+      "mode": "100644",
+      "sha": "dbf2f5a005a461e252dbeb23d0db9fa3c4cf59cf",
+      "size": 22503,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_network.py",
+      "mode": "100644",
+      "sha": "451285d898c4d4abe41ddcc9ef3bccf270d4c7e3",
+      "size": 778,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_pages.py",
+      "mode": "100644",
+      "sha": "9a3711c656ce14148e51ba800b0698d01d7f996f",
+      "size": 1401,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/browser_preview49.py",
+      "mode": "100644",
+      "sha": "f592e1c1828f1f27e16a8fb09228df6feefc92e7",
+      "size": 19325,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/cash-delivery.test.cjs",
+      "mode": "100644",
+      "sha": "1279f7486668096e63639907ad78cc171a3a31ce",
+      "size": 1478,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/cash-money.test.cjs",
+      "mode": "100644",
+      "sha": "358b4a7fa03c3d891295c9dbffab903e2c439a5c",
+      "size": 5405,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/cash-oracle.py",
+      "mode": "100644",
+      "sha": "f61ed02f48f310446f2b6c26429d0bfab2f37a7b",
+      "size": 6365,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/compact58-oracle.py",
+      "mode": "100644",
+      "sha": "cfe541146deed15fe8f53b695a2554e4e34d726d",
+      "size": 1806,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/compact58-reservation.cjs",
+      "mode": "100644",
+      "sha": "139cea16ec6ca4549d60eece858ab607b9380676",
+      "size": 4742,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/compact58.test.cjs",
+      "mode": "100644",
+      "sha": "ce62eda93e0a1af6bcfa702b153aa520dff3d9e6",
+      "size": 23916,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/compare_excel.py",
+      "mode": "100644",
+      "sha": "aaa9f9a044166937eb6238f5729d1d534b87cfc3",
+      "size": 11742,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/coverage-browser.py",
+      "mode": "100644",
+      "sha": "59ea755a6a07839331bba8211a303b04581622d8",
+      "size": 3352,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/coverage-builder.py",
+      "mode": "100644",
+      "sha": "37bbb95244169ac7898d5b5180211ba4632bef46",
+      "size": 10745,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/coverage-builder.test.py",
+      "mode": "100644",
+      "sha": "211031cdf94bcca34fb239224115fea7f3c2e0d5",
+      "size": 3982,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/coverage-gate.test.cjs",
+      "mode": "100644",
+      "sha": "1f46cf7eb6494e200fbde78aba4d2b1c9127fb7e",
+      "size": 9937,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/coverage-structural.cjs",
+      "mode": "100644",
+      "sha": "adb99def19ab013c811c707fe59aa1f654a8e9ca",
+      "size": 13413,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/coverage-structural.sh",
+      "mode": "100755",
+      "sha": "e5cd2bccb2b1a78d10724372dc4ab11029f25897",
+      "size": 2938,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/coverage_report.py",
+      "mode": "100644",
+      "sha": "0ff115d9a6d87fad0f2160e74435291dfe9620c9",
+      "size": 3909,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/docs-language.test.cjs",
+      "mode": "100644",
+      "sha": "7546e4435d569ff537759b33e32d790bbd6e7054",
+      "size": 240,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/dump-demo.cjs",
+      "mode": "100644",
+      "sha": "34894db857235def9ef5068d84b68d24933946c6",
+      "size": 2184,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/editor60-mixed.test.cjs",
+      "mode": "100644",
+      "sha": "06206c85fea93f6ecb87479e8ff5824bf2736ea7",
+      "size": 3902,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/editor60-mutation.test.cjs",
+      "mode": "100644",
+      "sha": "cdf7d9484a9b02735b3badd8097bbcb78bee7afe",
+      "size": 3848,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/editor60-oracle.py",
+      "mode": "100644",
+      "sha": "da7e77ec2a4c19f1a1858f09054d1b069f756325",
+      "size": 3069,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/editor60-resources.cjs",
+      "mode": "100644",
+      "sha": "fc635519524692cd42a8094154de38de4b3a096f",
+      "size": 22233,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/editor60.test.cjs",
+      "mode": "100644",
+      "sha": "1592d36c27f81f935efa5486fb43cc47217317a1",
+      "size": 20975,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/fixtures/cash_excel_extracted.json",
+      "mode": "100644",
+      "sha": "6646ae74d003876fe83a3b46652440cf8767f22b",
+      "size": 437946,
+      "category": "fixtures"
+    },
+    {
+      "path": "tests/fixtures/cash_input.xlsx",
+      "mode": "100644",
+      "sha": "1598565f2d1373bc74fde86f8b0d3e898320f20a",
+      "size": 233590,
+      "category": "fixtures"
+    },
+    {
+      "path": "tests/n2-golden.json",
+      "mode": "100644",
+      "sha": "fa3d49e760564b36d200c3819e403f7d1bd07957",
+      "size": 2002,
+      "category": "fixtures"
+    },
+    {
+      "path": "tests/n2-oracle.py",
+      "mode": "100644",
+      "sha": "5c4e158bfd2fe6cab9e31a9403359bb14cca61f7",
+      "size": 4577,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/n3-build.py",
+      "mode": "100644",
+      "sha": "ab3c55179d33fc48988904ee3924d2bc6c2a5d4e",
+      "size": 1726,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/n3-cash.cjs",
+      "mode": "100644",
+      "sha": "16b950e4103baf1af4da0e0879c7d2123439fade",
+      "size": 10655,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/n3-oracle.py",
+      "mode": "100644",
+      "sha": "126115bcdffd9f75c128c0b3f530b0a8a751a924",
+      "size": 5735,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/n3-resources.cjs",
+      "mode": "100644",
+      "sha": "a09032e55436dd894b3397aeaeb340ff61c8a092",
+      "size": 1765,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/n3.test.cjs",
+      "mode": "100644",
+      "sha": "e8c39a41f2f06e87713fdb93df96d80700c41d88",
+      "size": 14285,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/numeric47-oracle.py",
+      "mode": "100644",
+      "sha": "619d0f2e86c84c1771cbb24a531265a592cb0eba",
+      "size": 3035,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/numeric47.test.cjs",
+      "mode": "100644",
+      "sha": "6b5dbadbd8f005de6078eb82ff59abc1531a80e7",
+      "size": 2615,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/pages-data.test.cjs",
+      "mode": "100644",
+      "sha": "bf22e66af0f9c072526a402d44b7d11fa1d968fd",
+      "size": 796,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/preview49-bench.cjs",
+      "mode": "100644",
+      "sha": "7708402bc4c5add8a7512cd5472aa59fe30b9ba1",
+      "size": 3316,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/preview49.test.cjs",
+      "mode": "100644",
+      "sha": "68e4fec5ea4a68cb1980227ec5d6d9df368da830",
+      "size": 11941,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tests/sanitize_cash_fixture.py",
+      "mode": "100644",
+      "sha": "1f414d53b51c51cb1393ed47722ac63a933d4965",
+      "size": 7220,
+      "category": "tests/oracles"
+    },
+    {
+      "path": "tools/ci-browser.sh",
+      "mode": "100644",
+      "sha": "beff4c5eb85af3abd20edeca84b7322c5801072f",
+      "size": 2747,
+      "category": "CI/infrastructure"
+    }
+  ]
+}
