@@ -120,6 +120,20 @@ with TemporaryDirectory(prefix='hdbms60-wide-') as td,sync_playwright() as pw:
             expect(page.locator('#ed-message')).to_contain_text('5 результатов',timeout=30000)
             page.locator('#ed-tree').get_by_role('button',name=re.compile(r'N60_NEEDLE')).last.click()
             assert exact_value(page)=='N60_NEEDLE'
+            # A07: search page with continuation, document paging and root.
+            page.locator('#ed-search').fill('N60_NEEDLE');page.locator('#ed-find').click()
+            expect(page.locator('#ed-message')).to_contain_text('200 результатов')
+            docs.get_by_role('button',name='→',exact=True).click()
+            expect(tree.locator('h3')).to_have_text('Дерево JSON')
+            docs.get_by_role('button',name='←',exact=True).click()
+            docs.get_by_role('button',name=re.compile(r'^"entry"')).click()
+            expect(props).to_contain_text('JSON Pointer: /entry')
+            page.locator('#ed-search').fill('N60_WIDE_ENTRY');page.locator('#ed-find').click()
+            expect(page.locator('#ed-message')).to_contain_text('поиск завершён')
+            docs.get_by_role('button',name='Вся БД').click()
+            expect(tree.locator('h3')).to_have_text('Дерево JSON')
+            expect(props).to_contain_text('JSON Pointer: (корень)')
+            assert page.locator('#current-root').text_content()==data['head']
             close_editor(page);assert page.evaluate('N60_READ_AUDIT.entryLaunch')==0
             choices['launch']=True;page.locator('#launch-entry').click()
             page.wait_for_function("document.querySelector('#entry-area iframe')!==null")

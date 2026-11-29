@@ -617,7 +617,7 @@ function boundedTextPage(holder,v,offset){
 // Один draft и один view на экземпляр ядра; слабые ссылки не удерживают store.
 const drafts=new WeakMap(),views=new WeakMap(),histories=new WeakMap();
 let draftLease=null,viewLease=null,historyLease=null;
-const EDITOR_LIMITS=Object.freeze({draftBytes:96*MiB,uiBytes:16*MiB,handles:1024,page:64,textBytes:8*MiB,summary:256,historyBytes:8*MiB,detailBytes:64*MiB,searchBytes:32*MiB,searchResults:200});
+const EDITOR_LIMITS=Object.freeze({draftBytes:96*MiB,uiBytes:16*MiB,handles:1024,page:64,textBytes:8*MiB,summary:256,summaryBytes:512,historyBytes:8*MiB,detailBytes:64*MiB,searchBytes:32*MiB,searchResults:200});
 const VIEW_RESERVE=PREVIEW_VIEW_RESERVE+EDITOR_LIMITS.uiBytes;
 function activeDraft(){return draftLease?.deref();}
 function activeView(){return viewLease?.deref();}
@@ -743,7 +743,10 @@ function nodeType(v){return v===null?'null':Array.isArray(v)?'array':typeof v;}
 function shortText(s){
  let end=Math.min(s.length,EDITOR_LIMITS.summary);
  if(end<s.length&&high(s.charCodeAt(end-1)))end--;
- return {text:s.slice(0,end),truncated:end<s.length};
+ // Fixed upper bound before encoding: 64 * (512+512) <= 64KiB;
+ // 200 * (512+512) <= 256KiB. encodeInto never splits a scalar.
+ const {read}=encoder.encodeInto(s.slice(0,end),new Uint8Array(EDITOR_LIMITS.summaryBytes));
+ return {text:s.slice(0,read),truncated:read<s.length};
 }
 function nodeInfo(view,node,detail=true){
  const {t,n}=viewNode(view,node),v=n.value,type=nodeType(v);

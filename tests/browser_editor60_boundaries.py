@@ -71,7 +71,14 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
                 if mode=='search':
                     open_editor(page);page.locator('#ed-search').fill('not-found')
                     page.locator('#ed-find').click();expect(page.locator('#ed-message')).to_contain_text('бюджет исчерпан',timeout=60000)
-                    page.locator('#ed-stop').click();selected(page,'/marker');assert exact_value(page)=='search';close_editor(page)
+                    page.locator('#ed-documents').get_by_role('button',name=re.compile(r'^"marker"')).click()
+                    expect(page.locator('#ed-tree h3')).to_have_text('Дерево JSON')
+                    assert exact_value(page)=='search'
+                    page.locator('#ed-search').fill('not-found');page.locator('#ed-find').click()
+                    expect(page.locator('#ed-message')).to_contain_text('бюджет исчерпан',timeout=60000)
+                    page.locator('#ed-documents').get_by_role('button',name='Вся БД').click()
+                    expect(page.locator('#ed-tree h3')).to_have_text('Дерево JSON')
+                    selected(page,'/marker');assert exact_value(page)=='search';close_editor(page)
                 elif mode=='detail':
                     # Real complete verified replay but oversized local detail.
                     page.locator('#debug-toggle').click()

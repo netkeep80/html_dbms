@@ -233,6 +233,40 @@ function actual(s,h,D){
  for(const n of retained)db.releaseNode(sat.view,n);
  assert.equal((await db.searchView(sat.view,'match')).items.length,200);
  db.endView(sat.view);
+ // A06: actual UTF-8 byte sums, all children and every continuation.
+ const dense=Object.fromEntries(Array.from({length:205},(_,i)=>[String(i).padStart(3,'0')+'界'.repeat(253),'界'.repeat(254)+'😀']));
+ dense['\\\u0001'.repeat(128)]='é'.repeat(256);
+ const denseDB=await make(dense),dv=db.beginView(denseDB.s,denseDB.h);
+ const bytesOf=n=>{const x=db.nodeInfo(dv.view,n,false);return Buffer.byteLength(x.key.text)+Buffer.byteLength(x.summary.text);};
+ const seen=[];let maxChildren=0;
+ for(let at=0;;){
+  const p=db.children(dv.view,dv.root,at),sum=p.items.reduce((a,n)=>a+bytesOf(n),0);
+  assert.ok(p.items.length<=64&&sum<=65536);maxChildren=Math.max(maxChildren,sum);
+  for(const n of p.items){
+   const x=db.nodeInfo(dv.view,n,false),k=pages(dv.view,n,'key');
+   assert.equal(x.key.truncated,k.length>x.key.text.length);
+   assert.ok(k.startsWith(x.key.text)&&dense[k].startsWith(x.summary.text));
+   assert.equal(x.summary.truncated,dense[k].length>x.summary.text.length);
+   assert.equal(pages(dv.view,n,'value'),dense[k]);seen.push(k);db.releaseNode(dv.view,n);
+  }
+  if(p.next===null)break;at=p.next;
+ }
+ assert.deepEqual(seen,Object.keys(dense));
+ let result=await db.searchView(dv.view,'界'),found=[],maxSearch=0;
+ for(;;){
+  const sum=result.items.reduce((a,n)=>a+bytesOf(n),0);
+  assert.ok(result.items.length<=200&&sum<=262144);maxSearch=Math.max(maxSearch,sum);
+  found.push(...result.items.map(n=>db.nodePointer(dv.view,n)));
+  if(result.reachedEnd)break;
+  assert.equal(result.limited,false);const old=result.items[0];
+  result=await db.searchView(dv.view,'界',true);
+  reject(()=>db.nodeInfo(dv.view,old),'STALE_TRANSACTION');
+ }
+ assert.deepEqual(found,Object.keys(dense).slice(0,205).map(k=>'/'+db.escapePtr(k)));
+ const kept=result.items[0];db.cancelRead(dv.view,kept);
+ assert.equal(pages(dv.view,kept,'key'),Object.keys(dense)[200]);
+ db.endView(dv.view);
+ console.log('N60 A06 SUMMARY BYTES PASS',JSON.stringify({maxChildren,maxSearch,children:seen.length,search:found.length}));
  console.log('N60 SEARCH HANDLE REFUSAL/RELEASE PASS');
  console.log('N60 CORE LEASE/READ/ENTRY EDGE WITNESSES PASS');
  console.log('N60 U1 CORE HISTORY/SEARCH/DIAGNOSTIC PASS');

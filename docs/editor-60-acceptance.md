@@ -35,3 +35,9 @@ U0 review checklist: exact BASE/tree, source inventory and conflicts, candidate 
 | A05 | Dirty Save cancel сохраняет X/P и не создаёт файл; discard+Save сохраняет committed state, no new event, no plaintext; stale context отменяет draft, не переносит его. |
 
 U0 ACCEPT, разрешено U1, но эти и прежние U1 witnesses ещё предстоит выполнить.
+
+## U1-A06–A08 — уточнения независимого супераудита
+
+- A06: каждый preview ключа и значения ≤256 UTF-16 и ≤512 UTF-8 Б; 64×1024≤64KiB, 200×1024≤256KiB. Считаются исходные строки summary/key, не метаданные DOM; Unicode scalar не разрезается, точный ключ/значение доступны через прежние handles. Количественная пагинация и search continuation неизменны.
+- A07: явная навигация по документам, страницам и корню прекращает поиск и освобождает handles/continuation до children; committed state не изменяется.
+- A08: перед File.arrayBuffer() проверяется RECORD и aggregate draft admission; ограничение 8MiB применяется к полнотекстовому редактированию, не к импорту. Strict UTF-8 и Patch wrapper проходят существующие проверки; отказ до записи.

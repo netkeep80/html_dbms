@@ -202,7 +202,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 # Invalid UTF-8 and valid strict import through the real input.
                 input_json(page,'bad.json',b'\xff')
                 expect(page.locator('#ed-message')).to_contain_text('encoded')
-                page.locator('#json-file').evaluate("""e=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(8388609)],'oversized.json'));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""")
+                page.locator('#json-file').evaluate("""e=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(HTML_DBMS.LIMITS.recordBytes+1)],'oversized.json'));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""")
                 expect(page.locator('#ed-message')).to_contain_text('RESOURCE_LIMIT')
                 prompts.append(None);input_json(page,'cancelled.json',b'{}')
                 prompts.append('imported')

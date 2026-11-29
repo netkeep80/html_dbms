@@ -129,7 +129,11 @@ function createJsonEditor(db,$,element,host){
   const keep=new Set([root,branch,selected,...trail,...pageNodes,...documentNodes]);
   for(const n of known)if(!keep.has(n)){db.releaseNode(view,n);known.delete(n);}
  }
+ function leaveSearch(){
+  if(matches){db.cancelRead(view);matches=null;message.textContent='Поиск отменён';}
+ }
  function browse(node,at){
+  leaveSearch();
   if(node!==branch){
    if(node===root)trail=[];
    else if(trail.includes(node))trail=trail.slice(0,trail.indexOf(node));
@@ -152,6 +156,7 @@ function createJsonEditor(db,$,element,host){
   if(branch!==root)button(tree,'К корню',()=>browse(root,0));
  }
  function drawDocuments(at=0){
+  if(matches){leaveSearch();drawTree();drawProperties();}
   docs.replaceChildren();documentNodes=[];prune();
   add(docs,'h3','Документы');button(docs,'Вся БД',()=>browse(root,0));
   const p=db.children(view,root,at);documentNodes=p.items;
@@ -215,7 +220,11 @@ function createJsonEditor(db,$,element,host){
  $('ed-export').onclick=()=>action(async()=>{if(!draft&&source==='data'&&selected&&confirm('Экспортировать точный незашифрованный JSON?')){const p=path(selected),c=ctx;reset();await host.exportValue(p,c);}});
  $('ed-import').onclick=()=>{if(draft&&!working)$('json-file').click();};
  $('json-file').onchange=()=>action(async()=>{
-  const file=$('json-file').files[0];try{if(!file)return;if(!draft)throw Error('Сначала включите редактирование');const g=generation;if(file.size>db.EDITOR_LIMITS.textBytes)throw Object.assign(Error('JSON import size'),{code:'RESOURCE_LIMIT'});
+  const file=$('json-file').files[0];try{if(!file)return;if(!draft)throw Error('Сначала включите редактирование');const g=generation;
+   // RECORD and the current aggregate draft reserve, not the text-mode cap.
+   // The 6*units transient bound covers file bytes plus decoded text; append
+   // separately admits the eventual escaped pointer and Patch wrapper.
+   db.admitDraftInput(draft,file.size);
    const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());check(g);
    const name=prompt('Имя логического документа',file.name.replace(/\.json$/i,''));if(name!==null)addValue('/'+db.escapePtr(name),raw,true);
   }finally{$('json-file').value='';}
