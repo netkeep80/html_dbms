@@ -26,3 +26,5 @@ relations:
     target: {kind: artifact, path: 'docs/SRS.md'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/coverage-gate.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60.test.cjs'}

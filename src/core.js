@@ -412,9 +412,9 @@ const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISM
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
-async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
+async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0,observer=null,allowedHistory=null}={}){
  const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
- check();noStage();editorIdle();const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
+ check();noStage();editorIdle(allowedHistory);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
  const seen=new Set(),events=[],local={work:0,limit:LIMITS.replayWork};let found=anchor===null,failed=null;
  try{
   while(true){
@@ -437,6 +437,19 @@ async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
    const B=decompress(v.C,nextD,Math.min(MAX,remain),{limit:LIMITS.replayWork});
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
    proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)}),head:v.head,revision:rev};D=nextD;
+   if(observer){
+    if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
+    if(observer.ordinal===steps-1){
+     const size={payloadBytes:B.length,messageBytes:v.M.length,nodes:p.nodes};
+     const reserve=units({bytes:B.length,nodes:p.nodes})+2048+(observer.mode==='debug'?8*v.M.length:0);
+     if(reserve>EDITOR_LIMITS.detailBytes)observer.limited=size;
+     else{
+      const value={ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis',payload:p.value};
+      if(observer.mode==='debug'){value.dictionaryPatch=Array.from(v.A);value.dictionaryLength=D.length;value.message=encode64(v.M);}
+      observer.detail=value;
+     }
+    }
+   }
    if(debug){debugBytes+=B.length+4*v.M.length+256;debugNodes+=p.nodes+v.A.length;resource(debugBytes<=LIMITS.debugBytes&&debugNodes<=LIMITS.debugNodes,'Debug output budget');temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes);details.push({head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,dictionaryPatch:Array.from(v.A),dictionaryLength:D.length,message:encode64(v.M),payload:p.value});}
   }
   check();return {proof,details,ids:seen,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
@@ -601,14 +614,15 @@ function boundedTextPage(holder,v,offset){
 
 // #60/U1 A/B: локальные opaque leases. Не proof, не stage, не RPC.
 // Один draft и один view на экземпляр ядра; слабые ссылки не удерживают store.
-const drafts=new WeakMap(),views=new WeakMap();
-let draftLease=null,viewLease=null;
-const EDITOR_LIMITS=Object.freeze({draftBytes:96*MiB,uiBytes:16*MiB,handles:1024,page:64,textBytes:8*MiB,summary:256});
+const drafts=new WeakMap(),views=new WeakMap(),histories=new WeakMap();
+let draftLease=null,viewLease=null,historyLease=null;
+const EDITOR_LIMITS=Object.freeze({draftBytes:96*MiB,uiBytes:16*MiB,handles:1024,page:64,textBytes:8*MiB,summary:256,historyBytes:8*MiB,detailBytes:64*MiB,searchBytes:32*MiB,searchResults:200});
 const VIEW_RESERVE=PREVIEW_VIEW_RESERVE+EDITOR_LIMITS.uiBytes;
 function activeDraft(){return draftLease?.deref();}
 function activeView(){return viewLease?.deref();}
+function activeHistory(){return historyLease?.deref();}
 function endView(view){
- const t=views.get(view);if(t){t.nodes.clear();t.cursor=null;t.keys=null;t.parent=null;views.delete(view);}
+ const t=views.get(view);if(t){clearSearch(t);t.nodes.clear();t.cursor=null;t.keys=null;t.parent=null;views.delete(view);}
  if(activeView()===view)viewLease=null;
 }
 function discardDraft(draft){
@@ -616,13 +630,14 @@ function discardDraft(draft){
  if(activeDraft()===draft)draftLease=null;
 }
 function closeEditorLeases(s){
- const v=activeView(),d=activeDraft();
+ const v=activeView(),d=activeDraft(),h=activeHistory();
  if(views.get(v)?.s===s)endView(v);
  if(drafts.get(d)?.s===s)discardDraft(d);
+ if(histories.get(h)?.s===s)endHistory(h);
 }
-function editorIdle(){
- const v=activeView(),d=activeDraft();
- ensure(!views.has(v)&&!drafts.has(d),'STALE_TRANSACTION','Release editor leases before heavy operation');
+function editorIdle(allowedHistory=null){
+ const v=activeView(),d=activeDraft(),h=activeHistory();
+ ensure(!views.has(v)&&!drafts.has(d)&&(!histories.has(h)||h===allowedHistory),'STALE_TRANSACTION','Release editor leases before heavy operation');
 }
 function editorCurrent(t){
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');
@@ -640,8 +655,8 @@ function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.leng
 }
 function beginDraft(s,head){
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
+ ensure(!drafts.has(activeDraft())&&!histories.has(activeHistory()),'STALE_TRANSACTION','Release existing editor lease');
  const v=activeView();if(views.has(v))endView(v);
- ensure(!drafts.has(activeDraft()),'STALE_TRANSACTION','Draft already active');
  const ctx=editorContext(s,head),t={...ctx,X:ctx.proof.S,size:{...ctx.proof.size},ops:[],bytes:2,nodes:1,norm:0,work:{work:0,limit:LIMITS.patchWork}};
  temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE);
  const d=handle(drafts,t);draftLease=new WeakRef(d);return d;
@@ -662,6 +677,7 @@ function appendDraft(draft,raw){
  const G=p.value;
  ensure(Array.isArray(G)&&G.length>0&&G.length<=MAX_PATCH,'INVALID_PATCH','Nonempty RFC6902 Patch required');
  const count=t.ops.length+G.length;resource(count<=MAX_PATCH,'Draft operation count');
+ for(const op of G){spend(t.work,128+(typeof op?.path==='string'?4*op.path.length:0)+(typeof op?.from==='string'?4*op.from.length:0));}
  const gm=measureJson(G,RECORD,t.work),bytes=t.bytes+gm.bytes-2+Number(t.ops.length>0),nodes=t.nodes+gm.nodes-1;
  resource(bytes<=RECORD.bytes&&nodes<=RECORD.nodes,'Draft Patch size');
  // Суммарный work включает измерение входа, обработку указателей и
@@ -685,19 +701,24 @@ function takeDraft(draft){
 function beginView(s,head,draft=null){
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
  const ctx=editorContext(s,head),d=draft===null?null:editorCurrent(drafts.get(draft));
- ensure(d?d.s===s&&d.head===head:!drafts.has(activeDraft()),'STALE_TRANSACTION','Wrong draft context');
+ ensure(!histories.has(activeHistory())&&(d?d.s===s&&d.head===head:!drafts.has(activeDraft())),'STALE_TRANSACTION','Wrong draft context');
  const old=activeView();if(views.has(old))endView(old);
  temporary(proofReservation(ctx.proof),d?draftReserve(d):0,VIEW_RESERVE);
- const t={...ctx,draft,nodes:new Map(),cursor:null,keys:null,parent:null,root:null};
+ return createEditorView(ctx,d?d.X:ctx.proof.S,draft,'data');
+}
+function createEditorView(ctx,value,draft,source,history=null){
+ const {s,head,rev,ticket,proof}=ctx,t={s,head,rev,ticket,proof,draft,source,history,nodes:new Map(),cursor:null,keys:null,parent:null,root:null,search:null};
  const view=handle(views,t);viewLease=new WeakRef(view);
- t.root=editorNode(t,d?d.X:ctx.proof.S,[]);return {view,root:t.root};
+ t.root=editorNode(t,value,[]);return {view,root:t.root,source};
 }
 function editorNode(t,value,tokens){
  resource(t.nodes.size<EDITOR_LIMITS.handles,'Node handle limit');
+ resource(tokens.length<=MAX_DEPTH+(t.source==='data'?0:4),'Editor view depth');
  const h=Object.freeze({});t.nodes.set(h,{value,tokens});return h;
 }
 function viewNode(view,node){
  const t=editorCurrent(views.get(view)),n=t.nodes.get(node);
+ ensure(!t.search?.running,'STALE_TRANSACTION','Search in progress');
  ensure(n,'STALE_TRANSACTION','Node handle closed');return {t,n};
 }
 function releaseNode(view,node){
@@ -707,6 +728,7 @@ function releaseNode(view,node){
  t.nodes.delete(node);
 }
 function editorKeys(t,v){
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before expanding');
  if(t.parent!==v){
   // Курсор и вектор дочерних ключей не удерживаются одновременно.
   t.cursor=null;t.parent=null;t.keys=null;
@@ -720,15 +742,16 @@ function shortText(s){
  if(end<s.length&&high(s.charCodeAt(end-1)))end--;
  return {text:s.slice(0,end),truncated:end<s.length};
 }
-function nodeInfo(view,node){
+function nodeInfo(view,node,detail=true){
  const {t,n}=viewNode(view,node),v=n.value,type=nodeType(v);
- const count=type==='object'?editorKeys(t,v).length:type==='array'?v.length:0;
+ const count=type==='object'?(detail&&!t.search?editorKeys(t,v).length:null):type==='array'?v.length:0;
  const summary=shortText(type==='object'?'{}':type==='array'?'[]':type==='string'?v:JSON.stringify(v));
  const key=n.tokens.length?shortText(n.tokens.at(-1)):null;
  return {type,count,key,summary,depth:n.tokens.length};
 }
 function children(view,node,offset=0,limit=EDITOR_LIMITS.page){
  const {t,n}=viewNode(view,node),v=n.value;
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before expanding');
  ensure(Array.isArray(v)||plain(v),'INVALID_POINTER','Not a container');
  ensure(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=EDITOR_LIMITS.page,'INVALID_POINTER','Children page');
  const array=Array.isArray(v),keys=array?null:editorKeys(t,v),count=array?v.length:keys.length;
@@ -739,17 +762,24 @@ function children(view,node,offset=0,limit=EDITOR_LIMITS.page){
  return {items,count,offset,next:end<count?end:null,previous:Math.max(0,offset-limit)};
 }
 function resolvePointer(view,pointer){
- const t=editorCurrent(views.get(view));
+ const t=editorCurrent(views.get(view));ensure(t.source==='data','INVALID_POINTER','Not a database pointer');ensure(!t.search?.running,'STALE_TRANSACTION','Search in progress');clearSearch(t);
  resource(typeof pointer==='string'&&pointer.length<=STATE.bytes,'Pointer size');
  temporary(proofReservation(t.proof),t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0,VIEW_RESERVE,4*pointer.length);
- const tokens=parts(pointer),root=t.nodes.get(t.root).value;
- return editorNode(t,atPath(root,tokens),tokens);
+ const tokens=parts(pointer),canonical=[];let v=t.nodes.get(t.root).value;
+ for(const token of tokens){
+  if(Array.isArray(v)){const i=indexOfToken(token,v.length);canonical.push(String(i));v=v[i];}
+  else{ensure(plain(v)&&own(v,token),'INVALID_POINTER','Missing JSON Pointer target');
+   // Сохраняем ссылку на собственный ключ источника, не копию decoded pointer.
+   const k=editorKeys(t,v).find(key=>key===token);canonical.push(k);v=v[k];}
+ }
+ return editorNode(t,v,canonical);
 }
+function editorRetained(t){return proofReservation(t.proof)+(t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0)+(t.history?EDITOR_LIMITS.historyBytes+EDITOR_LIMITS.detailBytes:0)+VIEW_RESERVE;}
 function nodePointer(view,node){
  const {t,n}=viewNode(view,node);let bound=0;
  for(const k of n.tokens)bound+=1+2*k.length;
  resource(bound<=STATE.bytes,'Pointer size');
- temporary(proofReservation(t.proof),t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0,VIEW_RESERVE,4*bound);
+ temporary(editorRetained(t),4*bound);
  return n.tokens.map(k=>'/'+escapePtr(k)).join('');
 }
 function viewTextPage(view,node,field,offset=0){
@@ -758,14 +788,127 @@ function viewTextPage(view,node,field,offset=0){
  ensure(field==='value'||field==='key','INVALID_POINTER','Text field');
  const v=field==='value'?n.value:n.tokens.at(-1);
  if(v===undefined)return {present:false,text:'',offset:0,next:null,previous:0};
- t.keys=null;t.parent=null;
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;
  return boundedTextPage(t,v,offset);
 }
-function viewReadText(view,node){
- const {t,n}=viewNode(view,node),retained=proofReservation(t.proof)+(t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0)+VIEW_RESERVE;
+function viewReadText(view,node,clipboard=false){
+ const {t,n}=viewNode(view,node),retained=editorRetained(t);
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;t.cursor=null;
  temporary(retained,3*EDITOR_LIMITS.textBytes,16*RECORD.nodes);
- const m=measureJson(n.value,{...STATE,bytes:EDITOR_LIMITS.textBytes});
+ const m=measureJson(n.value,{...STATE,bytes:EDITOR_LIMITS.textBytes,nodes:clipboard?100000:RECORD.nodes,depth:MAX_DEPTH+(t.source==='data'?0:4)});
  temporary(retained,3*m.bytes,16*m.nodes);return JSON.stringify(n.value);
+}
+
+
+// Поиск в одном источнике, один DFS-курсор. Результаты — ограниченные opaque
+// handles; прежняя страница удаляется перед продолжением. Не regex.
+function clearSearch(t){
+ if(t.search){const q=t.search;for(const h of q.results)t.nodes.delete(h);q.results.length=0;q.stack.length=0;t.search=null;}
+}
+function cancelRead(view,keep=null){
+ const t=views.get(view);if(!t)return;
+ const selected=keep===null?null:t.nodes.get(keep);
+ if(keep!==null)ensure(selected,'STALE_TRANSACTION','Search selection closed');
+ clearSearch(t);if(selected)t.nodes.set(keep,selected);
+}
+function searchFrame(v,tokens){return {v,tokens,entered:false,field:0,pos:0,keys:null,i:0};}
+async function searchView(view,query,continuation=false){
+ const t=editorCurrent(views.get(view));
+ ensure(!t.search?.running,'STALE_TRANSACTION','Search in progress');
+ if(!continuation){
+  ensure(typeof query==='string'&&query.length>=1&&query.length<=256,'INVALID_POINTER','Search query length');scalar(query);
+  clearSearch(t);t.cursor=null;t.keys=null;t.parent=null;
+  t.search={query,stack:[searchFrame(t.nodes.get(t.root).value,[])],results:[],visits:0,bytes:0,running:false,limited:false};
+ }else ensure(t.search&&t.search.query===query,'STALE_TRANSACTION','Search continuation closed');
+ const q=t.search;
+ for(const h of q.results)t.nodes.delete(h);q.results=[];q.running=true;
+ const current=()=>{editorCurrent(views.get(view));ensure(t.search===q,'STALE_TRANSACTION','Search cancelled');};
+ try{
+  let chunkNodes=0,chunkUnits=0;
+  while(q.stack.length&&!q.limited&&q.results.length<EDITOR_LIMITS.searchResults){
+   current();const f=q.stack.at(-1),type=nodeType(f.v);
+   if(!f.entered){
+    if(q.visits===STATE.nodes){q.limited=true;break;}
+    q.visits++;chunkNodes++;f.entered=true;
+   }
+   // Поля: имя узла и скаляр. Объект/массив не сериализуются.
+   if(f.field<2){
+    const value=f.field===0?f.tokens.at(-1):type==='object'||type==='array'?undefined:type==='string'?f.v:JSON.stringify(f.v);
+    if(value===undefined){f.field++;f.pos=0;}
+    else{
+     const from=Math.max(0,f.pos-query.length+1),allow=Math.min(262144-chunkUnits,Math.floor((EDITOR_LIMITS.searchBytes-q.bytes)/2));
+     if(allow<=0||allow<=f.pos-from&&f.pos<value.length){
+      if(q.bytes+2*query.length>=EDITOR_LIMITS.searchBytes){q.limited=true;break;}
+      await yieldReplay();current();chunkNodes=0;chunkUnits=0;continue;
+     }
+     const end=Math.min(value.length,from+allow),piece=value.slice(from,end);q.bytes+=2*piece.length;chunkUnits+=piece.length;
+     if(piece.includes(query)){q.results.push(editorNode(t,f.v,f.tokens));f.field=2;f.pos=0;}
+     else if(end===value.length){f.field++;f.pos=0;}else f.pos=end;
+    }
+   }else if(type==='object'||type==='array'){
+    if(type==='object'&&!f.keys)f.keys=Object.keys(f.v);
+    const count=type==='array'?f.v.length:f.keys.length;
+    if(f.i<count){const k=type==='array'?String(f.i):f.keys[f.i];f.i++;q.stack.push(searchFrame(f.v[k],[...f.tokens,k]));}
+    else q.stack.pop();
+   }else q.stack.pop();
+   if(chunkNodes>=2048||chunkUnits>=262144){await yieldReplay();current();chunkNodes=0;chunkUnits=0;}
+  }
+  return {items:q.results.slice(),reachedEnd:q.stack.length===0,limited:q.limited,visits:q.visits,bytes:q.bytes};
+ }catch(e){if(t.search===q)clearSearch(t);throw e;}
+ finally{q.running=false;}
+}
+function endHistory(history){
+ const h=histories.get(history);if(h){const v=activeView();if(views.get(v)?.history===history)endView(v);histories.delete(history);}
+ if(activeHistory()===history)historyLease=null;
+}
+async function historyOpen(s,head,opts={}){
+ ensure(!heavy&&!drafts.has(activeDraft()),'STALE_TRANSACTION','Release draft before history');
+ const ctx=editorContext(s,head),v=activeView(),old=activeHistory();
+ if(views.has(v))endView(v);if(histories.has(old))endHistory(old);
+ const observer={metadata:[]},check=()=>{ticketCheck(s,ctx.rev,ctx.ticket);if(opts.guard)opts.guard();};
+ const r=await exclusive(()=>detached(s,head,{guard:check,extra:EDITOR_LIMITS.historyBytes,observer}));
+ check();if(r.report.status!=='complete')return {report:r.report};
+ const h=handle(histories,{...ctx,items:observer.metadata});historyLease=new WeakRef(h);
+ return {history:h,count:observer.metadata.length,report:r.report};
+}
+function historyPage(history,offset=0){
+ const t=editorCurrent(histories.get(history));
+ ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=t.items.length,'INVALID_POINTER','History offset');
+ const end=Math.min(t.items.length,offset+EDITOR_LIMITS.page);
+ return {items:t.items.slice(offset,end).map(x=>({...x})),offset,next:end<t.items.length?end:null,previous:Math.max(0,offset-EDITOR_LIMITS.page),count:t.items.length};
+}
+async function historyEvent(history,ordinal,mode,opts={}){
+ const t=editorCurrent(histories.get(history));
+ ensure(Number.isSafeInteger(ordinal)&&ordinal>=0&&ordinal<t.items.length&&(mode==='history'||mode==='debug'),'INVALID_POINTER','History event');
+ const v=activeView();if(views.has(v))endView(v);
+ const observer={ordinal,mode,detail:null,limited:null},check=()=>{ticketCheck(t.s,t.rev,t.ticket);ensure(histories.get(history)===t,'STALE_TRANSACTION','History closed');if(opts.guard)opts.guard();};
+ const r=await exclusive(()=>detached(t.s,t.head,{guard:check,extra:EDITOR_LIMITS.historyBytes+EDITOR_LIMITS.detailBytes+VIEW_RESERVE,observer,allowedHistory:history}));
+ check();
+ // Локальный отказ детали не меняет установленный proof. Отдельный
+ // статус replay и отдельный detail status, ни один из них не записывает store.
+ if(r.report.status!=='complete')return {report:r.report,verifiedAnchor:true,detailStatus:r.report.status==='limited'?'limited':'unavailable'};
+ if(observer.limited)return {report:r.report,verifiedAnchor:true,detailStatus:'limited',code:'RESOURCE_LIMIT',size:observer.limited};
+ return {...createEditorView(t,observer.detail,null,mode,history),report:r.report,detailStatus:'complete'};
+}
+function beginDiagnostic(s,report){
+ ensure(!heavy&&!drafts.has(activeDraft()),'STALE_TRANSACTION','Release draft before diagnosis');
+ const v=activeView(),h=activeHistory();if(views.has(v))endView(v);if(histories.has(h))endHistory(h);
+ noStage();
+ const ctx={s,head:null,rev:revision(s),ticket:meta(s).openSeq||0,proof:meta(s).proof};
+ temporary(proofReservation(ctx.proof),VIEW_RESERVE,3*65536,16*1024);
+ const value=clone(report,undefined,{bytes:65536,nodes:1024,depth:MAX_DEPTH});
+ return createEditorView(ctx,value,null,'diagnostic');
+}
+function entryInfo(s,head){
+ editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
+ return {available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
+}
+function entryLaunch(s,head){
+ editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
+ ensure(plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string','INVALID_JSON','Entry unavailable');
+ const name=own(v,'export')?v.export||'main':'main';ensure(typeof name==='string','INVALID_JSON','Entry export name');
+ temporary(proofReservation(p),4*v.source.length+4*name.length);
+ return {source:v.source,export:name};
 }
 
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
@@ -793,4 +936,4 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
-export {EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+export {searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

@@ -101,5 +101,48 @@ function actual(s,h,D){
  assert.deepEqual(db.readState(s,nh),expected.at(-1));
  assert.equal((await db.openDatabase(s,nh)).status,'complete');assert.deepEqual(db.readState(s,nh),expected.at(-1));
  const stale=db.beginDraft(s,nh);({view,root}=db.beginView(s,nh,stale));db.invalidate(s);reject(()=>db.draftInfo(stale),'STALE_TRANSACTION');reject(()=>db.nodeInfo(view,root),'STALE_TRANSACTION');db.discardDraft(stale);
+ // History and debug use the same verified ancestry; page reads are
+ // crypto-free, selection is a detached replay and does not install a proof.
+ const stable=db.snapshot(s),stableProof=db.proofInfo(s,nh),stableRev=db.revision(s);
+ assert.deepEqual(db.entryInfo(s,nh),{available:false});reject(()=>db.entryLaunch(s,nh),'INVALID_JSON');
+ const hist=await db.historyOpen(s,nh);assert.equal(hist.report.status,'complete');assert.equal(hist.count,2);
+ const hc=db.measureOperations(),hp=db.historyPage(hist.history);assert.deepEqual(hc(),{sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0});
+ assert.deepEqual(hp.items.map(x=>[x.ordinal,x.head,x.previous,x.kind]),[[0,h,null,'genesis'],[1,nh,h,'patch']]);
+ hp.items[0].head='forged';assert.equal(db.historyPage(hist.history).items[0].head,h);
+ reject(()=>db.historyPage(hist.history,3),'INVALID_POINTER');
+ await assert.rejects(db.historyEvent(hist.history,2,'debug'),e=>e.code==='INVALID_POINTER');
+ const event=await db.historyEvent(hist.history,1,'debug');assert.equal(event.detailStatus,'complete');
+ let detail=JSON.parse(db.viewReadText(event.view,event.root));assert.deepEqual(detail.payload,P);assert.equal(detail.previous,h);assert.equal(detail.timestamp,stamp);
+ const raw=Buffer.from(detail.message,'base64url');assert.deepEqual(crypto.createHash('sha256').update(raw).digest(),Buffer.from(nh,'base64url').subarray(16));
+ assert.deepEqual(detail.dictionaryPatch,Array.from(db.header(raw).A));
+ reject(()=>db.resolvePointer(event.view,'/payload'),'INVALID_POINTER');
+ const first=await db.historyEvent(hist.history,0,'history');assert.equal(first.detailStatus,'complete');assert.deepEqual(JSON.parse(db.viewReadText(first.view,first.root)).payload,S);
+ reject(()=>db.nodeInfo(event.view,event.root),'STALE_TRANSACTION');db.endHistory(hist.history);
+ reject(()=>db.historyPage(hist.history),'STALE_TRANSACTION');reject(()=>db.nodeInfo(first.view,first.root),'STALE_TRANSACTION');
+ assert.deepEqual(db.snapshot(s),stable);assert.deepEqual(db.proofInfo(s,nh),stableProof);assert.equal(db.revision(s),stableRev);
+ // Search crosses chunk boundary, returns bounded handles, supports cancellation
+ // and selecting one result without retaining the result set.
+ const big='a'.repeat(262143)+'😀needle'+'z'.repeat(10000);
+ const rootValue={list:Array.from({length:203},()=>({k:'needle'})),big,entry:{type:'application/javascript',source:'export function main(){}',extra:'x'.repeat(10000)}};
+ const e=await make(rootValue);assert.deepEqual(db.entryInfo(e.s,e.h),{available:true});assert.deepEqual(db.entryLaunch(e.s,e.h),{source:rootValue.entry.source,export:'main'});
+ ({view,root}=db.beginView(e.s,e.h));
+ await assert.rejects(db.searchView(view,''),x=>x.code==='INVALID_POINTER');
+ await assert.rejects(db.searchView(view,'needle',true),x=>x.code==='STALE_TRANSACTION');
+ let matches=await db.searchView(view,'needle');assert.equal(matches.items.length,200);assert.equal(matches.reachedEnd,false);
+ let prev=matches.items[0];assert.equal(db.nodeInfo(view,prev).summary.text,'needle');
+ matches=await db.searchView(view,'needle',true);assert.equal(matches.items.length,4);assert.equal(matches.reachedEnd,true);
+ reject(()=>db.nodeInfo(view,prev),'STALE_TRANSACTION');let picked=matches.items.at(-1);assert.equal(db.nodePointer(view,picked),'/big');db.cancelRead(view,picked);
+ assert.equal(db.nodeInfo(view,picked).summary.truncated,true);assert.equal(pages(view,picked,'value'),big);
+ const pending=db.searchView(view,'absent');db.cancelRead(view);await assert.rejects(pending,x=>x.code==='STALE_TRANSACTION');
+ db.endView(view);
+ const empty=db.newStore(),diag=db.beginDiagnostic(empty,{status:'unselected',head:null});assert.deepEqual(JSON.parse(db.viewReadText(diag.view,diag.root)),{status:'unselected',head:null});db.endView(diag.view);
+ // Stored depth remains unchanged; metadata wrappers add separate bounded UI depth.
+ let deep=0;for(let i=0;i<31;i++)deep={x:deep};const deepDb=await make({deep});
+ const dh=await db.historyOpen(deepDb.s,deepDb.h),de=await db.historyEvent(dh.history,0,'debug');
+ let node=de.root;for(const key of ['payload','deep',...Array(31).fill('x')]){
+  const page=db.children(de.view,node);const next=page.items.find(x=>db.nodeInfo(de.view,x,false).key.text===key);assert.ok(next);node=next;
+ }
+ assert.equal(db.nodeInfo(de.view,node).summary.text,'0');assert.equal(db.nodeInfo(de.view,node).depth,33);db.endHistory(dh.history);
+ console.log('N60 U1 CORE HISTORY/SEARCH/DIAGNOSTIC PASS');
  console.log('N60 U1 A/B NODE PASS: '+P.length+' operations, '+groups.length+' independent prefix oracles, exact stage and replay');
 })().catch(e=>{console.error(e);process.exitCode=1;});
