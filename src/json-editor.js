@@ -20,8 +20,9 @@ function createJsonEditor(db,$,element,host){
  function path(node){return db.nodePointer(view,node);}
  function nav(parent,prev,next,read){
   const row=add(parent,'div',null);row.className='row';
-  const p=button(row,'←',()=>{if(prev!==null)return read(prev);});p.disabled=prev===null;
-  const n=button(row,'→',()=>{if(next!==null)return read(next);});n.disabled=next===null;
+  // button() rejects disabled or detached controls before invoking their actions.
+  const p=button(row,'←',()=>read(prev));p.disabled=prev===null;
+  const n=button(row,'→',()=>read(next));n.disabled=next===null;
  }
  function info(node,detail=false){return db.nodeInfo(view,node,detail);}
  function describe(node){const n=info(node);return (n.key?JSON.stringify(n.key.text)+(n.key.truncated?'…':''):'Корень')+' · '+n.type+(container(n.type)?'':': '+n.summary.text+(n.summary.truncated?'…':''));}
@@ -52,14 +53,15 @@ function createJsonEditor(db,$,element,host){
  function exactText(node,field='value'){
   const pre=add(props,'pre','', 'value');pre.className='diagnostic';let page;
   const row=add(props,'div',null);row.className='row';
-  const prev=button(row,'← Фрагмент',()=>render(page.previous),'ed-text-prev'),next=button(row,'Фрагмент →',()=>{if(page.next!==null)render(page.next);},'ed-text-next');
+  const prev=button(row,'← Фрагмент',()=>render(page.previous),'ed-text-prev'),next=button(row,'Фрагмент →',()=>render(page.next),'ed-text-next');
   const label=add(row,'span','');
-  function render(at){page=db.viewTextPage(view,node,field,at);pre.textContent=page.present?page.text:'(отсутствует)';prev.disabled=page.offset===0;next.disabled=page.next===null;label.textContent='Позиция '+page.offset+(page.next===null?' · конец':' · продолжение');}
+  function render(at){page=db.viewTextPage(view,node,field,at);pre.textContent=page.text;prev.disabled=page.offset===0;next.disabled=page.next===null;label.textContent='Позиция '+page.offset+(page.next===null?' · конец':' · продолжение');}
   render(0);
  }
  function drawProperties(){
-  props.replaceChildren();if(!selected)return;
-  const n=info(selected,true);add(props,'h3','Свойства');add(props,'p',n.type+(n.count===null?'':' · '+n.count));
+  // All property rendering entry points hold a selected node after cancelling search.
+  props.replaceChildren();
+  const n=info(selected,true);add(props,'h3','Свойства');add(props,'p',n.type+' · '+n.count);
   const short=db.nodePointer(view,selected,true);
   add(props,'p',(source==='data'?'JSON Pointer: ':'Путь представления: ')+(short||'(корень)'));
   button(props,'Копировать путь',async()=>{const p=path(selected);try{await navigator.clipboard.writeText(p);}catch{prompt('Точный путь',p);}});
@@ -107,7 +109,8 @@ function createJsonEditor(db,$,element,host){
  function append(raw){
   if(!draft)throw Error('Сначала включите редактирование');
   check();if(view&&matches){db.cancelRead(view);matches=null;drawTree();drawProperties();}
-  const old=selected?path(selected):'';db.appendDraft(draft,raw);
+  // The draft reserves its view before creation and every successful append.
+  const old=path(selected);db.appendDraft(draft,raw);
   // Старый view аннулирован ядром. Не удерживаем closures/DOM старого дерева.
   tree.replaceChildren();docs.replaceChildren();props.replaceChildren();$('patch-text').value='';textEdit=null;tree.inert=false;docs.inert=false;view=null;root=null;branch=null;selected=null;matches=null;known.clear();pageNodes=[];documentNodes=[];trail=[];
   renew(old,true);
@@ -168,8 +171,9 @@ function createJsonEditor(db,$,element,host){
   docs.replaceChildren();add(docs,'h3','События');
   for(const e of events.items)button(docs,e.ordinal+' · '+e.kind+' · '+(e.timestamp||'genesis'),()=>selectEvent(e));
   nav(docs,events.offset===0?null:events.previous,events.next,at=>{events=db.historyPage(history,at);drawEvents();});
-  if(selectedEvent)button(docs,'Открыть снимок всей БД',async()=>{const h=selectedEvent.head;reset();await host.open(h);});
-  if(anchor)button(docs,'Снимок anchor',async()=>{const h=anchor;reset();await host.open(h);});
+  // drawEvents is entered only from a selected history event or its live pager.
+  button(docs,'Открыть снимок всей БД',async()=>{const h=selectedEvent.head;reset();await host.open(h);});
+  button(docs,'Снимок anchor',async()=>{const h=anchor;reset();await host.open(h);});
  }
  async function switchMode(next){
   if(!allowDiscard()){$('ed-mode').value=mode;return;}
@@ -177,7 +181,7 @@ function createJsonEditor(db,$,element,host){
   if(mode==='data'&&ctx.head)renew();else if(mode!=='data')await historyMode();
   else message.textContent='Новая БД: введите JSON object или используйте genesis по умолчанию.';
  }
- async function open(c,initial='data'){
+ async function open(c,initial){
   reset();ctx=c;mode=initial;source=initial;panel.hidden=false;host.visible(true);$('ed-close').focus();
   await action(()=>switchMode(initial));
  }
@@ -185,13 +189,13 @@ function createJsonEditor(db,$,element,host){
  async function apply(){
   if(!confirm('Применить черновик? Отмена последующего preview завершит его без записи.'))return;
   check();const c=ctx,P=db.takeDraft(draft),g=generation;draft=null;view=null;release();clearDom();panel.inert=true;
-  try{await host.apply(P,c);}finally{if(g===generation){panel.inert=false;ctx=host.context();mode='data';source='data';if(ctx.head&&ctx.field!==ctx.head)reset();else if(ctx.head)renew();else renderControls();}}
+  try{await host.apply(P,c);}finally{if(g===generation){panel.inert=false;ctx=host.context();mode='data';source='data';if(ctx.field!==ctx.head)reset();else renew();}}
  }
  async function search(more=false){
   const g=generation;if(!more)query=$('ed-search').value;
   // Список предыдущих результатов не сохраняет значения, только opaque handles.
   let r;try{r=await db.searchView(view,query,more);}catch(e){if(g===generation&&e.code==='STALE_TRANSACTION'){drawTree();drawProperties();message.textContent='Поиск отменён';return;}throw e;}check(g);matches=r;tree.replaceChildren();props.replaceChildren();add(tree,'h3','Результаты поиска');
-  for(const n of r.items)button(tree,describe(n),()=>{db.cancelRead(view,n);matches=null;known.add(n);trail=n===root?[]:[root];selected=n;branch=n;offset=0;drawTree();drawProperties();});
+  for(const n of r.items)button(tree,describe(n),()=>{db.cancelRead(view,n);matches=null;known.add(n);trail=[root];selected=n;branch=n;offset=0;drawTree();drawProperties();});
   message.textContent=r.items.length+' результатов; '+(r.limited?'бюджет исчерпан':r.reachedEnd?'поиск завершён':'есть продолжение');
   if(!r.limited&&!r.reachedEnd)button(tree,'Следующие результаты',()=>search(true));
  }

@@ -27,6 +27,11 @@ function actual(s,h,D){
  S.long='x'.repeat(4093)+'😀'+'\\\n"'.repeat(3000);
  S.wide=Object.fromEntries(Array.from({length:129},(_,i)=>['k'+i,i]));
  const {s,h}=await make(S),before=db.snapshot(s),proof=db.proofInfo(s,h),rev=db.revision(s);
+ // A newly imported, unopened physical chain has no open ticket or proof.
+ const fresh=db.parseStore(JSON.stringify(before)),freshRev=db.revision(fresh);
+ assert.equal((await db.verifyDatabase(fresh,h)).status,'complete');
+ assert.equal(db.revision(fresh),freshRev);assert.deepEqual(db.snapshot(fresh),before);
+ reject(()=>db.proofInfo(fresh,h),'UNVERIFIED_HEAD');
  const meter=db.measureOperations();
  let {view,root}=db.beginView(s,h);
  assert.deepEqual(db.nodeInfo(view,root),{type:'object',count:5,key:null,summary:{text:'{}',truncated:false},depth:0});

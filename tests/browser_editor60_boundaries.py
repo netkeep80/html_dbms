@@ -76,7 +76,12 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
                 else:
                     open_editor(page,'history');docs=page.locator('#ed-documents')
                     expect(docs.get_by_role('button',name=re.compile(r'^69 · patch'))).to_be_visible()
+                    # Disabled pager callbacks cannot select a null offset.
+                    docs.get_by_role('button',name='→',exact=True).evaluate('e=>e.onclick()')
+                    expect(docs.get_by_role('button',name=re.compile(r'^69 · patch'))).to_be_visible()
                     docs.get_by_role('button',name='←',exact=True).click()
+                    expect(docs.get_by_role('button',name=re.compile(r'^0 · genesis'))).to_be_visible()
+                    docs.get_by_role('button',name='←',exact=True).evaluate('e=>e.onclick()')
                     expect(docs.get_by_role('button',name=re.compile(r'^0 · genesis'))).to_be_visible()
                     docs.get_by_role('button',name='→',exact=True).click()
                     docs.get_by_role('button',name=re.compile(r'^69 · patch')).click()
