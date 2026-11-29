@@ -10,6 +10,13 @@ from browser_network import block_service_workers
 from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value,select_value
 
 ROOT=Path(__file__).resolve().parents[1]
+def input_json(page,name,raw):
+    # Playwright rejects lower-case XHTML tagName; use actual native FileList
+    # and change event, as the existing browser_n3 XML container-import witness.
+    if 'xml' in page.evaluate('document.contentType'):
+        page.locator('#json-file').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(p.raw)],p.name,{type:'application/json'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'name':name,'raw':list(raw)})
+    else:page.locator('#json-file').set_input_files({'name':name,'mimeType':'application/json','buffer':raw})
+    page.wait_for_function("document.getElementById('json-file').value==='' ")
 def selected(page,pointer):
     page.locator('#ed-pointer').fill(pointer);page.locator('#ed-read').click()
     expect(page.locator('#ed-exact')).to_be_visible()
@@ -164,12 +171,10 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 selected(page,'/doc');page.locator('#ed-exact').click();btn('К свойствам').click()
                 expect(page.locator('#ed-exact')).to_be_visible()
                 # Invalid UTF-8 and valid strict import through the real input.
-                page.locator('#json-file').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':b'\xff'})
-                page.wait_for_function("document.getElementById('json-file').value==='' ")
+                input_json(page,'bad.json',b'\xff')
                 expect(page.locator('#ed-message')).to_contain_text('encoded')
                 prompts.append('imported')
-                page.locator('#json-file').set_input_files({'name':'imported.json','mimeType':'application/json','buffer':b'{"n":1}'})
-                page.wait_for_function("document.getElementById('json-file').value==='' ")
+                input_json(page,'imported.json',b'{"n":1}')
                 selected(page,'/imported');assert exact_value(page)=={'n':1}
                 # Dirty mode switch refusal keeps the draft; discard restores proof.
                 choices['discard']=False
