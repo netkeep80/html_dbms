@@ -1202,7 +1202,12 @@ function createJsonEditor(db,$,element,host){
  function renew(pointer='',removed=false){
   docs.replaceChildren();releaseView();const r=db.beginView(ctx.store,ctx.head,draft);view=r.view;root=r.root;source=r.source;known.add(root);selected=root;
   let failure=null;
-  try{if(pointer!=='')selected=db.resolvePointer(view,pointer);}catch(e){if(!removed||e.code!=='INVALID_POINTER')failure=e;}
+  // RFC6901 separators are literal slashes; escaped token slashes are ~1.
+  // After a successful append, try the nearest surviving ancestor, at most 32.
+  while(pointer!==''){
+   try{selected=db.resolvePointer(view,pointer);break;}
+   catch(e){if(!removed||e.code!=='INVALID_POINTER'){failure=e;break;}pointer=pointer.slice(0,pointer.lastIndexOf('/'));}
+  }
   known.add(selected);branch=container(info(selected).type)?selected:root;trail=branch===root?[]:[root];offset=0;draw();
   // A rejected pointer keeps a usable root view. A removed draft selection
   // is expected after a successful append and needs no error notice.
@@ -1323,7 +1328,7 @@ function createJsonEditor(db,$,element,host){
  async function selectEvent(event){
   releaseView();docs.replaceChildren();selectedEvent=event;const g=generation;
   const r=await db.historyEvent(history,event.ordinal,mode,{guard:()=>check(g)});check(g);
-  if(r.detailStatus!=='complete'){message.textContent='Детализация: '+r.detailStatus+'; выбранная БД не изменена.';drawEvents();renderControls();return;}
+  if(r.detailStatus!=='complete'){message.textContent='Детализация: '+r.detailStatus+'; '+(r.size?r.code+': payload '+r.size.payloadBytes+' Б, M '+r.size.messageBytes+' Б, nodes '+r.size.nodes:'replay '+r.report.status+': '+r.report.code)+'; выбранная БД не изменена.';drawEvents();renderControls();return;}
   view=r.view;root=r.root;source=r.source;branch=root;selected=root;known.add(root);draw();drawEvents();
  }
  function drawEvents(){

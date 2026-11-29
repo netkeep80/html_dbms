@@ -12,14 +12,17 @@ GEN=r"""
 const db=require('./src/core-node.cjs');
 (async()=>{
  let S,mode=process.argv[1];
- if(mode==='history'){
+ if(mode==='replay-limit')S={text:'x'.repeat(25*1024*1024)};
+ else if(mode==='history'){
   let deep={};for(let i=0;i<31;i++)deep={x:deep};
   S={entry:null,v:0,b:{x:1},deep};
  }else if(mode==='search')S={marker:'search',text:'x'.repeat(17*1024*1024)};
  else{const bytes=Buffer.alloc(8*1024*1024);let seed=619;for(let i=0;i<bytes.length;i++){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;bytes[i]=seed&255;}S={marker:'detail',text:bytes.toString('base64')};}
  const s=db.newStore(),g=await db.genesis(s,S,{publish:true});db.commit(s,g.stage);
  const ids=[g.head];let h=g.head;
- if(mode==='history')for(let i=1;i<70;i++){
+ if(mode==='replay-limit'){
+  const p=await db.preparePatch(s,h,[{op:'replace',path:'/text',value:'y'.repeat(25*1024*1024)}],{timestamp:'2026-11-29T00:00:00.000Z'});h=db.commit(s,p.stage);ids.push(h);
+ }else if(mode==='history')for(let i=1;i<70;i++){
   const p=await db.preparePatch(s,h,[{op:'replace',path:'/v',value:i}],{timestamp:'2026-11-29T00:00:00.000Z'});h=db.commit(s,p.stage);ids.push(h);
  }
  process.stdout.write(JSON.stringify({store:db.snapshot(s),head:h,ids}));
@@ -47,7 +50,7 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
     ctx.on('request',lambda r:requests.append(r.url) if r.url.startswith(('http:','https:')) else None)
     ctx.route('http**/*',lambda r:r.abort());block_service_workers(ctx,requests)
     try:
-        for mode in ('history','search','detail'):
+        for mode in ('history','search','detail','replay-limit'):
             data=json.loads(subprocess.check_output(['node','-e',GEN,mode],cwd=ROOT,text=True))
             for kind in ('html','xml'):
                 path=Path(td)/f'{mode}.{kind}';container(path,kind,data['store'])
@@ -68,11 +71,18 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
                 elif mode=='detail':
                     # Real complete verified replay but oversized local detail.
                     page.locator('#debug-toggle').click()
-                    expect(page.locator('#ed-message')).to_contain_text('Детализация: limited',timeout=60000)
+                    expect(page.locator('#ed-message')).to_contain_text('Детализация: limited; RESOURCE_LIMIT: payload 11184823 Б, M 11269260 Б, nodes 2',timeout=60000)
                     expect(page.locator('#ed-exact')).to_have_count(0)
                     expect(page.locator('#ed-documents h3')).to_have_text('События')
                     close_editor(page)
                     assert read_value(page,'/marker')=='detail'
+                elif mode=='replay-limit':
+                    page.locator('#debug-toggle').click()
+                    expect(page.locator('#ed-message')).to_contain_text('Детализация: limited; replay limited: RESOURCE_LIMIT',timeout=60000)
+                    expect(page.locator('#ed-exact')).to_have_count(0)
+                    close_editor(page);open_editor(page);selected(page,'/text')
+                    expect(page.locator('#ed-exact')).to_be_visible()
+                    page.locator('#ed-exact').click();expect(page.locator('#value')).to_contain_text('yyyyyyyyyy');close_editor(page)
                 else:
                     open_editor(page,'history');docs=page.locator('#ed-documents')
                     expect(docs.get_by_role('button',name=re.compile(r'^69 · patch'))).to_be_visible()
@@ -119,6 +129,15 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
                     expect(page.locator('#ed-message')).to_contain_text('RESOURCE_LIMIT')
                     expect(page.locator('#ed-apply')).to_be_disabled()
                     prompts.append('/b/x');btn('Вставить поддерево').click()
+                    selected(page,'/b/x');assert exact_value(page)==69
+                    # Delete selected nested node: choose nearest surviving parent,
+                    # not the root; RFC6901 escaping does not split ~1.
+                    selected(page,'/b/x');btn('Удалить').click()
+                    expect(props).to_contain_text('JSON Pointer: /b')
+                    assert exact_value(page)=={}
+                    # Restore the nested value in the draft for subsequent tests.
+                    page.locator('#patch-text').fill('[{"op":"add","path":"/b/x","value":69}]')
+                    page.locator('#ed-append').click()
                     selected(page,'/b/x');assert exact_value(page)==69
                     # Old type-selector callback must not mutate a newly
                     # opened textarea after its original DOM was removed.
