@@ -1,0 +1,1322 @@
+{
+  "base": "5c624bb45e9affacf70ccc9edc0163af0898776f",
+  "tree": "94a53c16d73ef8e02e34121a65805ec85ca08560",
+  "method": "Physical lines and UTF-8 bytes verified against returned blob identity; explicitly declared RepoGuard relations, not independently verified function/test evidence.",
+  "files": [
+    {
+      "path": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "mode": "100644",
+      "sha": "ca92c1fe9417fbf3181119761699fc9cbc17ef85",
+      "size": 1165,
+      "category": "normative requirements",
+      "utf8Bytes": 1165,
+      "loc": 18,
+      "blank": 0,
+      "nonblank": 18,
+      "id": "HDBMS-01",
+      "normative": "### HDBMS-01 — Детерминированная проверяемая криптоцепочка\n  H=SHA256 точного M, K=H, AES-256-GCM tag128/no AAD, IV=first12(ID); genesis first16(SHA256(H)), successor first16(SHA256(raw previous IDH)), canonical IDH64. Проверка GCM/hash до header/codec, проверка адреса и ancestry; не пересжимать при чтении. Одинаковые точные B,D,predecessor,timestamp дают одинаковый ciphertext. Перезапись обнаруживается старым IDH."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "mode": "100644",
+      "sha": "d767e82f305287049870ffa4cff5146b0471f10c",
+      "size": 2174,
+      "category": "normative requirements",
+      "utf8Bytes": 2174,
+      "loc": 28,
+      "blank": 0,
+      "nonblank": 28,
+      "id": "HDBMS-02",
+      "normative": "### HDBMS-02 — Доверенная минимальная оболочка и sandbox\n  Один выбранный IDH, создание, открытие, чтение, global Patch, JSON import/export, publication, save, read-only debug, verify/anchor/external/recovery. Служебные панели и системный JSON-редактор свёрнуты при загрузке; единый полноэкранный редактор Данные/История/Отладка с ограниченным view и COW draft, Apply через HDBMS-21. Приложение занимает оставшийся viewport, без auto-run/relaunch; dirty Save требует явного выбора. Entry обычное поле, только явный sandbox запуск. MessagePort, epoch/rev, RPC8, read(pointer)/patch(ops)/getHead, подтверждение записи и отдельное occupied. При успешной записи ответ до отзыва сессии; нет прямого доступа к store,D,proof/DOM. Экспорт чистого шаблона без plaintext."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "mode": "100644",
+      "sha": "f8e2c7d277c81ede08d568626acaff8ddeee3dc1",
+      "size": 1329,
+      "category": "normative requirements",
+      "utf8Bytes": 1329,
+      "loc": 22,
+      "blank": 0,
+      "nonblank": 22,
+      "id": "HDBMS-03",
+      "normative": "### HDBMS-03 — Воспроизводимость и граница безопасности\n  Единый Python stdlib builder, два детерминированных dist; CI проверяет исходники и native file:// без shim. RepoGuard закреплён за SHA, проверяет BASE/HEAD. #4: IDH содержит ключ; угадывание, длина, chosen input, исторические данные, отсутствие авторства/доверенного времени. Не сертификация."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-04.rg.yaml",
+      "mode": "100644",
+      "sha": "d7de4636ee30d947b5eb5860f46659dfe0e2caf3",
+      "size": 951,
+      "category": "normative requirements",
+      "utf8Bytes": 951,
+      "loc": 11,
+      "blank": 1,
+      "nonblank": 10,
+      "id": "HDBMS-04",
+      "normative": "### HDBMS-04 — Явное и согласованное лицензирование\n\n  **Обязательно:** публичный распространяемый прототип явно указывает принятую лицензию; оригинальный текст LICENSE и публичная документация не должны противоречить друг другу. Изменение лицензионных условий подлежит отдельному рассмотрению. Наличие лицензии не означает криптографическую сертификацию или пригодность для финансовой эксплуатации."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "mode": "100644",
+      "sha": "ca75001350989792b8dce73ca8e92937744ec806",
+      "size": 1587,
+      "category": "normative requirements",
+      "utf8Bytes": 1587,
+      "loc": 23,
+      "blank": 1,
+      "nonblank": 22,
+      "id": "HDBMS-05",
+      "normative": "### HDBMS-05 — Русский язык сопровождаемой документации\n  **Обязательно:** вся изменяемая текстовая документация, спецификации, инструкции и нормативные формулировки требований написаны на русском языке. Технические идентификаторы, JSON-поля, имена стандартов, исходный код, команды, пути и текст LICENSE сохраняют оригинальное написание. Проверки CI и требования к редакторской точности остаются обязательными."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "mode": "100644",
+      "sha": "9ff34448d41dccc45c961c3ee989baa45dda286d",
+      "size": 1093,
+      "category": "normative requirements",
+      "utf8Bytes": 1093,
+      "loc": 20,
+      "blank": 0,
+      "nonblank": 20,
+      "id": "HDBMS-06",
+      "normative": "### HDBMS-06 — Единая JSON-БД и бинарный протокол /5\n  Только HTML_DBMS/5. Один root object, одна цепочка, одно M на атомарный global Patch. Genesis 00||n||A||C, successor 01||prevIDH48||ASCII24||n||A||C; не хранить seq и повторный predecessor. Принятый N2, W16384. RFC6901/6902, без legacy/миграции/fallback, один codec."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "mode": "100644",
+      "sha": "9be97558d18b26024e8161fa2b4c37eead1f4147",
+      "size": 1136,
+      "category": "normative requirements",
+      "utf8Bytes": 1136,
+      "loc": 18,
+      "blank": 0,
+      "nonblank": 18,
+      "id": "HDBMS-07",
+      "normative": "### HDBMS-07 — Единственная публикация и явная перезапись\n  Store ровно format,head,records. null unpublished, direct external IDH. Публикация метаданных не создаёт события; сохранение index.html снимает публикацию только в копии. Canonical successor occupied требует подтверждения точного stage, без удаления потомков и автоматической смены исторического IDH."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "mode": "100644",
+      "sha": "16d8ef9a2db492a1a9e3c44f4d0e66d57da8db1d",
+      "size": 1428,
+      "category": "normative requirements",
+      "utf8Bytes": 1428,
+      "loc": 18,
+      "blank": 0,
+      "nonblank": 18,
+      "id": "HDBMS-08",
+      "normative": "### HDBMS-08 — JSON Pointer/Patch, replay и неразрушительная диагностика\n  Корень всегда object после каждого события, поля arbitrary JSON. Стандартный pointer, все шесть RFC6902 операций и принятая политика remove/move полного корня, prototype names safe. Два прохода, исторический S/D, complete только после всех проверок. broken/invalid-content/incompatible/limited различаются. Recovery только свежий broken с authenticated descendants и independently complete recovery IDH, canonical boundary; удалить только доказанный хвост, сохранить граничный slot. RESOURCE_LIMIT, semantic/version не основание."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-09.rg.yaml",
+      "mode": "100644",
+      "sha": "bd72aff9710fb2e2c7e6048ad4f220754b1f7620",
+      "size": 1044,
+      "category": "normative requirements",
+      "utf8Bytes": 1044,
+      "loc": 16,
+      "blank": 0,
+      "nonblank": 16,
+      "id": "HDBMS-09",
+      "normative": "### HDBMS-09 — Безопасная загрузка и внешний verify\n  Внешний HTML/XML инертно, единственный script#db-store, fatal UTF8, запрет внешних XML деклараций, без исполнения внешнего кода. Canonical Base64url, строгий timestamp, bounded records, bytes/Patch. Внешняя проверка выбранного IDH не подменяет рабочий proof; save чистого шаблона без plaintext/debug. /1–4 не читаются."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "mode": "100644",
+      "sha": "9a374fe505538f1d0133bb48dd110fa4a1fa9b7b",
+      "size": 2492,
+      "category": "normative requirements",
+      "utf8Bytes": 2492,
+      "loc": 40,
+      "blank": 0,
+      "nonblank": 40,
+      "id": "HDBMS-10",
+      "normative": "### HDBMS-10 — Касса и точные денежные расчёты #45\n  Новые сборки только утверждённой независимой синтетики. 720 исходных строк, 10 справочников в root, ID-ссылки и шесть вычисляемых отчётов, целые копейки, точные прикладные BigInt агрегаты, все категории, контролируемый строгий текстовый ввод. Не пересобирать исторические Excel-derived данные; исторические XLSX, JSON и demo неизменны. 7200 операций в отдельной эксплуатационной синтетике, пакеты по10, независимый replay."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "mode": "100644",
+      "sha": "81e492565eee2a90a9011cccc980dea6535526e5",
+      "size": 1410,
+      "category": "normative requirements",
+      "utf8Bytes": 1410,
+      "loc": 26,
+      "blank": 0,
+      "nonblank": 26,
+      "id": "HDBMS-11",
+      "normative": "### HDBMS-11 — Два автономных исполняемых контейнера\n  Один build.py и общие core/app/json-editor/sandbox; настоящая XML/XHTML namespace+CDATA, те же readable scripts, автономная native crypto, save/reopen, import HTML/XML без исполнения, opaque store. Не сериализовать расшифрованный DOM. Native Windows/MAX #31 отдельный независимый gate."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "mode": "100644",
+      "sha": "f87e2aeb462a814f8380718e87069834d05a05a0",
+      "size": 996,
+      "category": "normative requirements",
+      "utf8Bytes": 996,
+      "loc": 18,
+      "blank": 0,
+      "nonblank": 18,
+      "id": "HDBMS-12",
+      "normative": "### HDBMS-12 — IDH64 и URL\n  Canonical raw48 ID16||H32, ровно64 unpadded ASCII. Один ввод, strict #head=IDH приоритет, invalid fragment не fallback и отзывает сессию, без fragment открыть published head или нейтральный экран. Copy link выбранного verified IDH, index.html без publication в копии. Не ACL/авторизация."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "mode": "100644",
+      "sha": "6aefe7b9821fb1d277cc745d25212f79d55ad554",
+      "size": 1656,
+      "category": "normative requirements",
+      "utf8Bytes": 1656,
+      "loc": 26,
+      "blank": 0,
+      "nonblank": 26,
+      "id": "HDBMS-13",
+      "normative": "### HDBMS-13 — Синтетическая касса и запрет Pages до приёмки\n  Утверждённый synthetic-pages.cjs, fixture hash pages-approval.json, 720 операций; новая сборка строго synthetic, один verified genesis, exact data audit. Pages только current main с successful CI и отдельным явным approval protocol HTML_DBMS/5 и dataset hash, отсутствующее approval блокирует deploy. Права pages/id-token только deploy; post-deploy exact byte hash и real HTTPS native test остаются gate, не выполняются в N3."
+    },
+    {
+      "path": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "mode": "100644",
+      "sha": "02077fa16f67842d54d5b1209f2ae3b1ee50c0a6",
+      "size": 2242,
+      "category": "normative requirements",
+      "utf8Bytes": 2242,
+      "loc": 28,
+      "blank": 0,
+      "nonblank": 28,
+      "id": "HDBMS-14",
+      "normative": "### HDBMS-14 — Ресурсная целостность и атомарность #46\n  Private managed store, one staged transaction, revision, proof S/D/IDH/counters, no full physical scan обычной записи. Нормативная стоимость истории отделена от локальной работы и временных резервирований; формулы SRS, exact parity incremental/detached. До опасного выделения/копирования/serialize проверять caps, projected intermediate copy/remove, aggregate backward/forward, nodes/depth, codec work, retained proof, debug and RPC. Path-copy без параллельного дерева. 2 SHA/1 encrypt/0 decrypt/1 IDH decode/0 scan штатной записи. RESOURCE_LIMIT limited, никогда recovery. Stale/cancel/occupied refusal сохраняет все данные, D/proof/rev/publication. Локальные view/node/draft/search/history/detail leases #60 ограничены HDBMS-35, учитываются до тяжёлых операций или освобождаются; normative counters неизменны. Нет обещания hard heap/CPU."
+    }
+  ],
+  "relations": [
+    {
+      "id": "HDBMS-01",
+      "source": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/core.js"
+    },
+    {
+      "id": "HDBMS-01",
+      "source": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "dist/html_dbms.html"
+    },
+    {
+      "id": "HDBMS-01",
+      "source": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "dist/html_dbms.xml"
+    },
+    {
+      "id": "HDBMS-01",
+      "source": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-01",
+      "source": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-01",
+      "source": "requirements/html-dbms/HDBMS-01.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/index.html"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/sandbox.js"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/sandbox.html"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "dist/html_dbms.html"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 21,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 23,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/json-editor.js"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 25,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_editor60.py"
+    },
+    {
+      "id": "HDBMS-02",
+      "source": "requirements/html-dbms/HDBMS-02.rg.yaml",
+      "line": 27,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_editor_helpers.py"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "build.py"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": ".github/workflows/quality.yml"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": ".github/workflows/repo-guard.yml"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-build.py"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/threat-model-5.md"
+    },
+    {
+      "id": "HDBMS-03",
+      "source": "requirements/html-dbms/HDBMS-03.rg.yaml",
+      "line": 21,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "README.md"
+    },
+    {
+      "id": "HDBMS-04",
+      "source": "requirements/html-dbms/HDBMS-04.rg.yaml",
+      "line": 8,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "LICENSE"
+    },
+    {
+      "id": "HDBMS-04",
+      "source": "requirements/html-dbms/HDBMS-04.rg.yaml",
+      "line": 10,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "README.md"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": ".github/workflows/quality.yml"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/docs-language.test.cjs"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "README.md"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "requirements/html-dbms/HDBMS-01.rg.yaml"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "requirements/html-dbms/HDBMS-02.rg.yaml"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "requirements/html-dbms/HDBMS-03.rg.yaml"
+    },
+    {
+      "id": "HDBMS-05",
+      "source": "requirements/html-dbms/HDBMS-05.rg.yaml",
+      "line": 21,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "requirements/html-dbms/HDBMS-04.rg.yaml"
+    },
+    {
+      "id": "HDBMS-06",
+      "source": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/core.js"
+    },
+    {
+      "id": "HDBMS-06",
+      "source": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-06",
+      "source": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "dist/html_dbms.html"
+    },
+    {
+      "id": "HDBMS-06",
+      "source": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-06",
+      "source": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-oracle.py"
+    },
+    {
+      "id": "HDBMS-06",
+      "source": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-cash.cjs"
+    },
+    {
+      "id": "HDBMS-06",
+      "source": "requirements/html-dbms/HDBMS-06.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-07",
+      "source": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/core.js"
+    },
+    {
+      "id": "HDBMS-07",
+      "source": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-07",
+      "source": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/index.html"
+    },
+    {
+      "id": "HDBMS-07",
+      "source": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-07",
+      "source": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-07",
+      "source": "requirements/html-dbms/HDBMS-07.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-08",
+      "source": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/core.js"
+    },
+    {
+      "id": "HDBMS-08",
+      "source": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-08",
+      "source": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-08",
+      "source": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-oracle.py"
+    },
+    {
+      "id": "HDBMS-08",
+      "source": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-cash.cjs"
+    },
+    {
+      "id": "HDBMS-08",
+      "source": "requirements/html-dbms/HDBMS-08.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-09",
+      "source": "requirements/html-dbms/HDBMS-09.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/core.js"
+    },
+    {
+      "id": "HDBMS-09",
+      "source": "requirements/html-dbms/HDBMS-09.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-09",
+      "source": "requirements/html-dbms/HDBMS-09.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-09",
+      "source": "requirements/html-dbms/HDBMS-09.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-09",
+      "source": "requirements/html-dbms/HDBMS-09.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/import-model.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/cash-entry.js"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/entry-source.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/build-demo.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/build-pages.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/cash-money.test.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/cash-oracle.py"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 21,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/dump-demo.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 23,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-cash.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 25,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/pages-data.test.cjs"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 27,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/README.md"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 29,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "README.md"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 31,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "dist/html_dbms_cash_demo.html"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 33,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "tests/fixtures/cash_excel_extracted.json"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 35,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "tests/fixtures/cash_input.xlsx"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 37,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/compare_excel.py"
+    },
+    {
+      "id": "HDBMS-10",
+      "source": "requirements/html-dbms/HDBMS-10.rg.yaml",
+      "line": 39,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/sanitize_cash_fixture.py"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "build.py"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/index.html"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "dist/html_dbms.html"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "dist/html_dbms.xml"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-build.py"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 21,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 23,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/json-editor.js"
+    },
+    {
+      "id": "HDBMS-11",
+      "source": "requirements/html-dbms/HDBMS-11.rg.yaml",
+      "line": 25,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_editor60.py"
+    },
+    {
+      "id": "HDBMS-12",
+      "source": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/core.js"
+    },
+    {
+      "id": "HDBMS-12",
+      "source": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-12",
+      "source": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/index.html"
+    },
+    {
+      "id": "HDBMS-12",
+      "source": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-12",
+      "source": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-12",
+      "source": "requirements/html-dbms/HDBMS-12.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/pages-approval.json"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/synthetic-pages.cjs"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/build-pages.cjs"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": ".github/workflows/pages.yml"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/pages-data.test.cjs"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/cash-oracle.py"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 21,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "README.md"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 23,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "examples/cash/README.md"
+    },
+    {
+      "id": "HDBMS-13",
+      "source": "requirements/html-dbms/HDBMS-13.rg.yaml",
+      "line": 25,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_pages.py"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 7,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/core.js"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 9,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/app.js"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 11,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/sandbox.js"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 13,
+      "predicates": [
+        "implemented_by"
+      ],
+      "kind": "artifact",
+      "target": "src/browser-core.js"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 15,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3.test.cjs"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 17,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-cash.cjs"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 19,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/n3-resources.cjs"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 21,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/browser_n3.py"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 23,
+      "predicates": [
+        "documents"
+      ],
+      "kind": "artifact",
+      "target": "docs/SRS.md"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 25,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/editor60.test.cjs"
+    },
+    {
+      "id": "HDBMS-14",
+      "source": "requirements/html-dbms/HDBMS-14.rg.yaml",
+      "line": 27,
+      "predicates": [
+        "verified_by"
+      ],
+      "kind": "artifact",
+      "target": "tests/editor60-resources.cjs"
+    }
+  ],
+  "errors": []
+}
