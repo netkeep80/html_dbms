@@ -74,6 +74,8 @@ jobs:
         run: .venv/bin/python tests/browser_editor60_wide.py
       - name: Native editor cancellation, diagnostic and entry errors
         run: .venv/bin/python tests/browser_editor60_faults.py
+      - name: Native editor history, resource and import boundaries
+        run: .venv/bin/python tests/browser_editor60_boundaries.py
       - name: Upload editor screenshots
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
