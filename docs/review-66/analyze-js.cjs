@@ -25,7 +25,7 @@ function analyze(path,s,acorn,expectedSha){
  function range(n){return [n.start,n.end,byte[n.start],byte[n.end],n.loc.start.line,n.loc.start.column,n.loc.end.line,n.loc.end.column];}
  const componentRanges=classify(path).map(([line,name],i,a)=>({name,start:lines[line-1]?.start??len,end:i+1<a.length?(lines[a[i+1][0]-1]?.start??len):len}));
  const compAt=p=>componentRanges.find(x=>x.start<=p&&p<x.end)?.name??componentRanges.at(-1).name;
- const fn=[],blocks=[],calls=[],entries=[],errors=[],imports=[],exports=[];
+ const fn=[],blocks=[],calls=[],entries=[],errors=[],imports=[],exports=[],branchArms=[],api=[];
  const rootScope={parent:null,kind:'function',bindings:new Map()},scopes=[];
  function scope(p,kind){const x={parent:p,kind,bindings:new Map()};scopes.push(x);return x;}
  function bind(sc,name,target,kind){if(!name)return;const a=sc.bindings.get(name)||[];a.push({target,kind});sc.bindings.set(name,a);}
@@ -49,6 +49,14 @@ function analyze(path,s,acorn,expectedSha){
   if(logic(n)&&!isFn(n)){currentBlock=blocks.length+1;blocks.push({id:currentBlock,parent:currentBlock===bi?0:(current===fi?bi:0),function:current,kind:n.type,range:range(n),component:compAt(n.start),depth});}
   const isDecision=decisions.has(n.type)||(n.type==='SwitchCase'&&n.test!==null);
   if(isDecision&&current)fn[current-1].decisions++;
+  const arm=(name,node)=>branchArms.push([current,currentBlock,n.type,name,node?range(node):null,range(n)]);
+  if(n.type==='IfStatement'||n.type==='ConditionalExpression'){arm('condition',n.test);arm('then',n.consequent);arm('else',n.alternate);}
+  if(n.type==='LogicalExpression'){arm('left',n.left);arm('right-if-evaluated',n.right);arm('short-circuit',null);}
+  if(['ForStatement','ForInStatement','ForOfStatement','WhileStatement','DoWhileStatement'].includes(n.type)){arm('body',n.body);arm('exit',null);if(n.test)arm('condition',n.test);}
+  if(n.type==='SwitchCase'){arm(n.test?'case':'default',n.test);for(const c of n.consequent)arm('case-statement',c);}
+  if(n.type==='TryStatement'){arm('try',n.block);arm('catch',n.handler);arm('finally',n.finalizer);}
+  if(n.type==='VariableDeclarator'&&n.id.type==='Identifier'&&n.id.name==='api'&&n.init?.type==='CallExpression'&&n.init.arguments[0]?.type==='ObjectExpression')for(const p of n.init.arguments[0].properties)api.push(['sandbox-api',p.key.name??p.key.value,range(p)]);
+  if(n.type==='AssignmentExpression'&&s.slice(n.left.start,n.left.end)==='globalThis.HTML_DBMS'&&n.right?.type==='CallExpression'&&n.right.arguments[0]?.type==='ObjectExpression')for(const p of n.right.arguments[0].properties)api.push(['trusted-browser-api',p.key.name??p.key.value,range(p)]);
   if(n.type==='CallExpression'||n.type==='NewExpression'){
    let callee=s.slice(n.callee.start,n.callee.end).slice(0,160);pending.push({n,sc,caller:current,block:currentBlock,callee});
    if(n.callee.type==='Identifier'&&['error','ensure','fail','need'].includes(n.callee.name)){
@@ -88,7 +96,7 @@ function analyze(path,s,acorn,expectedSha){
  const byComponent={};for(const v of ownership){const a=byComponent[v[0]]??=[0,0,0,0,0,0];for(let i=0;i<6;i++)a[i]+=v[i+3];}
  const byFn={};for(const v of ownership){const a=byFn[v[1]]??=[0,0,0,0,0,0];for(let i=0;i<6;i++)a[i]+=v[i+3];}
  for(const f of fn){f.inclusiveBytes=f.range[3]-f.range[2];f.inclusivePhysicalLines=f.range[6]-f.range[4]+Number(f.range[7]>0);f.exclusive=byFn[f.id]??[0,0,0,0,0,0];f.cyclomaticDefined=1+f.decisions;}
- return {path,blob,parser:acorn.version,columns:{range:['startUtf16','endUtf16','startByte','endByte','startLine','startColumn','endLine','endColumn'],metrics:['bytes','loc','sloc','blank','commentOnly','commentAny'],ownership:['component','functionId','logicalBlockId','bytes','loc','sloc','blank','commentOnly','commentAny'],segment:['startUtf16','endUtf16','startByte','endByte','component','functionId','logicalBlockId'],call:['callerFunctionId','blockId','calleeText','targetFunctionId','resolution','startUtf16','endUtf16','startByte','endByte','startLine','startColumn','endLine','endColumn']},total,byComponent,componentRanges,functions:fn,blocks,calls,entries,errors,imports,exports,ownership,segments:seg};
+ return {path,blob,parser:acorn.version,columns:{range:['startUtf16','endUtf16','startByte','endByte','startLine','startColumn','endLine','endColumn'],metrics:['bytes','loc','sloc','blank','commentOnly','commentAny'],ownership:['component','functionId','logicalBlockId','bytes','loc','sloc','blank','commentOnly','commentAny'],segment:['startUtf16','endUtf16','startByte','endByte','component','functionId','logicalBlockId'],call:['callerFunctionId','blockId','calleeText','targetFunctionId','resolution','startUtf16','endUtf16','startByte','endByte','startLine','startColumn','endLine','endColumn']},total,byComponent,componentRanges,functions:fn,blocks,calls,entries,errors,imports,exports,branchArms,api,ownership,segments:seg};
 }
 module.exports={BASE,PARSER_BLOB,gitBlob,analyze,physical};
 if(typeof require==='function'&&require.main===module){
