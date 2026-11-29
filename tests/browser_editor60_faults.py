@@ -101,6 +101,25 @@ with TemporaryDirectory(prefix='n60-faults-') as td,sync_playwright() as pw:
             page.locator('#ed-find').click()
             expect(page.locator('#ed-message')).to_contain_text('INVALID_POINTER')
             selected(page,'/b')
+            # A rejected explicit pointer must not leave a blank tree.
+            page.locator('#ed-pointer').fill('/no-such-document');page.locator('#ed-read').click()
+            expect(page.locator('#ed-message')).to_contain_text('INVALID_POINTER')
+            expect(page.locator('#ed-tree h3')).to_have_text('Дерево JSON')
+            expect(page.locator('#ed-exact')).to_be_visible()
+            selected(page,'/b/x');assert exact_value(page)==1
+            selected(page,'/b')
+            # Rejection after search invalidates only the search cursor, not
+            # the candidate or the ability to continue editing.
+            page.locator('#ed-search').fill('y');page.locator('#ed-find').click()
+            expect(page.locator('#ed-tree h3')).to_have_text('Результаты поиска')
+            page.locator('#patch-text').fill('[{"op":"remove","path":"/missing"}]')
+            page.locator('#ed-append').click()
+            expect(page.locator('#ed-message')).to_contain_text('INVALID_POINTER')
+            expect(page.locator('#ed-tree h3')).to_have_text('Дерево JSON')
+            expect(page.locator('#ed-exact')).to_be_visible()
+            expect(page.locator('#ed-apply')).to_be_disabled()
+            selected(page,'/b/x');assert exact_value(page)==1
+            selected(page,'/b')
             page.locator('#ed-search').fill('y')
             page.locator('#ed-find').click();expect(page.locator('#ed-tree h3')).to_have_text('Результаты поиска')
             page.locator('#patch-text').fill('[{"op":"replace","path":"/b/x","value":3}]')
@@ -150,6 +169,36 @@ with TemporaryDirectory(prefix='n60-faults-') as td,sync_playwright() as pw:
             page.locator('#head').fill(h);page.locator('#open-head').click()
             expect(page.locator('#status')).to_contain_text('БД проверена и открыта')
             page.locator('#validation-toggle').click()
+            # A stale file-read completion goes through run() rather than
+            # verifySelected's own stale-result suppression.
+            page.evaluate("""()=>{const original=File.prototype.arrayBuffer,g=window.n60File={};
+              File.prototype.arrayBuffer=async function(){g.entered=true;await new Promise(r=>g.release=r);g.returned=true;return original.call(this);};
+              g.restore=()=>{File.prototype.arrayBuffer=original;};
+              const dt=new DataTransfer();dt.items.add(new File(['{}'],'stale.html'));const e=document.getElementById('input-html');
+              e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""")
+            page.wait_for_function('n60File.entered')
+            page.locator('#head').fill('')
+            page.evaluate('()=>{n60File.restore();n60File.release();}')
+            page.wait_for_function("n60File.returned&&document.getElementById('input-html').value===''")
+            expect(page.locator('#status')).not_to_contain_text('STALE_TRANSACTION')
+            page.locator('#head').fill(h);page.locator('#open-head').click()
+            expect(page.locator('#status')).to_contain_text('БД проверена и открыта')
+            # Pending clipboard write keeps the host busy. A stale host
+            # event during draft apply cannot produce a second transaction.
+            open_editor(page);draft(page)
+            page.locator('#patch-text').fill('[{"op":"replace","path":"/b/x","value":9}]')
+            page.locator('#ed-append').click();expect(page.locator('#ed-apply')).to_be_enabled()
+            page.evaluate("""()=>{const c=navigator.clipboard,original=c.writeText,g=window.n60Clip={};
+               c.writeText=async()=>{g.entered=true;await new Promise(r=>g.release=r);g.returned=true;};
+               g.restore=()=>{c.writeText=original;};document.getElementById('copy-head').click();}""")
+            page.wait_for_function('n60Clip.entered')
+            page.locator('#ed-apply').click()
+            expect(page.locator('#ed-message')).to_contain_text('Запись уже выполняется')
+            expect(page.locator('#tx-preview')).to_have_count(0)
+            page.evaluate('()=>{n60Clip.restore();n60Clip.release();}')
+            page.wait_for_function('n60Clip.returned');settled(page)
+            selected(page,'/b/x');assert exact_value(page)==1
+            close_editor(page);assert head(page)==h
 
             # Export must revoke its own plaintext blob, not retain the URL.
             page.evaluate("""()=>{const original=URL.revokeObjectURL;window.n60Revoked=0;URL.revokeObjectURL=function(url){window.n60Revoked++;return original.call(this,url);};window.restoreURL=()=>{URL.revokeObjectURL=original;};}""")

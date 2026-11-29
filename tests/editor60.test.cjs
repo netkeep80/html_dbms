@@ -217,6 +217,18 @@ function actual(s,h,D){
  }finally{subtle.decrypt=decrypt;}
  assert.deepEqual(db.snapshot(fault.s),faultBefore);assert.deepEqual(db.proofInfo(fault.s,fault.h),faultProof);
  assert.equal((await db.verifyDatabase(fault.s,fault.h)).status,'complete');
+ // Saturate real view handles; a search which exceeds the remaining
+ // capacity must release its own result handles and leave old ones valid.
+ const saturation=await make({a:Array(1024).fill('match')});
+ const sat=db.beginView(saturation.s,saturation.h),satArray=db.resolvePointer(sat.view,'/a'),retained=[];
+ for(let i=0;i<15;i++)retained.push(...db.children(sat.view,satArray,i*64).items);
+ await assert.rejects(db.searchView(sat.view,'match'),{code:'RESOURCE_LIMIT'});
+ assert.equal(db.nodeInfo(sat.view,retained[0]).summary.text,'match');
+ await assert.rejects(db.searchView(sat.view,'match',true),{code:'STALE_TRANSACTION'});
+ for(const n of retained)db.releaseNode(sat.view,n);
+ assert.equal((await db.searchView(sat.view,'match')).items.length,200);
+ db.endView(sat.view);
+ console.log('N60 SEARCH HANDLE REFUSAL/RELEASE PASS');
  console.log('N60 CORE LEASE/READ/ENTRY EDGE WITNESSES PASS');
  console.log('N60 U1 CORE HISTORY/SEARCH/DIAGNOSTIC PASS');
  console.log('N60 U1 A/B NODE PASS: '+P.length+' operations, '+groups.length+' independent prefix oracles, exact stage and replay');

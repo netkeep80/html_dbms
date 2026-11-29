@@ -608,8 +608,9 @@ const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISM
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
-async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0,observer=null,allowedHistory=null}={}){
- const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
+async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null}){
+ // Every private caller supplies its captured cancellation guard.
+ const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);guard();};
  check();noStage();editorIdle(allowedHistory);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
  const seen=new Set(),events=[],local={work:0,limit:LIMITS.replayWork};let found=anchor===null,failed=null;
  try{
@@ -843,7 +844,8 @@ function editorCurrent(t){
  return t;
 }
 function editorContext(s,head){
- return {s,head,rev:revision(s),ticket:meta(s).openSeq||0,proof:currentProof(s,head)};
+ // An installed proof always follows invalidate(), which establishes a ticket.
+ return {s,head,rev:revision(s),ticket:meta(s).openSeq,proof:currentProof(s,head)};
 }
 function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.length){
  const r=units(size)+3*bytes+32*nodes+256*count+t.clipboard+2*EDITOR_LIMITS.textBytes;
@@ -1049,10 +1051,10 @@ async function searchView(view,query,continuation=false){
     if(value===undefined){f.field++;f.pos=0;}
     else{
      const from=Math.max(0,f.pos-query.length+1),allow=Math.min(262144-chunkUnits,Math.floor((EDITOR_LIMITS.searchBytes-q.bytes)/2));
-     if(allow<=0||allow<=f.pos-from&&f.pos<value.length){
-      if(q.bytes+2*query.length>=EDITOR_LIMITS.searchBytes){q.limited=true;break;}
-      await yieldReplay();current();chunkNodes=0;chunkUnits=0;continue;
-     }
+     // A partial value exhausted either the chunk (yield below resets it)
+     // or the total budget. On resumption the overlap is at most 255 units.
+     // With no room beyond it, only the total budget can prevent progress.
+     if(allow<=f.pos-from){q.limited=true;break;}
      const end=Math.min(value.length,from+allow),piece=value.slice(from,end);q.bytes+=2*piece.length;chunkUnits+=piece.length;
      if(piece.includes(query)){q.results.push(editorNode(t,f.v,f.tokens));f.field=2;f.pos=0;}
      else if(end===value.length){f.field++;f.pos=0;}else f.pos=end;
@@ -1196,8 +1198,14 @@ function createJsonEditor(db,$,element,host){
   $('ed-mode').value=mode;
   $('ed-location').textContent=(ctx.head||'Нет выбранного IDH')+' · '+(draft?'Черновик: '+db.draftInfo(draft).operations+' операций':'Только чтение');
  }
- function renew(pointer=''){
-  docs.replaceChildren();releaseView();const r=db.beginView(ctx.store,ctx.head,draft);view=r.view;root=r.root;source=r.source;known.add(root);selected=pointer===''?root:db.resolvePointer(view,pointer);known.add(selected);branch=container(info(selected).type)?selected:root;trail=branch===root?[]:[root];offset=0;draw();
+ function renew(pointer='',removed=false){
+  docs.replaceChildren();releaseView();const r=db.beginView(ctx.store,ctx.head,draft);view=r.view;root=r.root;source=r.source;known.add(root);selected=root;
+  let failure=null;
+  try{if(pointer!=='')selected=db.resolvePointer(view,pointer);}catch(e){if(!removed||e.code!=='INVALID_POINTER')failure=e;}
+  known.add(selected);branch=container(info(selected).type)?selected:root;trail=branch===root?[]:[root];offset=0;draw();
+  // A rejected pointer keeps a usable root view. A removed draft selection
+  // is expected after a successful append and needs no error notice.
+  if(failure)throw failure;
  }
  function select(node){selected=node;drawProperties();prune();}
  function exactText(node,field='value'){
@@ -1257,11 +1265,11 @@ function createJsonEditor(db,$,element,host){
  function addValue(pointer,raw,conflict){if(conflict&&exists(pointer)&&!confirm('Поле существует. Заменить?'))return;appendValue('add',pointer,raw);}
  function append(raw){
   if(!draft)throw Error('Сначала включите редактирование');
-  check();if(view&&matches){db.cancelRead(view);matches=null;}
+  check();if(view&&matches){db.cancelRead(view);matches=null;drawTree();drawProperties();}
   const old=selected?path(selected):'';db.appendDraft(draft,raw);
   // Старый view аннулирован ядром. Не удерживаем closures/DOM старого дерева.
   tree.replaceChildren();docs.replaceChildren();props.replaceChildren();$('patch-text').value='';textEdit=null;tree.inert=false;docs.inert=false;view=null;root=null;branch=null;selected=null;matches=null;known.clear();pageNodes=[];documentNodes=[];trail=[];
-  try{renew(old);}catch(e){if(e.code!=='INVALID_POINTER')throw e;renew();}
+  renew(old,true);
  }
  function row(parent,node,expand){
   const r=add(parent,'div',null);r.className='ed-row';
@@ -1500,7 +1508,7 @@ function trustedPreview(stage,ctx){
   }catch(e){finish(false,e);}
  });
 }
-async function edit(ops,ctx=context()){
+async function edit(ops,ctx){
  needHead();guard(ctx);
  const prepared=db.preparePatch(ctx.store,ctx.head,ops,{preview:true});ops=null;
  const res=await prepared;
@@ -1555,7 +1563,7 @@ function launch(entry){
    }catch(e){reply(false,(e.code?e.code+': ':'')+e.message);}
    finally{pendingRpc--;if(writing)busy=false;if(committedChange&&session===s){setTimeout(()=>{if(session===s)revoke();},1000);}}
   };
-  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export||'main'});
+  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export});
  };
  window.addEventListener('message',listener);f.srcdoc=SANDBOX_DOCUMENT;$('entry-area').appendChild(f);
 }

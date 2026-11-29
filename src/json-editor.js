@@ -39,8 +39,14 @@ function createJsonEditor(db,$,element,host){
   $('ed-mode').value=mode;
   $('ed-location').textContent=(ctx.head||'Нет выбранного IDH')+' · '+(draft?'Черновик: '+db.draftInfo(draft).operations+' операций':'Только чтение');
  }
- function renew(pointer=''){
-  docs.replaceChildren();releaseView();const r=db.beginView(ctx.store,ctx.head,draft);view=r.view;root=r.root;source=r.source;known.add(root);selected=pointer===''?root:db.resolvePointer(view,pointer);known.add(selected);branch=container(info(selected).type)?selected:root;trail=branch===root?[]:[root];offset=0;draw();
+ function renew(pointer='',removed=false){
+  docs.replaceChildren();releaseView();const r=db.beginView(ctx.store,ctx.head,draft);view=r.view;root=r.root;source=r.source;known.add(root);selected=root;
+  let failure=null;
+  try{if(pointer!=='')selected=db.resolvePointer(view,pointer);}catch(e){if(!removed||e.code!=='INVALID_POINTER')failure=e;}
+  known.add(selected);branch=container(info(selected).type)?selected:root;trail=branch===root?[]:[root];offset=0;draw();
+  // A rejected pointer keeps a usable root view. A removed draft selection
+  // is expected after a successful append and needs no error notice.
+  if(failure)throw failure;
  }
  function select(node){selected=node;drawProperties();prune();}
  function exactText(node,field='value'){
@@ -100,11 +106,11 @@ function createJsonEditor(db,$,element,host){
  function addValue(pointer,raw,conflict){if(conflict&&exists(pointer)&&!confirm('Поле существует. Заменить?'))return;appendValue('add',pointer,raw);}
  function append(raw){
   if(!draft)throw Error('Сначала включите редактирование');
-  check();if(view&&matches){db.cancelRead(view);matches=null;}
+  check();if(view&&matches){db.cancelRead(view);matches=null;drawTree();drawProperties();}
   const old=selected?path(selected):'';db.appendDraft(draft,raw);
   // Старый view аннулирован ядром. Не удерживаем closures/DOM старого дерева.
   tree.replaceChildren();docs.replaceChildren();props.replaceChildren();$('patch-text').value='';textEdit=null;tree.inert=false;docs.inert=false;view=null;root=null;branch=null;selected=null;matches=null;known.clear();pageNodes=[];documentNodes=[];trail=[];
-  try{renew(old);}catch(e){if(e.code!=='INVALID_POINTER')throw e;renew();}
+  renew(old,true);
  }
  function row(parent,node,expand){
   const r=add(parent,'div',null);r.className='ed-row';

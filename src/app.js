@@ -118,7 +118,7 @@ function trustedPreview(stage,ctx){
   }catch(e){finish(false,e);}
  });
 }
-async function edit(ops,ctx=context()){
+async function edit(ops,ctx){
  needHead();guard(ctx);
  const prepared=db.preparePatch(ctx.store,ctx.head,ops,{preview:true});ops=null;
  const res=await prepared;
@@ -173,7 +173,7 @@ function launch(entry){
    }catch(e){reply(false,(e.code?e.code+': ':'')+e.message);}
    finally{pendingRpc--;if(writing)busy=false;if(committedChange&&session===s){setTimeout(()=>{if(session===s)revoke();},1000);}}
   };
-  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export||'main'});
+  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export});
  };
  window.addEventListener('message',listener);f.srcdoc=SANDBOX_DOCUMENT;$('entry-area').appendChild(f);
 }

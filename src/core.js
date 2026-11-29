@@ -412,8 +412,9 @@ const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISM
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
-async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0,observer=null,allowedHistory=null}={}){
- const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
+async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null}){
+ // Every private caller supplies its captured cancellation guard.
+ const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);guard();};
  check();noStage();editorIdle(allowedHistory);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
  const seen=new Set(),events=[],local={work:0,limit:LIMITS.replayWork};let found=anchor===null,failed=null;
  try{
@@ -647,7 +648,8 @@ function editorCurrent(t){
  return t;
 }
 function editorContext(s,head){
- return {s,head,rev:revision(s),ticket:meta(s).openSeq||0,proof:currentProof(s,head)};
+ // An installed proof always follows invalidate(), which establishes a ticket.
+ return {s,head,rev:revision(s),ticket:meta(s).openSeq,proof:currentProof(s,head)};
 }
 function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.length){
  const r=units(size)+3*bytes+32*nodes+256*count+t.clipboard+2*EDITOR_LIMITS.textBytes;
@@ -853,10 +855,10 @@ async function searchView(view,query,continuation=false){
     if(value===undefined){f.field++;f.pos=0;}
     else{
      const from=Math.max(0,f.pos-query.length+1),allow=Math.min(262144-chunkUnits,Math.floor((EDITOR_LIMITS.searchBytes-q.bytes)/2));
-     if(allow<=0||allow<=f.pos-from&&f.pos<value.length){
-      if(q.bytes+2*query.length>=EDITOR_LIMITS.searchBytes){q.limited=true;break;}
-      await yieldReplay();current();chunkNodes=0;chunkUnits=0;continue;
-     }
+     // A partial value exhausted either the chunk (yield below resets it)
+     // or the total budget. On resumption the overlap is at most 255 units.
+     // With no room beyond it, only the total budget can prevent progress.
+     if(allow<=f.pos-from){q.limited=true;break;}
      const end=Math.min(value.length,from+allow),piece=value.slice(from,end);q.bytes+=2*piece.length;chunkUnits+=piece.length;
      if(piece.includes(query)){q.results.push(editorNode(t,f.v,f.tokens));f.field=2;f.pos=0;}
      else if(end===value.length){f.field++;f.pos=0;}else f.pos=end;
