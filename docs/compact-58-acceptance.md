@@ -23,3 +23,8 @@ BASE 09923db4cdf7f10daae62c3ff2918517cea93fc0, TREE 6c174c93253248a8c3d8a1e7a05a
 ## C0 gate (review now)
 
 Exact BASE/TREE, only normative docs/requirements in diff, old lifecycle unchanged, new HDBMS-36–41 false, no fictitious relations, actual RepoGuard validation, no runtime/test/build/fixture/workflow delta; independent decision on §3 API/lease, §4 private default/source normalized byte label/consent, §5 conservative aggregate budget including physical source, export bound and phase liveness. C0 does not claim implementation/test execution. C1 gate after separate authorization; STOP before merge, close #58, Pages, #66 R0–R2 or AES Studio. Full-product 100% gate and #4/#31/#48/#50 remain.
+
+## Обязательные уточнения независимого ACCEPT C0
+
+- C1-A01: для успешно компактифицируемого H физическая genesis-компактификация идемпотентна: K(K(H))=K(H), exact IDH, slot, ciphertext; publication отдельно.
+- C1-A02: head=null означает непубликацию, не отзыв доступа. Если новый IDH совпадает с известным ранее, его держатели сохраняют доступ. Проверить published → private идентичного genesis, exact ciphertext/IDH, head=null в экспортированном файле. Preview должен явно предупреждать об отсутствии отзыва доступа.
