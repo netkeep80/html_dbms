@@ -7,7 +7,7 @@ from threading import Thread
 import json,os,re,ssl,subprocess
 from playwright.sync_api import sync_playwright,expect
 from browser_network import block_service_workers
-from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value
+from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value,select_value
 
 ROOT=Path(__file__).resolve().parents[1]
 def selected(page,pointer):
@@ -24,7 +24,7 @@ def commit(page):
 def append_raw(page,ops):
     fill_patch(page,json.dumps(ops,ensure_ascii=False))
     page.locator('#ed-append').click()
-    expect(page.locator('#patch-text')).to_have_value('')
+    page.wait_for_function("document.getElementById('patch-text').value==='' ")
     expect(page.locator('#ed-apply')).to_be_enabled()
 def viewport(page):
     return page.evaluate("""()=>{const e=document.getElementById('json-editor'),r=e.getBoundingClientRect();
@@ -81,7 +81,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 ops=[{'op':'add','path':'/doc','value':{'':None,'a/b':False,'~':1.5,'__proto__':malicious,'array':[1,2,3],'text':long}}]
                 append_raw(page,ops);assert page.locator('#current-root').text_content()==g
                 selected(page,'/doc/a~1b');page.locator('#ed-edit-value').click()
-                page.locator('#ed-type').select_option('string');page.locator('#ed-value-text').fill('"changed😀"')
+                select_value(page,'#ed-type','string');page.locator('#ed-value-text').fill('"changed😀"')
                 page.locator('#ed-value-append').click()
                 selected(page,'/doc/a~1b');assert exact_value(page)=='changed😀'
                 selected(page,'/doc/text');page.locator('#ed-exact').click()

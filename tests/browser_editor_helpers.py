@@ -8,12 +8,18 @@ from tempfile import TemporaryDirectory
 import json
 from playwright.sync_api import expect
 
+def select_value(page,selector,value):
+    # Playwright input_value/select_option assume HTML tagName casing; XHTML
+    # controls are genuine HTML elements with lower-case names in XML.
+    page.locator(selector).evaluate('(e,v)=>{e.value=v;e.dispatchEvent(new Event("change",{bubbles:true}));}',value)
+    assert page.locator(selector).evaluate('e=>e.value')==value
+
 def open_editor(page,mode='data'):
     panel=page.locator('#json-editor')
     if not panel.is_visible():
         page.locator('#debug-toggle' if mode=='debug' else '#editor-toggle').click()
     expect(panel).to_be_visible()
-    if page.locator('#ed-mode').input_value()!=mode:page.locator('#ed-mode').select_option(mode)
+    if page.locator('#ed-mode').evaluate('e=>e.value')!=mode:select_value(page,'#ed-mode',mode)
     if mode!='data' or page.locator('#current-root').text_content()!='Не открыта':
         expect(page.locator('#ed-tree h3')).to_be_visible()
     else:
@@ -44,7 +50,7 @@ def submit_patch(page):
     page.locator('#ed-append').click()
     page.wait_for_function("""()=>document.getElementById('patch-text').value==='' ||
         !!document.getElementById('ed-message').textContent""")
-    if page.locator('#patch-text').input_value()!='':return
+    if page.locator('#patch-text').evaluate('e=>e.value')!='':return
     expect(page.locator('#ed-apply')).to_be_enabled()
     page.locator('#ed-apply').click()
 
