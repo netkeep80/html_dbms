@@ -1,0 +1,25 @@
+format: repo-guard/requirement-v1
+id: HDBMS-40
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-40 — Приватность и согласование UI (#58, проект C0)
+  По умолчанию новый head=null, только явный выбор публикации h', приватный IDH доступен для отдельного сохранения. Dirty draft/active app требуют явного consent либо отказ с сохранением соответствующего состояния; no auto-run, no RPC compaction, no plaintext in export, no telemetry/network; §4.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-02}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-12}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-27}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-33}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-34}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-38}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-39}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-C0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-acceptance.md'}

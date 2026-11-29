@@ -1,0 +1,19 @@
+format: repo-guard/requirement-v1
+id: HDBMS-39
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-39 — Точный предпросмотр и выдача компактной копии (#58, проект C0)
+  Доверенная системная команда показывает exact old/new IDH, ancestry и total slots отдельно, logical fields, точные store и нормализованные same-format container bytes и signed delta. Предупреждение о потере истории только в копии, explicit confirm именно prepared immutable Blob, однократный download без повторного crypto/serialization; §4–5.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-11}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-21}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-37}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-38}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-C0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-acceptance.md'}
