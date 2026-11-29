@@ -31,6 +31,18 @@ def viewport(page):
       let n=0,w=document.createTreeWalker(e,NodeFilter.SHOW_ALL);while(w.nextNode())n++;
       return {width:r.width,height:r.height,viewport:[innerWidth,innerHeight],nodes:n,rows:e.querySelectorAll('.ed-row').length};}""")
 
+def app_viewport(page):
+    m=page.evaluate("""()=>{const r=document.querySelector('#entry-area iframe').getBoundingClientRect(),
+      status=document.getElementById('status').getBoundingClientRect(),toolbar=document.querySelector('header').getBoundingClientRect();
+      return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height,
+        statusBottom:status.bottom,toolbarBottom:toolbar.bottom,viewport:[innerWidth,innerHeight],
+        scroll:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};}""")
+    w,h=m['viewport']
+    assert abs(m['left'])<=1 and abs(m['right']-w)<=1 and abs(m['bottom']-h)<=1,m
+    assert abs(m['top']-m['statusBottom'])<=1 and m['top']>=m['toolbarBottom'] and m['height']>0,m
+    assert m['scroll'][0]<=w and m['scroll'][1]<=h,m
+    return m
+
 with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
     tmp=Path(td)
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',str(tmp/'key.pem'),'-out',str(tmp/'cert.pem')],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -123,6 +135,9 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                     page.wait_for_timeout(50)
                 assert len(children)==1
                 expect(children[0].locator('#app')).to_have_text('N60_APP_READY')
+                for width,height in [(1920,1080),(900,600),(1440,900)]:
+                    page.set_viewport_size({'width':width,'height':height})
+                    print('N60 APP VIEWPORT',transport,kind,json.dumps(app_viewport(page)),flush=True)
                 choices['stop']=False;page.locator('#editor-toggle').click()
                 expect(page.locator('#json-editor')).to_be_hidden();expect(page.locator('#entry-area iframe')).to_have_count(1)
                 choices['stop']=True;open_editor(page);expect(page.locator('#entry-area iframe')).to_have_count(0);close_editor(page);assert page.locator('iframe').count()==0
@@ -143,7 +158,15 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
             assert m['nodes']<=4096 and m['rows']<=512
             if screenshot:page.screenshot(path=out/'cash-editor.png')
             print('N60 SYNTHETIC EDITOR',json.dumps({'openMs':open_ms,**m}),flush=True)
-            close_editor(page);page.close()
+            close_editor(page)
+            page.locator('#launch-entry').click()
+            cash_frame=page.frame_locator('#entry-area iframe')
+            expect(cash_frame.locator('.cash-wrap')).to_be_visible()
+            for width,height in [(1920,1080),(900,600),(1440,900)]:
+                page.set_viewport_size({'width':width,'height':height})
+                print('N60 CASH APP VIEWPORT',json.dumps(app_viewport(page)),flush=True)
+            if screenshot:page.screenshot(path=out/'cash-app-full.png')
+            page.close()
         assert not network,network
     finally:
         ctx.close();browser.close();server.shutdown();server.server_close()
