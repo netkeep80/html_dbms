@@ -39,5 +39,18 @@ function unseal(s,h){
   const template=fs.readFileSync('dist/html_dbms.'+kind,'utf8'),tag=/<script id="db-store" type="application\/json">[\s\S]*?<\/script>/;
   assert.ok(tag.test(template));const html=template.replace(tag,()=>'<script id="db-store" type="application/json">'+(kind==='xml'?'<![CDATA['+storeText+']]>':storeText)+'</script>');sizes[kind]=Buffer.byteLength(html);
  }
+ // Editor history witness on the same independently authenticated 721-event
+ // chain (no change to synthetic fixtures, wire or accepted N3 oracle).
+ const historyStart=performance.now(),hist=await db.historyOpen(s,h);
+ assert.equal(hist.report.status,'complete');assert.equal(hist.count,721);
+ const historyOpenMs=performance.now()-historyStart,meter=db.measureOperations(),metadataStart=performance.now();
+ const metadata=[];for(let at=0;at<hist.count;at+=64)metadata.push(...db.historyPage(hist.history,at).items);
+ const metadataMs=performance.now()-metadataStart;assert.deepEqual(metadata.map(x=>x.head),heads);
+ assert.deepEqual(meter(),{sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0});
+ const detailStart=performance.now(),ev=await db.historyEvent(hist.history,720,'debug');assert.equal(ev.detailStatus,'complete');
+ const detailMs=performance.now()-detailStart,detail=JSON.parse(db.viewReadText(ev.view,ev.root));
+ assert.equal(detail.head,h);assert.equal(detail.previous,heads[719]);assert.deepEqual(detail.payload,rows.slice(-10).map(value=>({op:'add',path:'/transactions/rows/-',value})));
+ db.endHistory(hist.history);assert.deepEqual(db.snapshot(s),snapshot);assert.deepEqual(db.readState(s,h),final);
+ console.log('N60 CASH HISTORY 721 PASS',JSON.stringify({historyOpenMs,metadataMs,detailMs,events:hist.count,maxRSSKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed}));
  const p=db.proofInfo(s,h);console.log('N3 CASH 7200 PRODUCTION PASS',JSON.stringify({fixture:f.sourceSha256,rows:7200,entities:476,types:14,notes:5725,records:721,storeBytes:Buffer.byteLength(storeText),containers:sizes,writeMs:Math.round(writeMs),openMs:Math.round(openMs),totalMs:Math.round(performance.now()-t0),maxRSSKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed,counters:p.counters,dictionaryBytes:Buffer.from(p.dictionary,'base64url').length,checkpoints:Object.keys(checkpoints),independent:{events:independent.events,rows:independent.rows,states:independent.states}}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

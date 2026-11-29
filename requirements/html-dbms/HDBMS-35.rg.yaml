@@ -1,0 +1,39 @@
+format: repo-guard/requirement-v1
+id: HDBMS-35
+lifecycle: {accepted: true, current: true, published: true}
+normative: |
+  ### HDBMS-35 — Локальные ресурсы редактора (#60)
+  Все read/draft/search/history/detail/DOM/IO leases ограничены численными caps и общей admission формулой §8 docs/editor-60-U0.md до опасных выделений, с отменой и stale checks; один heavy job/stage, без полной DOM-копии и без массива материализованных исторических состояний. Нормативные /5 limits/counters/crypto неизменны; RESOURCE_LIMIT отличается от broken и не разрешает recovery. Параметры §8 и U1-A01–A08 приняты; logical reserve не равен heap/RSS. Вычислительные latency targets приняты для измеренных fixtures, не гарантия end-to-end.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-14}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-21}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-U0.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/editor-60-acceptance.md'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/core.js'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60.test.cjs'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/json-editor.js'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-resources.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-mixed.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/editor60-mutation.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-cash.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_boundaries.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_bench.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_chunks.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60_wide.py'}

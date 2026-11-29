@@ -248,7 +248,7 @@ async function exclusive(fn,check=()=>{},wait=false){
  try{return await fn();}finally{heavy=null;release();}
 }
 function proofReservation(p){return p?p.size.bytes+p.D.length+16*p.size.nodes:0;}
-function invalidate(s,dropProof=false){const m=meta(s);m.openSeq=(m.openSeq||0)+1;if(m.activeStage)cancel(m.activeStage);if(dropProof)m.proof=null;return m.openSeq;}
+function invalidate(s,dropProof=false){closeEditorLeases(s);const m=meta(s);m.openSeq=(m.openSeq||0)+1;if(m.activeStage)cancel(m.activeStage);if(dropProof)m.proof=null;return m.openSeq;}
 function ticketCheck(s,rev,ticket){unchanged(s,rev);ensure((meta(s).openSeq||0)===ticket,'STALE_TRANSACTION','Superseded context');}
 // Единственный stage lease на ядро; слабая ссылка не удерживает забытый store.
 function noStage(){const stage=stageLease?.deref();ensure(!stage||!stages.has(stage),'STALE_TRANSACTION','Cancel active stage before heavy operation');stageLease=null;}
@@ -412,9 +412,10 @@ const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISM
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
 // Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
-async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
- const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
- check();noStage();const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
+async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null}){
+ // Every private caller supplies its captured cancellation guard.
+ const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);guard();};
+ check();noStage();editorIdle(allowedHistory);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
  const seen=new Set(),events=[],local={work:0,limit:LIMITS.replayWork};let found=anchor===null,failed=null;
  try{
   while(true){
@@ -437,6 +438,19 @@ async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
    const B=decompress(v.C,nextD,Math.min(MAX,remain),{limit:LIMITS.replayWork});
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
    proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)}),head:v.head,revision:rev};D=nextD;
+   if(observer){
+    if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
+    if(observer.ordinal===steps-1){
+     const size={payloadBytes:B.length,messageBytes:v.M.length,nodes:p.nodes};
+     const reserve=units({bytes:B.length,nodes:p.nodes})+2048+(observer.mode==='debug'?8*v.M.length:0);
+     if(reserve>EDITOR_LIMITS.detailBytes)observer.limited=size;
+     else{
+      const value={ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis',payload:p.value};
+      if(observer.mode==='debug'){value.dictionaryPatch=Array.from(v.A);value.dictionaryLength=D.length;value.message=encode64(v.M);}
+      observer.detail=value;
+     }
+    }
+   }
    if(debug){debugBytes+=B.length+4*v.M.length+256;debugNodes+=p.nodes+v.A.length;resource(debugBytes<=LIMITS.debugBytes&&debugNodes<=LIMITS.debugNodes,'Debug output budget');temporary(retained,reverse,proofReservation(proof),3*U,2*W,debugBytes,16*debugNodes);details.push({head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,dictionaryPatch:Array.from(v.A),dictionaryLength:D.length,message:encode64(v.M),payload:p.value});}
   }
   check();return {proof,details,ids:seen,report:{status:'complete',head,events:proof.counters.events,counters:{...proof.counters},dictionaryBytes:proof.D.length}};
@@ -445,13 +459,13 @@ async function detached(s,head,{anchor=null,debug=false,guard=null,extra=0}={}){
 async function verifyDatabase(s,head,opts={}){return exclusive(async()=>{const owner=opts.owner,rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const result=await detached(s,head,{anchor:opts.anchorHead??null,guard:check,extra:owner&&owner!==s?proofReservation(meta(owner).proof):0});check();return result.report;});}
 async function openDatabase(s,head){const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket);return exclusive(async()=>{const result=await detached(s,head,{guard:check});check();if(result.report.status==='complete')m.proof=result.proof;return result.report;},check,true);}
 function currentProof(s,head){const m=meta(s),p=m.proof;ensure(p&&p.head===head&&p.revision===m.rev,'UNVERIFIED_HEAD','Open and verify selected IDH first');return p;}
-function readState(s,head,pointer=''){const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
+function readState(s,head,pointer=''){editorIdle();const p=currentProof(s,head);return clone(atPath(p.S,parts(pointer)));}
 function proofInfo(s,head){const p=currentProof(s,head);return {head:p.head,dictionary:encode64(p.D),counters:{...p.counters},size:{...p.size},revision:p.revision};}
-function readText(s,head,pointer='',full=false){const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
+function readText(s,head,pointer='',full=false){editorIdle();const p=currentProof(s,head),v=atPath(p.S,parts(pointer)),m=measureJson(v,full?STATE:{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH});temporary(3*m.bytes,16*m.nodes);return JSON.stringify(v);}
 async function debugDatabase(s,head,opts={}){return exclusive(async()=>{const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(opts.guard)opts.guard();};const v=await detached(s,head,{debug:true,guard:check});check();const out=v.report.status==='complete'?{...v.report,records:v.details}:v.report,m=measureJson(out,{bytes:LIMITS.debugBytes,nodes:LIMITS.debugNodes,depth:MAX_DEPTH+4});temporary(proofReservation(meta(s).proof),proofReservation(v.proof),3*m.bytes,16*m.nodes);return JSON.stringify(out);});}
 async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(),publish=false,preview=false}={}){
  const m=meta(s),rev=m.rev,ticket=invalidate(s),check=()=>ticketCheck(s,rev,ticket),prior=head===null?null:currentProof(s,head),retained=proofReservation(prior);
- noStage();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
+ noStage();editorIdle();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
  resource((prior?.counters.events||0)+1<=LIMITS.replayEvents&&(prior?.counters.bytes||0)+size.bytes<=LIMITS.replayBytes&&(prior?.counters.nodes||0)+size.nodes<=LIMITS.replayNodes&&(prior?.counters.work||0)+6*size.bytes+16*size.nodes<=LIMITS.replayWork,'Projected history budget');
  // Одна точная сериализация; парсинг до криптографии отделяет staged данные от вызывающего.
@@ -568,11 +582,14 @@ function previewText(stage,index,field,offset=0,effect=0){
  }else throw error('INVALID_PREVIEW','Unknown field');
  if(v===undefined)return {present:false,text:'',offset:0,next:null,previous:0};
  temporary(t.preview.resident,PREVIEW_VIEW_RESERVE);
- let c=t.preview.cursor;
+ return boundedTextPage(t.preview,v,offset);
+}
+function boundedTextPage(holder,v,offset){
+ let c=holder.cursor;
  if(!c||c.value!==v){
   // Освободить старый стек до выделения ключей нового значения.
-  t.preview.cursor=null;c=null;
-  c={value:v,stack:[previewFrame(v,1)],pos:0};c.piece=previewDescend(c,1);t.preview.cursor=c;
+  holder.cursor=null;c=null;
+  c={value:v,stack:[previewFrame(v,1)],pos:0};c.piece=previewDescend(c,1);holder.cursor=c;
  }
  // Для того же значения перемещаемся на расстояние между позициями, не от начала.
  while(offset<c.pos){c.piece=previewStep(c,-1);c.pos-=c.piece.length;}
@@ -595,6 +612,326 @@ function previewText(stage,index,field,offset=0,effect=0){
   from=0;
  }
 }
+
+// #60/U1 A/B: локальные opaque leases. Не proof, не stage, не RPC.
+// Один draft и один view на экземпляр ядра; слабые ссылки не удерживают store.
+const drafts=new WeakMap(),views=new WeakMap(),histories=new WeakMap();
+let draftLease=null,viewLease=null,historyLease=null;
+const EDITOR_LIMITS=Object.freeze({draftBytes:96*MiB,uiBytes:16*MiB,handles:1024,page:64,textBytes:8*MiB,summary:256,summaryBytes:512,historyBytes:8*MiB,detailBytes:64*MiB,searchBytes:32*MiB,searchResults:200});
+const VIEW_RESERVE=PREVIEW_VIEW_RESERVE+EDITOR_LIMITS.uiBytes;
+function activeDraft(){return draftLease?.deref();}
+function activeView(){return viewLease?.deref();}
+function activeHistory(){return historyLease?.deref();}
+function endView(view){
+ const t=views.get(view);if(t){clearSearch(t);t.nodes.clear();t.cursor=null;t.keys=null;t.parent=null;views.delete(view);}
+ if(activeView()===view)viewLease=null;
+}
+function discardDraft(draft){
+ const t=drafts.get(draft);if(t){const v=activeView();if(views.get(v)?.draft===draft)endView(v);drafts.delete(draft);}
+ if(activeDraft()===draft)draftLease=null;
+}
+function closeEditorLeases(s){
+ const v=activeView(),d=activeDraft(),h=activeHistory();
+ if(views.get(v)?.s===s)endView(v);
+ if(drafts.get(d)?.s===s)discardDraft(d);
+ if(histories.get(h)?.s===s)endHistory(h);
+}
+function editorIdle(allowedHistory=null){
+ const v=activeView(),d=activeDraft(),h=activeHistory();
+ ensure(!views.has(v)&&!drafts.has(d)&&(!histories.has(h)||h===allowedHistory),'STALE_TRANSACTION','Release editor leases before heavy operation');
+}
+function editorCurrent(t){
+ ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');
+ ensure(t,'STALE_TRANSACTION','Editor lease closed');
+ ticketCheck(t.s,t.rev,t.ticket);
+ ensure(meta(t.s).proof===t.proof,'STALE_TRANSACTION','Editor proof changed');
+ return t;
+}
+function editorContext(s,head){
+ // An installed proof always follows invalidate(), which establishes a ticket.
+ return {s,head,rev:revision(s),ticket:meta(s).openSeq,proof:currentProof(s,head)};
+}
+function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.length){
+ const r=units(size)+3*bytes+32*nodes+256*count+t.clipboard+2*EDITOR_LIMITS.textBytes;
+ resource(r<=EDITOR_LIMITS.draftBytes,'Draft retained budget');return r;
+}
+function beginDraft(s,head){
+ ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
+ ensure(!drafts.has(activeDraft())&&!histories.has(activeHistory()),'STALE_TRANSACTION','Release existing editor lease');
+ const v=activeView();if(views.has(v))endView(v);
+ const ctx=editorContext(s,head),t={...ctx,X:ctx.proof.S,size:{...ctx.proof.size},ops:[],bytes:2,nodes:1,norm:0,clipboard:0,work:{work:0,limit:LIMITS.patchWork}};
+ temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE);
+ const d=handle(drafts,t);draftLease=new WeakRef(d);return d;
+}
+function draftInfo(draft){
+ const t=editorCurrent(drafts.get(draft));
+ return {operations:t.ops.length,bytes:t.bytes,nodes:t.nodes,work:t.work.work,norm:t.norm,reserved:draftReserve(t)};
+}
+// Вход — исходный JSON текст, а не уже разобранные Number. Размер P
+// аддитивен по G (за исключением скобок/разделителей внешнего массива).
+// Учитываем неуспешные попытки в накопительной локальной работе, X/P не меняются.
+function admitDraftInput(draft,units){const t=editorCurrent(drafts.get(draft));resource(Number.isSafeInteger(units)&&units>=0&&units<=RECORD.bytes,'Draft input size');spend(t.work,units);temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE,6*units,32*RECORD.nodes);}
+function appendDraft(draft,raw){
+ const t=editorCurrent(drafts.get(draft)),old=draftReserve(t);
+ resource(typeof raw==='string'&&raw.length<=RECORD.bytes,'Draft input size');
+ spend(t.work,8*raw.length+16);
+ temporary(proofReservation(t.proof),old,VIEW_RESERVE,6*raw.length,32*RECORD.nodes);
+ const p=strictText(raw,RECORD,({bytes,nodes})=>temporary(proofReservation(t.proof),old,VIEW_RESERVE,3*bytes,32*nodes));
+ const G=p.value;
+ ensure(Array.isArray(G)&&G.length>0&&G.length<=MAX_PATCH,'INVALID_PATCH','Nonempty RFC6902 Patch required');
+ const count=t.ops.length+G.length;resource(count<=MAX_PATCH,'Draft operation count');
+ for(const op of G){spend(t.work,128+(typeof op?.path==='string'?4*op.path.length:0)+(typeof op?.from==='string'?4*op.from.length:0));}
+ const gm=measureJson(G,RECORD,t.work),bytes=t.bytes+gm.bytes-2+Number(t.ops.length>0),nodes=t.nodes+gm.nodes-1;
+ resource(bytes<=RECORD.bytes&&nodes<=RECORD.nodes,'Draft Patch size');
+ // Суммарный work включает измерение входа, обработку указателей и
+ // операции COW; повторный обход всей накопленной P отсутствует.
+ const local={work:0,limit:LIMITS.patchWork,parent:t.work,retained:proofReservation(t.proof)+old+VIEW_RESERVE+3*gm.bytes+32*gm.nodes};
+ temporary(local.retained,16*STATE.nodes);
+ const next=patchModel(t.X,G,t.size,local,LIMITS.patchWork-t.norm);
+ requireRoot(next.S);
+ const reserve=draftReserve(t,next.size,bytes,nodes,count);
+ temporary(proofReservation(t.proof),old,reserve,VIEW_RESERVE);
+ spend(t.work,16*G.length);
+ const v=activeView();if(views.get(v)?.draft===draft)endView(v);
+ // После всех проверок — одна локальная публикация X/P, без await/callback.
+ t.ops.push(...G);t.X=next.S;t.size=next.size;t.bytes=bytes;t.nodes=nodes;t.norm+=next.norm;
+ return draftInfo(draft);
+}
+function takeDraft(draft){
+ const t=editorCurrent(drafts.get(draft));ensure(t.ops.length>0,'INVALID_PATCH','Empty draft');
+ const P=t.ops;discardDraft(draft);return P;
+}
+function beginView(s,head,draft=null){
+ ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
+ const ctx=editorContext(s,head),d=draft===null?null:editorCurrent(drafts.get(draft));
+ ensure(!histories.has(activeHistory())&&(d?d.s===s&&d.head===head:!drafts.has(activeDraft())),'STALE_TRANSACTION','Wrong draft context');
+ const old=activeView();if(views.has(old))endView(old);
+ temporary(proofReservation(ctx.proof),d?draftReserve(d):0,VIEW_RESERVE);
+ return createEditorView(ctx,d?d.X:ctx.proof.S,draft,'data');
+}
+function createEditorView(ctx,value,draft,source,history=null){
+ const {s,head,rev,ticket,proof}=ctx,t={s,head,rev,ticket,proof,draft,source,history,nodes:new Map(),cursor:null,keys:null,parent:null,root:null,search:null};
+ const view=handle(views,t);viewLease=new WeakRef(view);
+ t.root=editorNode(t,value,[]);return {view,root:t.root,source};
+}
+function editorNode(t,value,tokens){
+ resource(t.nodes.size<EDITOR_LIMITS.handles,'Node handle limit');
+ resource(tokens.length<=MAX_DEPTH+(t.source==='data'?0:4),'Editor view depth');
+ const h=Object.freeze({});t.nodes.set(h,{value,tokens});return h;
+}
+function viewNode(view,node){
+ const t=editorCurrent(views.get(view)),n=t.nodes.get(node);
+ ensure(!t.search?.running,'STALE_TRANSACTION','Search in progress');
+ ensure(n,'STALE_TRANSACTION','Node handle closed');return {t,n};
+}
+function releaseNode(view,node){
+ const {t,n}=viewNode(view,node);ensure(node!==t.root,'INVALID_POINTER','Root handle');
+ if(t.parent===n.value){t.parent=null;t.keys=null;}
+ if(t.cursor?.value===n.value)t.cursor=null;
+ t.nodes.delete(node);
+}
+function editorKeys(t,v){
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before expanding');
+ if(t.parent!==v){
+  // Курсор и вектор дочерних ключей не удерживаются одновременно.
+  t.cursor=null;t.parent=null;t.keys=null;
+  t.keys=Object.keys(v);t.parent=v;
+ }
+ return t.keys;
+}
+function nodeType(v){return v===null?'null':Array.isArray(v)?'array':typeof v;}
+function shortText(s){
+ let end=Math.min(s.length,EDITOR_LIMITS.summary);
+ if(end<s.length&&high(s.charCodeAt(end-1)))end--;
+ // Fixed upper bound before encoding: 64 * (512+512) <= 64KiB;
+ // 200 * (512+512) <= 256KiB. encodeInto never splits a scalar.
+ const {read}=encoder.encodeInto(s.slice(0,end),new Uint8Array(EDITOR_LIMITS.summaryBytes));
+ return {text:s.slice(0,read),truncated:read<s.length};
+}
+function nodeInfo(view,node,detail=true){
+ const {t,n}=viewNode(view,node),v=n.value,type=nodeType(v);
+ const count=type==='object'?(detail&&!t.search?editorKeys(t,v).length:null):type==='array'?v.length:0;
+ const summary=shortText(type==='object'?'{}':type==='array'?'[]':type==='string'?v:JSON.stringify(v));
+ const key=n.tokens.length?shortText(n.tokens.at(-1)):null;
+ return {type,count,key,summary,depth:n.tokens.length};
+}
+function children(view,node,offset=0,limit=EDITOR_LIMITS.page){
+ const {t,n}=viewNode(view,node),v=n.value;
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before expanding');
+ ensure(Array.isArray(v)||plain(v),'INVALID_POINTER','Not a container');
+ ensure(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>=1&&limit<=EDITOR_LIMITS.page,'INVALID_POINTER','Children page');
+ const array=Array.isArray(v),keys=array?null:editorKeys(t,v),count=array?v.length:keys.length;
+ ensure(offset<=count,'INVALID_POINTER','Children offset');
+ const end=Math.min(count,offset+limit);resource(t.nodes.size+end-offset<=EDITOR_LIMITS.handles,'Node handle limit');
+ const items=[];
+ for(let i=offset;i<end;i++){const k=array?String(i):keys[i];items.push(editorNode(t,v[k],[...n.tokens,k]));}
+ return {items,count,offset,next:end<count?end:null,previous:Math.max(0,offset-limit)};
+}
+function resolvePointer(view,pointer){
+ const t=editorCurrent(views.get(view));ensure(t.source==='data','INVALID_POINTER','Not a database pointer');ensure(!t.search?.running,'STALE_TRANSACTION','Search in progress');clearSearch(t);
+ resource(typeof pointer==='string'&&pointer.length<=STATE.bytes,'Pointer size');
+ temporary(proofReservation(t.proof),t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0,VIEW_RESERVE,4*pointer.length);
+ const tokens=parts(pointer),canonical=[];let v=t.nodes.get(t.root).value;
+ for(const token of tokens){
+  if(Array.isArray(v)){const i=indexOfToken(token,v.length);canonical.push(String(i));v=v[i];}
+  else{ensure(plain(v)&&own(v,token),'INVALID_POINTER','Missing JSON Pointer target');
+   // Сохраняем ссылку на собственный ключ источника, не копию decoded pointer.
+   const k=editorKeys(t,v).find(key=>key===token);canonical.push(k);v=v[k];}
+ }
+ return editorNode(t,v,canonical);
+}
+function editorRetained(t){return proofReservation(t.proof)+(t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0)+(t.history?EDITOR_LIMITS.historyBytes+EDITOR_LIMITS.detailBytes:0)+VIEW_RESERVE;}
+function nodePointer(view,node,summary=false){
+ const {t,n}=viewNode(view,node);
+ if(summary){
+  // Короткий путь не требует выделения полного RFC6901 pointer.
+  let p='';
+  for(const k of n.tokens){
+   p+='/';const r=shortText(k);p+=escapePtr(r.text);
+   if(r.truncated||p.length>EDITOR_LIMITS.summary){
+    const s=shortText(p);return s.text+'…';
+   }
+  }
+  return p;
+ }
+ let bound=0;
+ for(const k of n.tokens)bound+=1+2*k.length;
+ resource(bound<=STATE.bytes,'Pointer size');
+ temporary(editorRetained(t),4*bound);
+ return n.tokens.map(k=>'/'+escapePtr(k)).join('');
+}
+function viewTextPage(view,node,field,offset=0){
+ const {t,n}=viewNode(view,node);
+ ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=RECORD.bytes,'INVALID_POINTER','Text offset');
+ ensure(field==='value'||field==='key','INVALID_POINTER','Text field');
+ const v=field==='value'?n.value:n.tokens.at(-1);
+ if(v===undefined)return {present:false,text:'',offset:0,next:null,previous:0};
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;
+ return boundedTextPage(t,v,offset);
+}
+function clearDraftClipboard(draft){editorCurrent(drafts.get(draft)).clipboard=0;}
+function viewReadText(view,node,clipboard=false){
+ const {t,n}=viewNode(view,node),retained=editorRetained(t);
+ ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;t.cursor=null;
+ temporary(retained,3*EDITOR_LIMITS.textBytes,16*RECORD.nodes);
+ const m=measureJson(n.value,{...STATE,bytes:EDITOR_LIMITS.textBytes,nodes:clipboard?100000:RECORD.nodes,depth:MAX_DEPTH+(t.source==='data'?0:4)});
+ temporary(retained,3*m.bytes,16*m.nodes);
+ if(clipboard){const d=editorCurrent(drafts.get(t.draft)),charge=3*m.bytes+16*m.nodes;resource(draftReserve(d)+charge<=EDITOR_LIMITS.draftBytes,'Clipboard reserve');const raw=JSON.stringify(n.value);d.clipboard=charge;return raw;}
+ return JSON.stringify(n.value);
+}
+
+
+// Поиск в одном источнике, один DFS-курсор. Результаты — ограниченные opaque
+// handles; прежняя страница удаляется перед продолжением. Не regex.
+function clearSearch(t){
+ if(t.search){const q=t.search;for(const h of q.results)t.nodes.delete(h);q.results.length=0;q.stack.length=0;t.search=null;}
+}
+function cancelRead(view,keep=null){
+ const t=views.get(view);if(!t)return;
+ const selected=keep===null?null:t.nodes.get(keep);
+ if(keep!==null)ensure(selected,'STALE_TRANSACTION','Search selection closed');
+ clearSearch(t);if(selected)t.nodes.set(keep,selected);
+}
+function searchFrame(v,tokens){return {v,tokens,entered:false,field:0,pos:0,keys:null,i:0};}
+async function searchView(view,query,continuation=false){
+ const t=editorCurrent(views.get(view));
+ ensure(!t.search?.running,'STALE_TRANSACTION','Search in progress');
+ if(!continuation){
+  ensure(typeof query==='string'&&query.length>=1&&query.length<=256,'INVALID_POINTER','Search query length');scalar(query);
+  clearSearch(t);t.cursor=null;t.keys=null;t.parent=null;
+  t.search={query,stack:[searchFrame(t.nodes.get(t.root).value,[])],results:[],visits:0,bytes:0,running:false,limited:false};
+ }else ensure(t.search&&t.search.query===query,'STALE_TRANSACTION','Search continuation closed');
+ const q=t.search;
+ for(const h of q.results)t.nodes.delete(h);q.results=[];q.running=true;
+ const current=()=>{editorCurrent(views.get(view));ensure(t.search===q,'STALE_TRANSACTION','Search cancelled');};
+ try{
+  let chunkNodes=0,chunkUnits=0;
+  while(q.stack.length&&!q.limited&&q.results.length<EDITOR_LIMITS.searchResults){
+   current();const f=q.stack.at(-1),type=nodeType(f.v);
+   if(!f.entered){
+    if(q.visits===STATE.nodes){q.limited=true;break;}
+    q.visits++;chunkNodes++;f.entered=true;
+   }
+   // Поля: имя узла и скаляр. Объект/массив не сериализуются.
+   if(f.field<2){
+    const value=f.field===0?f.tokens.at(-1):type==='object'||type==='array'?undefined:type==='string'?f.v:JSON.stringify(f.v);
+    if(value===undefined){f.field++;f.pos=0;}
+    else{
+     const from=Math.max(0,f.pos-query.length+1),allow=Math.min(262144-chunkUnits,Math.floor((EDITOR_LIMITS.searchBytes-q.bytes)/2));
+     // A partial value exhausted either the chunk (yield below resets it)
+     // or the total budget. On resumption the overlap is at most 255 units.
+     // With no room beyond it, only the total budget can prevent progress.
+     if(allow<=f.pos-from){q.limited=true;break;}
+     const end=Math.min(value.length,from+allow),piece=value.slice(from,end);q.bytes+=2*piece.length;chunkUnits+=piece.length;
+     if(piece.includes(query)){q.results.push(editorNode(t,f.v,f.tokens));f.field=2;f.pos=0;}
+     else if(end===value.length){f.field++;f.pos=0;}else f.pos=end;
+    }
+   }else if(type==='object'||type==='array'){
+    if(type==='object'&&!f.keys)f.keys=Object.keys(f.v);
+    const count=type==='array'?f.v.length:f.keys.length;
+    if(f.i<count){const k=type==='array'?String(f.i):f.keys[f.i];f.i++;q.stack.push(searchFrame(f.v[k],[...f.tokens,k]));}
+    else q.stack.pop();
+   }else q.stack.pop();
+   if(chunkNodes>=2048||chunkUnits>=262144){await yieldReplay();current();chunkNodes=0;chunkUnits=0;}
+  }
+  return {items:q.results.slice(),reachedEnd:q.stack.length===0,limited:q.limited,visits:q.visits,bytes:q.bytes};
+ }catch(e){if(t.search===q)clearSearch(t);throw e;}
+ finally{q.running=false;}
+}
+function endHistory(history){
+ const h=histories.get(history);if(h){const v=activeView();if(views.get(v)?.history===history)endView(v);histories.delete(history);}
+ if(activeHistory()===history)historyLease=null;
+}
+async function historyOpen(s,head,opts={}){
+ ensure(!heavy&&!drafts.has(activeDraft()),'STALE_TRANSACTION','Release draft before history');
+ const ctx=editorContext(s,head),v=activeView(),old=activeHistory();
+ if(views.has(v))endView(v);if(histories.has(old))endHistory(old);
+ const observer={metadata:[]},check=()=>{ticketCheck(s,ctx.rev,ctx.ticket);if(opts.guard)opts.guard();};
+ const r=await exclusive(()=>detached(s,head,{guard:check,extra:EDITOR_LIMITS.historyBytes,observer}));
+ check();if(r.report.status!=='complete')return {report:r.report};
+ const h=handle(histories,{...ctx,items:observer.metadata});historyLease=new WeakRef(h);
+ return {history:h,count:observer.metadata.length,report:r.report};
+}
+function historyPage(history,offset=0){
+ const t=editorCurrent(histories.get(history));
+ ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=t.items.length,'INVALID_POINTER','History offset');
+ const end=Math.min(t.items.length,offset+EDITOR_LIMITS.page);
+ return {items:t.items.slice(offset,end).map(x=>({...x})),offset,next:end<t.items.length?end:null,previous:Math.max(0,offset-EDITOR_LIMITS.page),count:t.items.length};
+}
+async function historyEvent(history,ordinal,mode,opts={}){
+ const t=editorCurrent(histories.get(history));
+ ensure(Number.isSafeInteger(ordinal)&&ordinal>=0&&ordinal<t.items.length&&(mode==='history'||mode==='debug'),'INVALID_POINTER','History event');
+ const v=activeView();if(views.has(v))endView(v);
+ const observer={ordinal,mode,detail:null,limited:null},check=()=>{ticketCheck(t.s,t.rev,t.ticket);ensure(histories.get(history)===t,'STALE_TRANSACTION','History closed');if(opts.guard)opts.guard();};
+ const r=await exclusive(()=>detached(t.s,t.head,{guard:check,extra:EDITOR_LIMITS.historyBytes+EDITOR_LIMITS.detailBytes+VIEW_RESERVE,observer,allowedHistory:history}));
+ check();
+ // Локальный отказ детали не меняет установленный proof. Отдельный
+ // статус replay и отдельный detail status, ни один из них не записывает store.
+ if(r.report.status!=='complete')return {report:r.report,verifiedAnchor:true,detailStatus:r.report.status==='limited'?'limited':'unavailable'};
+ if(observer.limited)return {report:r.report,verifiedAnchor:true,detailStatus:'limited',code:'RESOURCE_LIMIT',size:observer.limited};
+ return {...createEditorView(t,observer.detail,null,mode,history),report:r.report,detailStatus:'complete'};
+}
+function beginDiagnostic(s,report){
+ ensure(!heavy&&!drafts.has(activeDraft()),'STALE_TRANSACTION','Release draft before diagnosis');
+ const v=activeView(),h=activeHistory();if(views.has(v))endView(v);if(histories.has(h))endHistory(h);
+ noStage();
+ const ctx={s,head:null,rev:revision(s),ticket:meta(s).openSeq||0,proof:meta(s).proof};
+ temporary(proofReservation(ctx.proof),VIEW_RESERVE,3*65536,16*1024);
+ const value=clone(report,undefined,{bytes:65536,nodes:1024,depth:MAX_DEPTH});
+ return createEditorView(ctx,value,null,'diagnostic');
+}
+function entryInfo(s,head){
+ editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
+ return {available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
+}
+function entryLaunch(s,head){
+ editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
+ ensure(plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string','INVALID_JSON','Entry unavailable');
+ const name=own(v,'export')?v.export||'main':'main';ensure(typeof name==='string','INVALID_JSON','Entry export name');
+ temporary(proofReservation(p),4*v.source.length+4*name.length);
+ return {source:v.source,export:name};
+}
+
 function cancel(stage){const t=stages.get(stage);if(t){const m=meta(t.s);if(m.activeStage===stage)m.activeStage=null;if(stageLease?.deref()===stage)stageLease=null;t.closed=true;stages.delete(stage);}}
 function commit(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
@@ -620,4 +957,4 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
-export {VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+export {admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

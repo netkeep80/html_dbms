@@ -6,7 +6,8 @@ if(require.main!==module){
  if(dir){process.on('exit',()=>{if(globalThis.__coverage__)fs.writeFileSync(path.join(dir,'node-'+process.pid+'.json'),JSON.stringify(globalThis.__coverage__));});return;}
 }
 const {createInstrumenter}=require('istanbul-lib-instrument'),{createFileCoverage}=require('istanbul-lib-coverage');
-const files=['src/core.js','src/browser-core.js','src/app.js','src/sandbox.js'];
+const required=['src/core.js','src/browser-core.js','src/app.js','src/sandbox.js'];
+const files=[...required,'src/json-editor.js'];
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 function instrument(root,output,ref){
  const meta={ref,files:{}};
@@ -19,7 +20,8 @@ function instrument(root,output,ref){
  assert.equal(entry.split('../../src/core.js').length,2,'cash strict-parser source seam');
  fs.writeFileSync(entryPath,entry.replace('../../src/core.js','../../src/core-coverage-original.txt'));
  for(const file of files){
-  const p=path.join(root,file),original=fs.readFileSync(p,'utf8');
+  const p=path.join(root,file);if(!required.includes(file)&&!fs.existsSync(p))continue;
+  const original=fs.readFileSync(p,'utf8');
   let input=original,prefix='',suffix='';
   if(file==='src/core.js'){
    const m=/^export \{[A-Za-z0-9_,]+\};\n?$/.exec(original.slice(original.lastIndexOf('\nexport ')+1));
@@ -34,6 +36,7 @@ function instrument(root,output,ref){
   if(file==='src/app.js'){
    const re=/(['"])\/\* SANDBOX_DOCUMENT \*\/\1/g;assert.equal([...code.matchAll(re)].length,1,'sandbox seam');
    code=code.replace(re,"'/* SANDBOX_DOCUMENT */'");
+   if(fs.existsSync(path.join(root,'src/json-editor.js')))assert.equal(code.split('/* JSON_EDITOR */').length,2,'editor source seam');
   }
   // Istanbul adds the runtime hash when initializing coverageData, not
   // to lastFileCoverage(). Bind the report to that exact generated hash.
@@ -109,13 +112,39 @@ function report(baseDir,headDir,output){
  // Refuse silently omitted new or modified production JS modules. Broader
  // inventory (including build/Python and cash code) remains #66.
  const changedFiles=cp.execFileSync('git',['diff','--name-only',base.ref,head.ref],{encoding:'utf8'}).trim().split('\n');
- const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!files.includes(f));
+ // The Python builder has its own original-source maps and mandatory gate.
+ const builderPath=path.join(path.dirname(output),'builder-report.json');
+ const builderChanged=changedFiles.includes('build.py');
+ let builderVerified=false;
+ if(fs.existsSync(builderPath)){
+  const b=JSON.parse(fs.readFileSync(builderPath,'utf8'));
+  assert.equal(b.base,base.ref);assert.equal(b.head,head.ref);
+  assert.equal(b.baselineSha256,sha(cp.execFileSync('git',['show',base.ref+':build.py'])));
+  assert.equal(b.headSha256,sha(cp.execFileSync('git',['show',head.ref+':build.py'])));
+  assert.equal(b.pass,b.uncoveredChanged.length===0&&b.regressions.length===0);
+  for(const kind of ['statements','lines','functions','branches']){
+   const m=b.metrics[kind];assert.equal(m.head.total,m.changed.total+m.unchanged.total);
+   if(m.changed.covered!==m.changed.total)assert.equal(b.pass,false);
+  }
+  result.scope=[...result.scope,'build.py'];result.modules['build.py']=b;
+  builderVerified=true;if(!b.pass)result.pass=false;
+ }
+ if(builderChanged&&!builderVerified)result.pass=false;
+ const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!files.includes(f)&&!(f==='build.py'&&builderVerified));
  if(outside.length){result.unmeasuredChanged=outside;result.pass=false;console.error('COVERAGE SCOPE MUST BE EXTENDED',outside);}
+ const exists=(ref,file)=>cp.spawnSync('git',['cat-file','-e',ref+':'+file],{stdio:'ignore'}).status===0;
  for(const file of files){
-  const old=base.files[file],now=head.files[file],a=elements(old.coverage),b=elements(now.coverage),{changed,mapping}=hunks(base.ref,head.ref,file,old.lines,now.lines);
-  // Require original source identity; instrumented copies are never shipped.
-  for(const m of [base,head])assert.equal(m.files[file].sha256,sha(cp.execFileSync('git',['show',m.ref+':'+file])));
-  const item={baselineSha256:old.sha256,headSha256:now.sha256,samples:{base:base.observed[file],head:head.observed[file]},metrics:{},uncoveredChanged:[],regressions:[]};
+  const presentBase=exists(base.ref,file),presentHead=exists(head.ref,file),old=base.files[file],now=head.files[file];
+  assert.equal(!!old,presentBase,'missing/extra BASE map '+file);assert.equal(!!now,presentHead,'missing/extra HEAD map '+file);
+  if(required.includes(file))assert.ok(presentBase&&presentHead,'required production module '+file);
+  if(!presentBase&&!presentHead)continue;
+  // Removing an inventory module needs explicit independent review, not an
+  // implicit exclusion. A genuinely new module has no BASE elements/samples.
+  assert.ok(presentHead,'removed measured production module '+file);
+  const a=old?elements(old.coverage):{statements:[],lines:[],functions:[],branches:[]},b=elements(now.coverage);
+  const {changed,mapping}=hunks(base.ref,head.ref,file,old?old.lines:0,now.lines);
+  for(const m of [base,head])if(m.files[file])assert.equal(m.files[file].sha256,sha(cp.execFileSync('git',['show',m.ref+':'+file])));
+  const item={baselineSha256:old?old.sha256:null,headSha256:now.sha256,samples:{base:old?base.observed[file]:null,head:head.observed[file]},metrics:{},uncoveredChanged:[],regressions:[]};
   const inverse=new Map([...mapping].map(([o,n])=>[n,o]));
   for(const kind of Object.keys(a)){
    const prior=new Map();
@@ -147,7 +176,7 @@ function report(baseDir,headDir,output){
    }
    if(newCount.covered*oldCount.total<oldCount.covered*newCount.total)item.regressions.push({kind,reason:'module coverage ratio decreased',base:oldCount,head:newCount});
   }
-  if(!item.samples.base||!item.samples.head)item.regressions.push({reason:'production module not observed in coverage run'});
+  if((old&&!item.samples.base)||!item.samples.head)item.regressions.push({reason:'production module not observed in coverage run'});
   result.modules[file]=item;if(item.uncoveredChanged.length||item.regressions.length)result.pass=false;
   console.log('STRUCTURAL COVERAGE',file,JSON.stringify(item.metrics),'uncoveredChanged',item.uncoveredChanged.length,'regressions',item.regressions.length);
  }

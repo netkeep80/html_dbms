@@ -7,27 +7,40 @@ head=$(git rev-parse HEAD)
 python="$root/.venv/bin/python"
 reports="$RUNNER_TEMP/structural-coverage"
 mkdir -p "$reports"
+"$python" -m pip install --disable-pip-version-check coverage==7.13.3
+"$python" "$root/tests/coverage-builder.test.py"
 for label in base head; do
   ref="$base"; if [ "$label" = head ]; then ref="$head"; fi
   work=$(mktemp -d "$RUNNER_TEMP/coverage-$label-XXXXXX")
   out="$reports/$label"; mkdir -p "$out"
   git archive "$ref" | tar -x -C "$work"
+  "$python" "$root/tests/coverage-builder.py" measure "$work" "$out" "$ref"
   node "$root/tests/coverage-structural.cjs" instrument "$work" "$out/meta.json" "$ref"
   (
     cd "$work"
     python3 build.py
     export HDBMS_COVERAGE_NODE="$out"
     export NODE_OPTIONS="--require=$root/tests/coverage-structural.cjs"
-    for test in numeric47.test n3.test preview49.test cash-money.test pages-data.test cash-delivery.test; do
+    for test in numeric47.test n3.test preview49.test editor60.test editor60-mixed.test cash-money.test pages-data.test cash-delivery.test; do
       if [ -f "tests/$test.cjs" ]; then node --max-old-space-size=1024 "tests/$test.cjs"; fi
     done
     for mode in bytes nodes codec; do node --max-old-space-size=1024 tests/n3-resources.cjs "$mode"; done
+    if [ -f tests/editor60-resources.cjs ]; then
+      for mode in draft detail search nodes history replay-limit; do node --max-old-space-size=1024 tests/editor60-resources.cjs "$mode"; done
+    fi
     node --max-old-space-size=1024 tests/n3-cash.cjs
     node examples/cash/build-pages.cjs "$work/coverage-cash.html"
     export HDBMS_CASH_DEMO="$work/coverage-cash.html" HDBMS_COVERAGE_BROWSER="$out"
     "$python" "$root/tests/coverage-browser.py" tests/browser_n3.py
     if [ -f tests/browser_preview49.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_preview49.py; fi
+    if [ -f tests/browser_editor60.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60.py; fi
+    if [ -f tests/browser_editor60_wide.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60_wide.py; fi
+    if [ -f tests/browser_editor60_faults.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60_faults.py; fi
+    if [ -f tests/browser_editor60_boundaries.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60_boundaries.py; fi
   )
   rm -rf "$work"
 done
+builder_status=0
+"$python" tests/coverage-builder.py report "$reports/base" "$reports/head" "$reports/builder-report.json" || builder_status=$?
 node tests/coverage-structural.cjs report "$reports/base" "$reports/head" "$reports/report.json"
+exit "$builder_status"
