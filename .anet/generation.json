@@ -1,13 +1,13 @@
 {
   "schema": "anet-github-library-generation/research-1",
   "scope": "netkeep80/html_dbms",
-  "generation": 43,
-  "predecessor_commit": "3987e1d0b1c43c183e83d33257da6d70f2e9e582",
+  "generation": 44,
+  "predecessor_commit": "cfe77545c7f99332ce6305b1f30f2de7f89195bb",
   "root": {
-    "path": "/html_dbms/anet/g00000000000000000043/summary.json",
-    "file_id": "file_00000000abcc81f48bb0cbbf62f0f38f",
-    "size_bytes": 277861,
-    "sha256": "208e167aad659d07f64c587f599fcd7b0e59368b77350f815b9845a114ef240e"
+    "path": "/html_dbms/anet/g00000000000000000044/summary.json",
+    "file_id": "file_00000000eb9082109c434f1f427ac3ed",
+    "size_bytes": 329993,
+    "sha256": "4e21104dc77bf233bfd80844af9cf76064bdd96aa6e8a6ec1195306cf286c736"
   },
   "application_effects_allowed": false
 }
