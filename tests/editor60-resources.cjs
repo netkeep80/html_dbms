@@ -206,8 +206,69 @@ async function largeText(){
  }
  assert.deepEqual(db.proofInfo(s,h),proof);stats.proofSize=proof.size;stats.store=db.storeInfo(s);stats.samples={forwardMs:forward,backwardMs:backward,afterReleaseMemory:heaps};
 }
+async function mixedLong(){
+ // Small bounded candidate, growing heterogeneous P: changing the candidate
+ // shape is intentionally avoided so a growth in append cost would be visible.
+ let deep={leaf:0};for(let i=0;i<8;i++)deep={x:deep};
+ const S={a:Array.from({length:24},(_,i)=>i),o:{v:1},deep},leaf='/deep'+'/x'.repeat(8)+'/leaf';
+ const groups=Array.from({length:2500},(_,i)=>[
+  {op:'copy',from:'/o/v',path:'/a/-'},
+  {op:'move',from:'/a/0',path:'/a/7'},
+  {op:'remove',path:'/a/0'},
+  {op:'replace',path:leaf,value:i}
+ ]);
+ const py="import json,sys;from importlib.machinery import SourceFileLoader;o=SourceFileLoader('o','tests/n3-oracle.py').load_module();x=json.load(sys.stdin);s=x['S'];out=[]\nfor g in x['groups']:\n s=o.apply(s,g);out.append(s)\nprint(json.dumps(out,separators=(',',':')))";
+ const expected=JSON.parse(cp.execFileSync('python3',['-c',py],{input:JSON.stringify({S,groups}),encoding:'utf8',maxBuffer:8*MiB}));
+ const {s,h}=await make(S),proof=db.proofInfo(s,h),snapshot=db.snapshot(s),rev=db.revision(s);
+ const d=db.beginDraft(s,h),P=[],samples=[],meter=db.measureOperations();
+ let prev=db.draftInfo(d),v=null,bytes=2;
+ for(let i=0;i<groups.length;i++){
+  const group=groups[i],raw=JSON.stringify(group),t=performance.now();
+  const next=db.appendDraft(d,raw),ms=performance.now()-t;
+  bytes+=Buffer.byteLength(raw)-2+Number(i>0);
+  P.push(...group);
+  if(v)reject(()=>db.nodeInfo(v.view,v.root),'STALE_TRANSACTION');
+  v=db.beginView(s,h,d);
+  assert.deepEqual(JSON.parse(db.viewReadText(v.view,v.root)),expected[i]);
+  assert.equal(next.operations,4*(i+1));assert.equal(next.bytes,bytes);
+  assert.equal(db.revision(s),rev);
+  assert.ok(next.work>prev.work);
+  if([1,10,100,1000,2500].includes(i+1))samples.push({group:i+1,operations:next.operations,bytes:next.bytes,deltaWork:next.work-prev.work,work:next.work,norm:next.norm,reserved:next.reserved,ms});
+  prev=next;
+ }
+ const old=db.draftInfo(d);
+ reject(()=>db.appendDraft(d,'[{"op":"test","path":"/o/v","value":1}]'),'RESOURCE_LIMIT');
+ const after=db.draftInfo(d);
+ for(const k of ['operations','bytes','nodes','norm','reserved'])assert.equal(after[k],old[k]);
+ assert.deepEqual(JSON.parse(db.viewReadText(v.view,v.root)),expected.at(-1));
+ assert.deepEqual(db.takeDraft(d),P);reject(()=>db.nodeInfo(v.view,v.root),'STALE_TRANSACTION');
+ assert.deepEqual(meter(),{sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0});
+ assert.deepEqual(db.snapshot(s),snapshot);assert.deepEqual(db.proofInfo(s,h),proof);
+ stats.groups=groups.length;stats.operations=P.length;stats.samples=samples;
+ // Failed input consumes work but must never consume accepted Patch, state,
+ // or proof. After reaching the work cap a new lease starts with fresh work.
+ const rejected=db.beginDraft(s,h),view=db.beginView(s,h,rejected);
+ const invalid='"'+'x'.repeat(MiB)+'"';let failures=0,limit=false;
+ const start=db.draftInfo(rejected);
+ for(let i=0;i<32;i++){
+  const old=db.draftInfo(rejected);
+  try{db.appendDraft(rejected,invalid);assert.fail('invalid root Patch accepted');}
+  catch(e){assert.ok(['INVALID_PATCH','RESOURCE_LIMIT'].includes(e.code));if(e.code==='RESOURCE_LIMIT')limit=true;else failures++;}
+  const now=db.draftInfo(rejected);
+  assert.ok(now.work>=old.work&&now.work<=db.LIMITS.patchWork);
+  for(const k of ['operations','bytes','nodes','norm','reserved'])assert.equal(now[k],start[k]);
+  assert.deepEqual(JSON.parse(db.viewReadText(view.view,view.root)),S);
+  if(limit)break;
+ }
+ assert.ok(limit&&failures>0);
+ stats.failedInput={failures,work:db.draftInfo(rejected).work,limit:db.LIMITS.patchWork};
+ db.discardDraft(rejected);reject(()=>db.nodeInfo(view.view,view.root),'STALE_TRANSACTION');
+ const renewed=db.beginDraft(s,h);assert.equal(db.draftInfo(renewed).work,0);
+ db.appendDraft(renewed,'[{"op":"test","path":"/o/v","value":1}]');db.discardDraft(renewed);
+ assert.deepEqual(db.proofInfo(s,h),proof);assert.deepEqual(db.snapshot(s),snapshot);
+}
 (async()=>{
- const methods={draft,detail,search,nodes,history,'replay-limit':replayLimit,long,wide,'large-text':largeText};
+ const methods={draft,detail,search,nodes,history,'replay-limit':replayLimit,long,wide,'large-text':largeText,'mixed-long':mixedLong};
  assert.ok(methods[mode]);await methods[mode]();
  console.log('N60 RESOURCE PRODUCTION',JSON.stringify({...stats,ms:Math.round(performance.now()-started),maxRSSKiB:process.resourceUsage().maxRSS,heapUsed:process.memoryUsage().heapUsed}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

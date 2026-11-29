@@ -38,7 +38,7 @@ jobs:
         run: |
           for mode in bytes nodes codec; do node --max-old-space-size=512 tests/n3-resources.cjs "$mode"; done
           for mode in draft detail search nodes history replay-limit; do node --max-old-space-size=768 tests/editor60-resources.cjs "$mode"; done
-          for mode in long wide large-text; do node --expose-gc --max-old-space-size=1024 tests/editor60-resources.cjs "$mode"; done
+          for mode in long wide large-text mixed-long; do node --expose-gc --max-old-space-size=1024 tests/editor60-resources.cjs "$mode"; done
       - name: Synthetic 7200-row encrypted production replay
         run: node --max-old-space-size=512 tests/n3-cash.cjs
       - name: Exact money and approved synthetic data
