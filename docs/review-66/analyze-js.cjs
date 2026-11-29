@@ -18,7 +18,7 @@ function analyze(path,s,acorn,expectedSha){
  if(acorn.version!=='8.14.1')throw Error('Wrong parser version '+acorn.version);
  const blob=gitBlob(s);if(blob!==expectedSha)throw Error('Git blob mismatch '+path);
  if(/[\u2028\u2029]/.test(s))throw Error('Unsupported physical line separator '+path);
- const tokens=[],comments=[];const ast=acorn.parse(s,{ecmaVersion:'latest',sourceType:path.endsWith('.cjs')?'script':'module',locations:true,onToken:tokens,onComment:comments,allowHashBang:true});
+ const tokens=[],comments=[];const ast=acorn.parse(s,{ecmaVersion:'latest',sourceType:path.endsWith('.cjs')?'script':'module',locations:true,onToken:tokens,onComment:comments,allowHashBang:true,allowReturnOutsideFunction:path.endsWith('.cjs')});
  const lines=physical(s),len=s.length,byte=new Uint32Array(len+1);let pos=0,b=0;
  for(const ch of s){const n=ch.length,sz=utf8(ch).length;byte[pos]=b;if(n===2)byte[pos+1]=b;b+=sz;pos+=n;byte[pos]=b;}
  function lineAt(x){let lo=0,hi=lines.length;while(lo<hi){const mid=(lo+hi)>>1;if(lines[mid].next<=x)lo=mid+1;else hi=mid;}return Math.min(lo,Math.max(0,lines.length-1))+1;}
