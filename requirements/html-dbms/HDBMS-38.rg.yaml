@@ -31,3 +31,5 @@ relations:
     target: {kind: artifact, path: 'tests/browser_compact58.py'}
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/browser-core.js'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/compact-58-C1-status.md'}
