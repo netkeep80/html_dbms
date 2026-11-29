@@ -31,12 +31,13 @@ function renderEntry(){
  const {available}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(available){
   const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>{try{if(editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
+  button.onclick=()=>{try{if(busy||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
  }
 }
 async function open(h){
- clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
- const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
+ const compact=pendingCompact;clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
+ const c=context();if(compact){await compact.done;if(!current(c))return;}
+ let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
  head=h;update();syncUrl();renderEntry();notice('БД проверена и открыта.');
 }
@@ -239,12 +240,13 @@ async function compactCopy(){
  appendText(box,'h2','Компактифицировать и сохранить копию','compact-title');
  appendText(box,'p','По умолчанию IDH не публикуется. Публикация открывает доступ ко всей БД. Непубликация не отзывает доступ у прежних держателей того же IDH.');
  const priv=appendText(box,'button','Приватная копия','compact-private'),pub=appendText(box,'button','Опубликовать IDH в копии','compact-public'),no=appendText(box,'button','Отмена','compact-cancel');
- let candidate=null,blob=null,url=null,cancelled=false,delivering=false,resolveChoice,resolveConfirm;
- const control={abort:()=>{if(delivering)return;cancelled=true;box.remove();if(resolveChoice)resolveChoice(null);if(resolveConfirm)resolveConfirm(false);}};
+ let candidate=null,blob=null,url=null,cancelled=false,delivering=false,resolveChoice,resolveConfirm,settled;
+ const choice=new Promise(resolve=>{resolveChoice=resolve;});
+ const control={done:new Promise(resolve=>{settled=resolve;}),abort:()=>{if(delivering)return;cancelled=true;box.remove();resolveChoice(null);if(resolveConfirm)resolveConfirm(false);}};
  pendingCompact=control;
  const check=()=>{guard(ctx);if(cancelled||pendingCompact!==control)throw Object.assign(Error('Компактификация отменена'),{code:'STALE_TRANSACTION'});};
  try{
-  const choice=new Promise(resolve=>{resolveChoice=resolve;priv.onclick=()=>resolve(false);pub.onclick=()=>resolve(true);no.onclick=control.abort;});
+  priv.onclick=()=>resolveChoice(false);pub.onclick=()=>resolveChoice(true);no.onclick=control.abort;
   document.querySelector('main').insertBefore(box,$('status').nextSibling);priv.focus();
   const publish=await choice;if(publish===null)return;check();
   priv.remove();pub.remove();appendText(box,'p','Подготовка и проверка копии…','compact-progress');
@@ -264,19 +266,20 @@ async function compactCopy(){
   appendText(box,'p','Нормализованный экспорт текущего формата: '+(compactTemplateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
   appendText(box,'p','История не переносится в копию. Исходная БД и файл остаются неизменными. Старые anchors в копии не гарантируются. Размер может увеличиться; IDH может совпасть.');
   appendText(box,'p','Сохраните новый IDH отдельно. Непубликация не отзывает доступ: если IDH совпадает, прежние держатели IDH сохраняют доступ к копии.','compact-access');
-  const same=appendText(box,'p',i.head===i.sourceHead?'IDL/IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');
+  appendText(box,'p',i.head===i.sourceHead?'IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');
   const yes=appendText(box,'button','Скачать компактную копию','compact-confirm');yes.className='primary';
   const accepted=new Promise(resolve=>{resolveConfirm=resolve;yes.onclick=()=>resolve(true);});no.focus();
   if(!await accepted)return;check();db.finishCompact(candidate,blob.size);
   delivering=true;
   url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);
   try{a.click();}finally{a.remove();}
-  box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);
+  try{box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);}catch(e){console.error('Compact download initiated',e);}
   await new Promise(resolve=>setTimeout(resolve,2000));
  }finally{
-  if(url)URL.revokeObjectURL(url);
-  blob=null;box.remove();if(candidate)db.cancelCompact(candidate);
-  if(pendingCompact===control)pendingCompact=null;
+  try{if(url)URL.revokeObjectURL(url);}finally{
+   blob=null;box.remove();if(candidate)db.cancelCompact(candidate);
+   if(pendingCompact===control)pendingCompact=null;settled();
+  }
  }
 }
 

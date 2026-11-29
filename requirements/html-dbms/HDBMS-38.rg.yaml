@@ -19,3 +19,11 @@ relations:
     target: {kind: artifact, path: 'docs/compact-58-C0.md'}
   - predicates: [documents]
     target: {kind: artifact, path: 'docs/compact-58-acceptance.md'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/core.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/app.js'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/compact58.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/compact58-oracle.py'}

@@ -243,7 +243,7 @@ const stores=new WeakMap(),stages=new WeakMap();
 // открытия проверяют ticket до входа и после каждой асинхронной границы.
 let heavy=null,stageLease=null,compactLease=null;
 const compactions=new WeakMap();
-function compactIdle(){ensure(!compactLease,'STALE_TRANSACTION','Release compact candidate first');}
+function compactIdle(){ensure(!compactions.has(compactLease?.deref()),'STALE_TRANSACTION','Release compact candidate first');}
 async function exclusive(fn,check=()=>{},wait=false){
  while(heavy){ensure(wait,'STALE_TRANSACTION','Heavy operation in progress');await heavy;check();}
  compactIdle();check();let release;heavy=new Promise(resolve=>{release=resolve;});
@@ -964,7 +964,7 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
 
 /* #58: one source-bound candidate, no public materialized state or target handle. */
 function compactCurrent(candidate){
- const t=compactions.get(candidate);ensure(t&&compactLease===t,'STALE_TRANSACTION','Compact candidate closed');
+ const t=compactions.get(candidate);ensure(t&&compactLease?.deref()===candidate,'STALE_TRANSACTION','Compact candidate closed');
  t.check();return t;
 }
 async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
@@ -972,26 +972,25 @@ async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
   noStage();editorIdle();ensure(validHead(h),'INVALID_HEAD','Invalid IDH');
   ensure(typeof publish==='boolean','INVALID_RECORD','Publication choice');
   const p=currentProof(s,h),rev=revision(s),ticket=meta(s).openSeq||0,source=storeInfo(s);
-  const check=()=>{ticketCheck(s,rev,ticket);ensure(meta(s).proof===p,'STALE_TRANSACTION','Compact source proof changed');guard();};
+  const check=()=>{guard();ticketCheck(s,rev,ticket);ensure(meta(s).proof===p,'STALE_TRANSACTION','Compact source proof changed');};
   check();
   const b=p.size.bytes,n=p.size.nodes,base=proofReservation(p)+2*source.bytes+16*source.count;
   const scratch=2*b+32*RECORD.nodes+32*n+16*MAX_DEPTH;
   temporary(base,scratch);
-  const t={check,base,phase:'preparing'},candidate=handle(compactions,t);compactLease=t;
+  const t={check,base,phase:'preparing'},candidate=handle(compactions,t);compactLease=new WeakRef(candidate);
   let target,stage;
   try{
    const documents=Object.keys(p.S).length;
    target=newStore();
    const res=await prepareInternal(target,null,p.S,{publish},base+scratch,check);stage=res.stage;check();
    ensure(!res.occupied,'COMPACTION_MISMATCH','Fresh store occupied');
-   const staged=stages.get(stage);
-   temporary(base,proofReservation(staged.proof),2*res.storeBytes,16);
+   temporary(base,proofReservation(stages.get(stage).proof),2*res.storeBytes,16);
    commitInternal(target,stage);stage=null;
    const m=meta(target),dest=storeInfo(target),rt=2*dest.bytes+16;
    m.proof=null; // Release prepared state before independent replay.
    t.phase='verifying';
    const verified=await detached(target,res.head,{guard:check,extra:base+rt,compaction:true});check();
-   ensure(verified.report.status==='complete','COMPACTION_MISMATCH','Candidate verification: '+verified.report.status);
+   ensure(verified.report.status==='complete',verified.report.code||'COMPACTION_MISMATCH','Candidate verification: '+verified.report.status);
    ensure(verified.report.head===res.head&&verified.report.events===1&&verified.ids.size===1&&verified.ids.has(res.slot)&&dest.count===1&&dest.head===(publish?res.head:null),'COMPACTION_MISMATCH','Candidate ancestry/publication');
    const q=verified.proof,nn=q.size.nodes;
    temporary(base,rt,proofReservation(q),32*(n+nn),16*MAX_DEPTH);
@@ -1022,7 +1021,7 @@ function finishCompact(candidate,bytes){
 }
 function cancelCompact(candidate){
  const t=compactions.get(candidate);if(!t)return;
- compactions.delete(candidate);if(compactLease===t)compactLease=null;
+ compactions.delete(candidate);if(compactLease?.deref()===candidate)compactLease=null;
 }
 
 export {prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
