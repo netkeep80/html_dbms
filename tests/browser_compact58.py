@@ -76,6 +76,13 @@ def install_sc2_export_hooks(p):
         URL.revokeObjectURL=function(u){if(tracked.delete(u))s.revokes++;return revoke.call(this,u)};
         HTMLAnchorElement.prototype.click=function(){if(this.download.startsWith('html_dbms_5_compact'))s.dispatch++;return click.call(this)};
     }""")
+def sc2_unpublish(p):
+    # Publication controls are inside the initially hidden info panel.
+    toggle=p.locator('#info-toggle')
+    if not p.locator('#hide-head').is_visible():toggle.click()
+    expect(p.locator('#hide-head')).to_be_visible()
+    p.locator('#hide-head').click()
+    toggle.click()
 def sc2_counts(p):
     return p.evaluate("()=>Object.fromEntries(['exports','stringifies','xmlSerializations','blobs','dispatch','urls','revokes'].map(k=>[k,sc2[k]]))")
 def sc2_native(ctx,tmp):
@@ -86,7 +93,7 @@ def sc2_native(ctx,tmp):
         setup(p,(ROOT/'dist'/f'html_dbms.{kind}').as_uri())
         p.locator('#new-db').click();p.wait_for_function("document.getElementById('current-root').textContent.length===64")
         g=head(p);h=patch(p,[{'op':'add','path':'/doc','value':{'a':1}}])
-        p.locator('#hide-head').click()
+        sc2_unpublish(p)
         src=tmp/f'sc2-source-{kind}.{kind}';before=save(p,src);assert extract(before,kind)['head'] is None
         install_sc2_export_hooks(p)
         # Actual field input event after verification: call stale confirmation in
@@ -144,7 +151,7 @@ def sc2_rpc(ctx,tmp):
     setup(p,(ROOT/'dist'/'html_dbms.html').as_uri())
     entry={'type':'application/javascript','source':"""export async function main(db,mount){mount.textContent='SC2 ready';mount.dataset.api=Object.keys(db).sort().join(',');}"""}
     create_database(p,json.dumps({'entry':entry,'a':1}));close_editor(p);g=head(p)
-    p.locator('#hide-head').click();before=save(p,tmp/'sc2-rpc-source.html');assert extract(before,'html')['head'] is None
+    sc2_unpublish(p);before=save(p,tmp/'sc2-rpc-source.html');assert extract(before,'html')['head'] is None
     # Hold one genuine MessageEvent in the receiver's event boundary, rather
     # than simulate an old RPC with a new session's port.
     p.evaluate("""()=>{
