@@ -142,6 +142,7 @@
     "docs/review-66/js/tests__preview49.test-edges.json",
     "docs/review-66/js/tests__preview49.test-ownership.json",
     "docs/review-66/js/tests__preview49.test-summary.json",
+    "docs/review-66/measure-outside-scope.cjs",
     "docs/review-66/r0-call-api-error-map.json",
     "docs/review-66/r0-comment-summary.json",
     "docs/review-66/r0-comments.json",
