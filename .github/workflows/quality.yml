@@ -83,6 +83,15 @@ jobs:
         run: .venv/bin/python tests/browser_editor60_faults.py
       - name: Native editor history, resource and import boundaries
         run: .venv/bin/python tests/browser_editor60_boundaries.py
+      - name: Native compaction exact candidate, cancellation and privacy
+        run: HDBMS_COMPACT_EVIDENCE="$RUNNER_TEMP/compact58-native" .venv/bin/python tests/browser_compact58.py
+      - name: Preserve native compaction evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: compact58-native
+          path: ${{ runner.temp }}/compact58-native/
+          if-no-files-found: warn
       - name: Paired production BASE and HEAD editor resource measurements
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" HDBMS_EDITOR_BENCHMARK="$RUNNER_TEMP/editor60-benchmark" .venv/bin/python tests/browser_editor60_bench.py
       - name: Search chunk and synchronous page computation measurements

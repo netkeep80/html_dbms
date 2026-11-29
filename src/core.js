@@ -1021,7 +1021,7 @@ function finishCompact(candidate,bytes){
 }
 function cancelCompact(candidate){
  const t=compactions.get(candidate);if(!t)return;
- compactions.delete(candidate);if(compactLease?.deref()===candidate)compactLease=null;
+ compactions.delete(candidate);compactLease=null;
 }
 
 export {prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

@@ -31,7 +31,7 @@ function renderEntry(){
  const {available}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(available){
   const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>{try{if(busy||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
+  button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
  }
 }
 async function open(h){
@@ -230,7 +230,6 @@ function save(site=false){
 function abortCompact(){if(pendingCompact)pendingCompact.abort();}
 async function compactCopy(){
  needHead();
- if(pendingRpc)throw Error('RPC выполняется');
  if(editor.isOpen()&&!editor.close())return;
  if(frame){
   if(!confirm('Остановить приложение и отозвать его RPC-сессию?'))return;
@@ -278,7 +277,7 @@ async function compactCopy(){
  }finally{
   try{if(url)URL.revokeObjectURL(url);}finally{
    blob=null;box.remove();if(candidate)db.cancelCompact(candidate);
-   if(pendingCompact===control)pendingCompact=null;settled();
+   pendingCompact=null;settled();
   }
  }
 }
@@ -289,7 +288,7 @@ async function init(){
  exportTemplate=document.documentElement.cloneNode(true);
  compactTemplateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;
  templateBytes=Math.max(compactTemplateBytes,new Blob([exportDocument({},false)]).size-2);
- const walker=document.createTreeWalker(exportTemplate,NodeFilter.SHOW_ALL);while(walker.nextNode())compactTemplateNodes++;
+ compactTemplateNodes=1;const walker=document.createTreeWalker(exportTemplate,NodeFilter.SHOW_ALL);while(walker.nextNode())compactTemplateNodes++;
  checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
 function exportValue(pointer,c){
@@ -318,7 +317,7 @@ $('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);
 $('head').addEventListener('input',()=>{editor.reset();epoch++;if(store)db.invalidate(store);stopApp();});
 $('save').onclick=()=>run(save);
-$('compact').onclick=()=>run(compactCopy);
+$('compact').onclick=()=>{if(!pendingRpc)run(compactCopy);};
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
 $('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});

@@ -1,0 +1,170 @@
+"""C1 real native HTML/XML file and HTTPS, exact download and independent fault witnesses."""
+from functools import partial
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import hashlib,json,os,re,ssl,subprocess,time
+import xml.etree.ElementTree as ET
+from playwright.sync_api import sync_playwright,expect
+from browser_network import block_service_workers
+from browser_editor_helpers import create_database,close_editor,fill_patch,submit_patch,read_value,open_editor
+ROOT=Path(__file__).resolve().parents[1]
+def extract(raw,kind):
+    if kind=='xml':
+        node=ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]')
+        return json.loads(node.text)
+    m=re.search(rb'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)
+    assert m
+    return json.loads(m.group(1))
+def head(p):return p.locator('#current-root').text_content()
+def select(p,h):
+    p.locator('#head').evaluate('(e,h)=>{e.value=h;e.dispatchEvent(new Event("input",{bubbles:true}));}',h)
+    p.locator('#open-head').click();expect(p.locator('#current-root')).to_have_text(h)
+def save(p,path):
+    with p.expect_download() as d:p.locator('#save').click()
+    d.value.save_as(path);return path.read_bytes()
+def patch(p,ops):
+    fill_patch(p,json.dumps(ops,ensure_ascii=False));submit_patch(p)
+    expect(p.locator('#tx-preview')).to_be_visible()
+    h=p.locator('#tx-candidate').text_content().split(': ',1)[1]
+    p.locator('#tx-confirm').click();expect(p.locator('#current-root')).to_have_text(h)
+    close_editor(p);return h
+def choose(p,public=False):
+    p.locator('#compact').click();expect(p.locator('#compact-preview')).to_be_visible()
+    p.locator('#compact-public' if public else '#compact-private').click()
+    expect(p.locator('#compact-confirm')).to_be_visible(timeout=20000)
+def download(p,path,before,kind):
+    h=p.locator('#compact-head').text_content().split(': ',1)[1]
+    sizes=[int(x) for x in re.findall(r'-?\d+',p.locator('#compact-size').text_content())]
+    assert sizes[0]==len(before) and sizes[2]==sizes[1]-sizes[0],sizes
+    with p.expect_download() as d:p.locator('#compact-confirm').click()
+    d.value.save_as(path);raw=path.read_bytes();assert len(raw)==sizes[1],sizes
+    assert len(extract(raw,kind)['records'])==1
+    p.wait_for_timeout(2100)
+    return h,raw
+def cancel(p):
+    p.locator('#compact-cancel').click();expect(p.locator('#compact-preview')).to_have_count(0)
+def setup(p,url):
+    p.goto(url);p.wait_for_function('!!globalThis.HTML_DBMS && isSecureContext && !!crypto.subtle')
+    p.wait_for_function("document.getElementById('status').textContent.length>0")
+def install_hooks(p):
+    p.evaluate("""()=>{
+      const NativeBlob=Blob,make=URL.createObjectURL,revoke=URL.revokeObjectURL,s=crypto.subtle;
+      const state=window.c58={blobCount:0,urls:0,revokes:0,crypto:0,hold:false,wrong:false,failURL:false,failNotice:false};
+      window.Blob=function(...args){const b=new NativeBlob(...(state.wrong?[['wrong']]:args));state.last=b;state.blobCount++;return b;};
+      URL.createObjectURL=function(b){state.same=b===state.last;if(state.failURL)throw Error('test URL fault');state.urls++;return make.call(URL,b);};
+      URL.revokeObjectURL=function(u){state.revokes++;return revoke.call(URL,u);};
+      for(const name of ['digest','encrypt','decrypt']){const original=s[name];s[name]=async function(...args){state.crypto++;const out=await original.apply(this,args);if(name==='digest'&&state.hold){state.entered=true;await new Promise(r=>state.release=r);state.hold=false;}return out;};}
+      const status=document.getElementById('status'),desc=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
+      Object.defineProperty(status,'textContent',{configurable:true,get(){return desc.get.call(this)},set(v){if(state.failNotice&&String(v).startsWith('Загрузка компактной'))throw Error('test notice fault');desc.set.call(this,v);}});
+    }""")
+with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
+    tmp=Path(td)
+    subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',str(tmp/'key.pem'),'-out',str(tmp/'cert.pem')],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(ROOT/'dist')))
+    tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(tmp/'cert.pem',tmp/'key.pem');server.socket=tls.wrap_socket(server.socket,server_side=True)
+    Thread(target=server.serve_forever,daemon=True).start();origin='https://127.0.0.1:'+str(server.server_port)+'/'
+    browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+    ctx=browser.new_context(accept_downloads=True,ignore_https_errors=True,viewport={'width':1440,'height':900})
+    network=[];ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) and not r.url.startswith(origin) else None)
+    ctx.route('http**/*',lambda r:r.continue_() if r.request.url.startswith(origin) else r.abort());block_service_workers(ctx,network)
+    evidence=[]
+    try:
+        for transport in ['file','https']:
+            for kind in ['html','xml']:
+                p=ctx.new_page();p.on('dialog',lambda d:d.accept());errors=[];downloads=[]
+                p.on('pageerror',lambda e:errors.append(str(e)));p.on('download',lambda d:downloads.append(d))
+                url=(ROOT/'dist'/f'html_dbms.{kind}').as_uri() if transport=='file' else origin+f'html_dbms.{kind}'
+                setup(p,url);p.locator('#new-db').click();p.wait_for_function("document.getElementById('current-root').textContent.length===64")
+                g=head(p)
+                S={'text':'界😀','array':[1,True,None],'$refs':'user value','a/b':{'~':False,'__proto__':'safe'}}
+                h=patch(p,[{'op':'add','path':'/doc','value':S}])
+                before=save(p,tmp/f'before-{transport}.{kind}')
+                assert extract(before,kind)['head']==h and len(extract(before,kind)['records'])==2
+                # cancel before and after actual candidate verification
+                n=len(downloads);p.locator('#compact').click();cancel(p)
+                choose(p);assert len(downloads)==n;cancel(p);assert len(downloads)==n
+                # historical genesis, already known public IDH -> private copy
+                select(p,g);choose(p);assert p.locator('#compact-source').text_content().endswith(g)
+                assert p.locator('#compact-head').text_content().endswith(g)
+                assert 'не отзывает доступ' in p.locator('#compact-access').text_content()
+                old,raw=download(p,tmp/f'genesis-{transport}.{kind}',before,kind)
+                assert old==g and extract(raw,kind)['head'] is None
+                assert set(extract(raw,kind)['records'].items())<=set(extract(before,kind)['records'].items())
+                assert head(p)==g and save(p,tmp/f'unchanged-{transport}.{kind}')==before
+                # actual multi-event compact, publication explicit
+                select(p,h);choose(p,True);assert '2 → 1' in p.locator('#compact-count').text_content()
+                dest=tmp/f'compact-{transport}.{kind}';new,raw=download(p,dest,before,kind)
+                data=extract(raw,kind);assert data['head']==new and head(p)==h
+                assert save(p,tmp/f'after-{transport}.{kind}')==before
+                other=ctx.new_page();other.on('dialog',lambda d:d.accept())
+                other.goto(dest.as_uri());expect(other.locator('#current-root')).to_have_text(new)
+                assert other.locator('#entry-area iframe').count()==0 and read_value(other)=={'entry':None,'doc':S}
+                choose(other);assert other.locator('#compact-head').text_content().endswith(new)
+                samefile=tmp/f'idempotent-{transport}.{kind}'
+                _,same=download(other,samefile,raw,kind);assert extract(same,kind)['records']==data['records'] and extract(same,kind)['head'] is None
+                # private file requires explicit known IDH, then ordinary patch/reopen
+                other.goto(samefile.as_uri());expect(other.locator('#current-root')).to_have_text('Не открыта')
+                select(other,new);nexthead=patch(other,[{'op':'add','path':'/subsequent','value':True}])
+                saved=tmp/f'subsequent-{transport}.{kind}';after=save(other,saved);assert len(extract(after,kind)['records'])==2
+                other.goto(saved.as_uri()+'#head='+nexthead);expect(other.locator('#current-root')).to_have_text(nexthead)
+                assert read_value(other,'/subsequent') is True
+                open_editor(other,'history');assert other.locator('#ed-tree').is_visible();close_editor(other);other.close()
+                evidence.append({'transport':transport,'format':kind,'source':h,'head':new,'sourceBytes':len(before),'targetBytes':len(raw),'sha256':hashlib.sha256(raw).hexdigest()})
+                assert not errors,errors;p.close();print('C1 NATIVE PASS',transport,kind,flush=True)
+        # Separate native fault/counter witness: actual native crypto and Blob, no replacement codec.
+        p=ctx.new_page();decisions={'discard':True,'stop':True}
+        def dialog(d):
+            if 'Отбросить несохранённый' in d.message and not decisions['discard']:d.dismiss()
+            elif 'Остановить приложение' in d.message and not decisions['stop']:d.dismiss()
+            else:d.accept()
+        p.on('dialog',dialog);downloads=[];p.on('download',lambda d:downloads.append(d))
+        setup(p,(ROOT/'dist'/'html_dbms.html').as_uri())
+        entry={'type':'application/javascript','source':"export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{try{await db.patch([{op:'add',path:'/rpc',value:true}]);}catch(e){mount.textContent='cancelled'}}}"}
+        create_database(p,json.dumps({'entry':entry,'a':1}));close_editor(p);g=head(p)
+        fill_patch(p,'[{"op":"add","path":"/unsaved","value":42}]');p.locator('#ed-append').click()
+        expect(p.locator('#ed-apply')).to_be_enabled();decisions['discard']=False
+        p.locator('#compact').evaluate('e=>e.click()');expect(p.locator('#json-editor')).to_be_visible();assert p.locator('#compact-preview').count()==0
+        decisions['discard']=True;p.locator('#compact').evaluate('e=>e.click()');expect(p.locator('#compact-preview')).to_be_visible();cancel(p)
+        assert read_value(p)=={'entry':entry,'a':1}
+        p.locator('#launch-entry').click();frame=p.frame_locator('#entry-area iframe');expect(frame.locator('#app')).to_have_text('ready')
+        frame.locator('#app').click();expect(p.locator('#tx-preview')).to_be_visible()
+        p.locator('#compact').evaluate('e=>e.click()');assert p.locator('#compact-preview').count()==0
+        p.locator('#tx-cancel').click();expect(frame.locator('#app')).to_have_text('cancelled')
+        decisions['stop']=False;p.locator('#compact').click();assert p.locator('#entry-area iframe').count()==1
+        decisions['stop']=True;p.locator('#compact').click();expect(p.locator('#compact-preview')).to_be_visible()
+        assert p.locator('#entry-area iframe').count()==0
+        p.locator('#launch-entry').evaluate('e=>e.click()');assert p.locator('#entry-area iframe').count()==0;cancel(p)
+        install_hooks(p)
+        # cancellation during native await; retry must succeed
+        p.evaluate('c58.hold=true');p.locator('#compact').click();p.locator('#compact-private').click();p.wait_for_function('c58.entered')
+        cancel(p);p.evaluate('c58.release()');p.wait_for_function("document.getElementById('status').textContent.includes('STALE_TRANSACTION')")
+        assert not downloads
+        # superseding open while waiting for confirmation
+        choose(p);p.locator('#open-head').click();expect(p.locator('#current-root')).to_have_text(g);assert p.locator('#compact-preview').count()==0
+        # actual Blob size and URL failures
+        p.evaluate('c58.wrong=true');p.locator('#compact').click();p.locator('#compact-private').click()
+        p.wait_for_function("document.getElementById('status').textContent.includes('COMPACTION_MISMATCH')");p.evaluate('c58.wrong=false');assert not downloads
+        choose(p);p.evaluate('c58.failURL=true');p.locator('#compact-confirm').click()
+        p.wait_for_function("document.getElementById('status').textContent.includes('test URL fault')");p.evaluate('c58.failURL=false');assert not downloads
+        # exact same Blob, zero additional cryptography or construction after confirm; revoke once
+        choose(p);counts=p.evaluate('({crypto:c58.crypto,blob:c58.blobCount,urls:c58.urls,revokes:c58.revokes})')
+        p.evaluate('c58.failNotice=true')
+        with p.expect_download() as d:p.locator('#compact-confirm').click()
+        d.value.save_as(tmp/'fault-success.html')
+        p.locator('#open-head').click();p.locator('#head').evaluate('(e)=>{e.dispatchEvent(new Event("input",{bubbles:true}));}')
+        p.wait_for_function('n=>c58.revokes===n+1',arg=counts['revokes'])
+        # No replay of compact candidate after confirm; superseding open was invalidated before its replay.
+        actual=p.evaluate('({crypto:c58.crypto,blob:c58.blobCount,urls:c58.urls,revokes:c58.revokes,same:c58.same})')
+        assert actual=={**counts,'urls':counts['urls']+1,'revokes':counts['revokes']+1,'same':True},(counts,actual)
+        assert len(downloads)==1
+        select(p,g);assert read_value(p)=={'entry':entry,'a':1}
+        p.close();print('C1 NATIVE FAULT/IDENTITY PASS',flush=True)
+        assert not network,network
+        out=os.environ.get('HDBMS_COMPACT_EVIDENCE')
+        if out:
+            dest=Path(out);dest.mkdir(parents=True,exist_ok=True)
+            (dest/'native.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),'utf8')
+            for p in tmp.glob('compact-*.*'):(dest/p.name).write_bytes(p.read_bytes())
+    finally:ctx.close();browser.close();server.shutdown()
