@@ -142,7 +142,19 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 page.locator('#head').fill(h);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(h)
                 # Independent native action witnesses: cancellation, import/export,
                 # navigation, collision, text edit and dirty mode switch.
-                open_editor(page);draft(page)
+                # Navigate actual rows, document shortcuts and breadcrumb stack.
+                open_editor(page)
+                docs=page.locator('#ed-documents');tree=page.locator('#ed-tree')
+                docs.get_by_role('button',name=re.compile(r'^"doc" · object')).click()
+                tree.locator('.ed-row').filter(has_text='"array"').get_by_role('button',name='▸').click()
+                tree.get_by_role('button',name=re.compile(r'^"0" · number')).click()
+                assert exact_value(page)==2
+                tree.get_by_role('button',name=re.compile(r'^↳ "doc"')).click()
+                expect(tree.get_by_role('button',name=re.compile(r'^"array" · array'))).to_be_visible()
+                tree.get_by_role('button',name='К корню').click()
+                expect(tree.get_by_role('button',name=re.compile(r'^"entry" · null'))).to_be_visible()
+                docs.get_by_role('button',name='Вся БД').click()
+                draft(page)
                 selected(page,'/doc')
                 props=page.locator('#ed-properties')
                 btn=lambda name:props.get_by_role('button',name=name,exact=True)
@@ -170,9 +182,29 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 selected(page,'/doc/a~1b');assert exact_value(page)=='changed😀'
                 selected(page,'/doc');page.locator('#ed-exact').click();btn('К свойствам').click()
                 expect(page.locator('#ed-exact')).to_be_visible()
+                # Append to actual array using the array-specific UI, then verify
+                # text-editor refusal when unappended Patch text would be lost.
+                selected(page,'/doc/array');prompts.extend(['4','-']);btn('Добавить').click()
+                selected(page,'/doc/array');assert exact_value(page)==[2,3,1,4]
+                selected(page,'/doc/a~1b');page.locator('#patch-text').fill('[{"op":"test","path":"/entry","value":null}]')
+                choices['refuse']='Отбросить не добавленный'
+                page.locator('#ed-edit-value').click();choices['refuse']=None
+                expect(page.locator('#ed-value-text')).to_have_count(0)
+                assert page.locator('#patch-text').evaluate('e=>e.value')!=''
+                page.locator('#ed-edit-value').click();expect(page.locator('#ed-value-text')).to_be_visible()
+                btn('Отмена изменения').click()
+                selected(page,'/doc/a~1b')
+                # Exact pointer fallback when clipboard write is denied by host.
+                page.evaluate("""()=>{const c=navigator.clipboard;window.n60Clip=c.writeText;c.writeText=async()=>{throw Error('denied')};}""")
+                prompts.append(None)
+                btn('Копировать путь').click()
+                page.evaluate("()=>{navigator.clipboard.writeText=window.n60Clip;delete window.n60Clip;}")
                 # Invalid UTF-8 and valid strict import through the real input.
                 input_json(page,'bad.json',b'\xff')
                 expect(page.locator('#ed-message')).to_contain_text('encoded')
+                page.locator('#json-file').evaluate("""e=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(8388609)],'oversized.json'));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""")
+                expect(page.locator('#ed-message')).to_contain_text('RESOURCE_LIMIT')
+                prompts.append(None);input_json(page,'cancelled.json',b'{}')
                 prompts.append('imported')
                 input_json(page,'imported.json',b'{"n":1}')
                 selected(page,'/imported');assert exact_value(page)=={'n':1}
@@ -193,10 +225,33 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 assert json.loads(dest.read_text('utf8'))==expected['doc']
                 expect(page.locator('#json-editor')).to_be_hidden()
                 assert page.locator('#current-root').text_content()==h
+                # Publication controls stay ordinary trusted operations, never
+                # applying draft P. Exercise both refusal and accepted metadata changes.
+                page.locator('#info-toggle').click()
+                choices['refuse']='Снять публикацию'
+                page.locator('#hide-head').click();choices['refuse']=None
+                page.locator('#hide-head').click()
+                expect(page.locator('#store-summary')).to_contain_text('не опубликована')
+                choices['refuse']='Опубликовать IDH'
+                page.locator('#publish').click();choices['refuse']=None
+                expect(page.locator('#store-summary')).to_contain_text('не опубликована')
+                page.locator('#publish').click()
+                expect(page.locator('#store-summary')).not_to_contain_text('не опубликована')
+                page.locator('#publish').click()
+                assert page.locator('#current-root').text_content()==h
+                page.locator('#info-toggle').click()
                 # Entry launch and explicit revocation on editor open.
                 append_raw(page,[{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':'export function main(db,mount){mount.textContent="N60_APP_READY"}'}}])
                 page.locator('#ed-apply').click();h=commit(page);close_editor(page)
                 assert page.locator('iframe').count()==0
+                choices['refuse']='Запустить JavaScript'
+                page.locator('#launch-entry').click();choices['refuse']=None
+                assert page.locator('iframe').count()==0
+                open_editor(page)
+                # A stale/inert launch DOM callback must not bypass editor isolation.
+                page.locator('#launch-entry').evaluate('e=>e.click()')
+                assert page.locator('iframe').count()==0
+                close_editor(page)
                 page.locator('#launch-entry').click()
                 page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
                 for _ in range(200):
