@@ -1,0 +1,60 @@
+{
+  "base": "5c624bb45e9affacf70ccc9edc0163af0898776f",
+  "tree": "94a53c16d73ef8e02e34121a65805ec85ca08560",
+  "method": "Physical lines: CRLF/LF/CR; no terminal phantom. Nonblank not SLOC. Returned blob ID and UTF-8 byte length match tree.",
+  "files": [
+    {
+      "path": "tests/preview49-bench.cjs",
+      "mode": "100644",
+      "sha": "7708402bc4c5add8a7512cd5472aa59fe30b9ba1",
+      "size": 3316,
+      "category": "tests/oracles",
+      "utf8Bytes": 3316,
+      "loc": 29,
+      "blank": 0,
+      "nonblank": 29,
+      "sloc": null,
+      "commentLines": null
+    },
+    {
+      "path": "tests/preview49.test.cjs",
+      "mode": "100644",
+      "sha": "68e4fec5ea4a68cb1980227ec5d6d9df368da830",
+      "size": 11941,
+      "category": "tests/oracles",
+      "utf8Bytes": 11941,
+      "loc": 149,
+      "blank": 0,
+      "nonblank": 149,
+      "sloc": null,
+      "commentLines": null
+    },
+    {
+      "path": "tests/sanitize_cash_fixture.py",
+      "mode": "100644",
+      "sha": "1f414d53b51c51cb1393ed47722ac63a933d4965",
+      "size": 7220,
+      "category": "tests/oracles",
+      "utf8Bytes": 7220,
+      "loc": 97,
+      "blank": 0,
+      "nonblank": 97,
+      "sloc": null,
+      "commentLines": null
+    },
+    {
+      "path": "tools/ci-browser.sh",
+      "mode": "100644",
+      "sha": "beff4c5eb85af3abd20edeca84b7322c5801072f",
+      "size": 2747,
+      "category": "CI/infrastructure",
+      "utf8Bytes": 2747,
+      "loc": 60,
+      "blank": 3,
+      "nonblank": 57,
+      "sloc": null,
+      "commentLines": null
+    }
+  ],
+  "errors": []
+}
