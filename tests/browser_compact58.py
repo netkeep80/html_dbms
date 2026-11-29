@@ -71,7 +71,7 @@ def install_sc2_export_hooks(p):
         Node.prototype.cloneNode=function(...a){if(this.nodeType===1&&this.localName==='html'&&this.querySelector('#db-store'))s.exports++;return clone.apply(this,a)};
         // envelopeBytes() serializes empty records only for fixed envelope sizing.
         // Distinguish that constant-size calculation from export of physical slots.
-        JSON.stringify=function(v,...a){s.allStringifies++;if(v&&v.format==='HTML_DBMS/5'&&v.records){if(Object.keys(v.records).length)s.stringifies++;else s.envelopeSizes++;}return stringify.call(this,v,...a)};
+        JSON.stringify=function(v,...a){s.allStringifies++;if(s.coverageTrace)s.coverageTrace.push({stack:new Error().stack,inSink:globalThis.__hdbmsCoverageControl?.status().inSink===true});if(v&&v.format==='HTML_DBMS/5'&&v.records){if(Object.keys(v.records).length)s.stringifies++;else s.envelopeSizes++;}return stringify.call(this,v,...a)};
         XMLSerializer.prototype.serializeToString=function(...a){s.xmlSerializations++;if(s.failXML)throw Error('SC2 injected XMLSerializer failure');return serialize.apply(this,a)};
         window.Blob=function(...a){s.blobs++;const b=new NativeBlob(...a);s.last=b;return b};
         URL.createObjectURL=function(b){const u=url.call(this,b);tracked.add(u);s.urls++;s.same=b===s.prepared;return u};
@@ -87,6 +87,31 @@ def sc2_unpublish(p):
     toggle.click()
 def sc2_counts(p):
     return p.evaluate("()=>Object.fromEntries(['exports','stringifies','envelopeSizes','allStringifies','xmlSerializations','blobs','dispatch','urls','revokes'].map(k=>[k,sc2[k]]))")
+def sc2_isolate_coverage(p):
+    """SC2-A04: prove the observer's own interference, then pause only its
+    transport in the same document. No production stringify is filtered."""
+    if not os.environ.get('HDBMS_COVERAGE_BROWSER'):
+        assert not p.evaluate("!!globalThis.__hdbmsCoverageControl")
+        return None
+    start=p.evaluate("""()=>{const c=globalThis.__hdbmsCoverageControl;
+        if(!c||!Object.keys(globalThis.__coverage__||{}).length)throw Error('Missing actual coverage collector');
+        sc2.coverageTrace=[];return c.status()}""")
+    assert not start['paused']
+    p.wait_for_function("n=>__hdbmsCoverageControl.status().sent>=n+3",arg=start['sent'])
+    probe=p.evaluate("""()=>{const paused=__hdbmsCoverageControl.pause(),trace=sc2.coverageTrace;
+        sc2.coverageTrace=null;return {paused,trace}}""")
+    probe['start']=start
+    trace=probe['trace']
+    assert len(trace)==probe['paused']['sent']-start['sent']>=3,probe
+    assert all(x['inSink'] and 'at flush (' in x['stack'] for x in trace),trace
+    # With an unchanged, fully prepared candidate, idle paused transport must
+    # produce no extra calls. All stringify calls are still counted normally.
+    before=sc2_counts(p);p.wait_for_timeout(350)
+    assert sc2_counts(p)==before
+    assert p.evaluate("__hdbmsCoverageControl.status().sent")==probe['paused']['sent']
+    print('SC2-A04 COVERAGE TRANSPORT ORIGIN',json.dumps(probe),flush=True)
+    return probe
+
 def sc2_native(ctx,tmp):
     results=[]
     for kind in ('html','xml'):
@@ -127,16 +152,35 @@ def sc2_native(ctx,tmp):
         assert counts['envelopeSizes']>prior['envelopeSizes']
         assert counts['allStringifies']>prior['allStringifies']
         assert counts=={**prior,'exports':prior['exports']+1,'stringifies':prior['stringifies']+1,'envelopeSizes':counts['envelopeSizes'],'allStringifies':counts['allStringifies'],'xmlSerializations':prior['xmlSerializations']+int(kind=='xml'),'blobs':prior['blobs']+1},(prior,counts)
-        p.evaluate('sc2.prepared=sc2.last')
-        # Two confirm clicks in one task, then another stale callback after removal.
-        with p.expect_download() as d:
-            p.evaluate("""()=>{const yes=window.sc2Yes=document.getElementById('compact-confirm');yes.click();yes.click()}""")
-        dest=tmp/f'sc2-double-{kind}.{kind}';d.value.save_as(dest)
-        expect(p.locator('#compact-preview')).to_have_count(0);p.evaluate('sc2Yes.click()')
-        p.wait_for_function('n=>sc2.revokes===n+1',arg=counts['revokes'])
-        actual=sc2_counts(p);expected={**counts,'dispatch':counts['dispatch']+1,'urls':counts['urls']+1,'revokes':counts['revokes']+1}
-        assert actual==expected,(counts,actual)
-        assert p.evaluate('sc2.same') is True and len(downloads)==1
+        # The native path has no collector or pause. In structural coverage
+        # only, the collector's cumulative transport is quiescent from the
+        # baseline through final revoke. The strict vector is identical.
+        probe=sc2_isolate_coverage(p)
+        counts=sc2_counts(p)
+        try:
+            p.evaluate('sc2.prepared=sc2.last')
+            # Two confirm clicks in one task, then another stale callback after removal.
+            with p.expect_download() as d:
+                p.evaluate("""()=>{const yes=window.sc2Yes=document.getElementById('compact-confirm');yes.click();yes.click()}""")
+            dest=tmp/f'sc2-double-{kind}.{kind}';d.value.save_as(dest)
+            expect(p.locator('#compact-preview')).to_have_count(0);p.evaluate('sc2Yes.click()')
+            p.wait_for_function('n=>sc2.revokes===n+1',arg=counts['revokes'])
+            actual=sc2_counts(p);expected={**counts,'dispatch':counts['dispatch']+1,'urls':counts['urls']+1,'revokes':counts['revokes']+1}
+            assert actual==expected,(counts,actual)
+            assert p.evaluate('sc2.same') is True and len(downloads)==1
+            if probe is not None:
+                probe['afterConfirm']=p.evaluate("__hdbmsCoverageControl.status()")
+                assert probe['afterConfirm']['paused'] and probe['afterConfirm']['sent']==probe['paused']['sent'],probe
+                probe['beforeCounters']=counts;probe['afterCounters']=actual
+        finally:
+            if probe is not None:p.evaluate("__hdbmsCoverageControl.resume()")
+        if probe is not None:
+            p.wait_for_function("n=>__hdbmsCoverageControl.status().sent>n",arg=probe['paused']['sent'])
+            probe['resumed']=p.evaluate("__hdbmsCoverageControl.status()")
+            assert not probe['resumed']['paused']
+            target=Path(os.environ['HDBMS_COVERAGE_BROWSER'])/f'sc2-a04-{kind}.json'
+            target.write_text(json.dumps(probe,ensure_ascii=False,indent=2),'utf8')
+            print('SC2-A04 COVERAGE TRANSPORT ISOLATION PASS',kind,json.dumps(probe),flush=True)
         assert extract(dest.read_bytes(),kind)['head'] is None
         assert save(p,tmp/f'sc2-final-source-{kind}.{kind}')==before
         results.append({'format':kind,'fieldCancellation':True,'hashCancellation':True,'xmlFault':kind=='xml','beforeConfirm':counts,'afterConfirm':actual,'sameBlob':True,'downloads':len(downloads),'sourceSha256':hashlib.sha256(before).hexdigest(),'outputSha256':hashlib.sha256(dest.read_bytes()).hexdigest()})

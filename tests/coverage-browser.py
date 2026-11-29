@@ -32,10 +32,21 @@ original_goto=Page.goto
 def new_context(self,*args,**kwargs):
     c=original_context(self,*args,**kwargs)
     c.expose_binding('__hdbmsCoverageSink',lambda source,sample:merge(sample))
-    c.add_init_script("""(()=>{let pending=false;const snapshot="""+JS+""";function flush(){
-        if(pending)return;const data=snapshot();if(!Object.keys(data).length)return;
-        pending=true;globalThis.__hdbmsCoverageSink(data).catch(()=>{}).finally(()=>{pending=false;});
-    }setInterval(flush,100);addEventListener('pagehide',()=>{queueMicrotask(flush);},{capture:true});})()""")
+    c.add_init_script("""(()=>{let pending=false,paused=false,inSink=false,sent=0;const snapshot="""+JS+""";
+    function flush(force=false){
+        if((paused&&!force)||pending)return;const data=snapshot();if(!Object.keys(data).length)return;
+        pending=true;sent++;inSink=true;
+        try{globalThis.__hdbmsCoverageSink(data).catch(()=>{}).finally(()=>{pending=false;});}
+        finally{inSink=false;}
+    }
+    const status=()=>({paused,pending,inSink,sent});
+    // Test-only transport quiescence. Istanbul counters continue accumulating.
+    // Resume sends a cumulative snapshot; pagehide and Python capture remain intact.
+    Object.defineProperty(globalThis,'__hdbmsCoverageControl',{value:Object.freeze({
+        status,pause(){if(paused)throw Error('Coverage transport already paused');paused=true;return status();},
+        resume(){if(!paused)throw Error('Coverage transport not paused');paused=false;flush();return status();}
+    })});
+    setInterval(()=>flush(),100);addEventListener('pagehide',()=>{queueMicrotask(()=>flush(true));},{capture:true});})()""")
     return c
 def close_context(self,*args,**kwargs):
     for page in self.pages:capture(page)
