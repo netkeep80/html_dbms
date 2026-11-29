@@ -22,3 +22,5 @@ relations:
     target: {kind: artifact, path: 'docs/SRS.md'}
   - predicates: [documents]
     target: {kind: artifact, path: 'examples/cash/README.md'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60.py'}

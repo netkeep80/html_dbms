@@ -28,3 +28,7 @@ relations:
     target: {kind: artifact, path: 'tests/coverage-gate.test.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/editor60.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor_helpers.py'}

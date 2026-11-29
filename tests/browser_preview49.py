@@ -4,11 +4,13 @@ from playwright.sync_api import sync_playwright, expect
 from tempfile import TemporaryDirectory
 import json, re, os, hashlib
 from browser_network import block_service_workers
+from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,import_draft,apply_import,set_head_during_preview
 
 ROOT=Path(__file__).resolve().parents[1]
 
 def value(page, field):
-    return json.loads(page.locator(field).text_content())
+    assert field=='#value'
+    return read_value(page)
 
 def head(page):
     return page.locator('#head').evaluate('e=>e.value')
@@ -17,14 +19,15 @@ def wait_head(page, h):
     expect(page.locator('#current-root')).to_have_text(h)
 
 def prepare(page, ops):
-    page.locator('#patch-text').fill(json.dumps(ops, ensure_ascii=False))
-    page.locator('#apply-patch').click()
+    fill_patch(page,json.dumps(ops, ensure_ascii=False))
+    submit_patch(page)
     expect(page.locator('#tx-preview')).to_be_visible()
 
 def confirm_preview(page):
     h=page.locator('#tx-candidate').text_content().split(': ',1)[1]
     page.locator('#tx-confirm').click()
     expect(page.locator('#tx-preview')).to_have_count(0)
+    close_editor(page)
     return h
 
 def stage_field(page, field, expected):
@@ -50,8 +53,10 @@ def expect_cancel(page, old, message):
     expect(page.locator('#tx-preview')).to_have_count(0)
     expect(page.locator('#status')).to_contain_text(message)
     assert head(page)==old
+    close_editor(page)
 
 def open_at(page,h):
+    close_editor(page)
     page.locator('#head').fill(h)
     page.locator('#open-head').click()
     wait_head(page,h)
@@ -88,7 +93,7 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
         page.wait_for_function('!!globalThis.HTML_DBMS')
         initial={'a':[1,2,3],'x':{'~':5,'a/b':4,'':None},'entry':None}
-        page.locator('#patch-text').fill(json.dumps(initial));page.locator('#new-db').click()
+        create_database(page,json.dumps(initial))
         page.wait_for_function("document.getElementById('current-root').textContent.length===64")
         g=head(page)
         ops=[{'op':'test','path':'/x/','value':None},{'op':'add','path':'/a/1','value':8},{'op':'replace','path':'/a/2','value':9},{'op':'move','from':'/a/0','path':'/a/2'},{'op':'copy','from':'/x/a~1b','path':'/x/~0'},{'op':'remove','path':'/a/1'}]
@@ -118,11 +123,10 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         page.evaluate("window.oldCancel();delete window.oldCancel")
         expect(page.locator('#tx-preview')).to_be_visible()
         # Editing the source textarea after staging cannot alter the encrypted candidate.
-        page.locator('#patch-text').fill('[{"op":"add","path":"/FORGED","value":true}]')
+        page.locator('#patch-text').evaluate('e=>{e.value=\'[{"op":"add","path":"/FORGED","value":true}]\'}')
         h=confirm_preview(page);wait_head(page,h)
         assert value(page,'#value')['a']==[8,1,3] and 'FORGED' not in value(page,'#value')
-        page.locator('#debug-toggle').click();expect(page.locator('#debug-raw')).to_contain_text('dictionaryPatch')
-        debug=value(page,'#debug-raw');assert debug['records'][-1]['payload']==ops
+        debug=debug_value(page);assert 'dictionaryPatch' in debug and debug['payload']==ops
         # Exact Unicode pages, no executable HTML; next/previous and explicit truncation.
         big='x'*4093+'😀'+'<img src="https://invalid.test/">\\\n'*500
         prepare(page,[{'op':'add','path':'/x/__proto__','value':big}])
@@ -170,8 +174,8 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         for target,action in [('tx-source','initial'),('tx-op','operation'),('tx-new-0','next'),('tx-new-0','prev')]:
             if action=='initial':
                 inject_text_fault(page,target)
-                page.locator('#patch-text').fill('[{"op":"add","path":"/fault","value":1}]')
-                page.locator('#apply-patch').click()
+                fill_patch(page,'[{"op":"add","path":"/fault","value":1}]')
+                submit_patch(page)
             elif action=='operation':
                 prepare(page,[{'op':'add','path':'/fault','value':1},{'op':'remove','path':'/fault'}])
                 inject_text_fault(page,target);page.locator('#tx-next').click()
@@ -190,7 +194,7 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         assert 'stale' not in value(page,'#value')
         # Head switch closes preview, cancels lease, prevents obsolete confirmation.
         prepare(page,[{'op':'add','path':'/obsolete','value':True}])
-        page.locator('#head').fill(g);expect(page.locator('#tx-preview')).to_have_count(0)
+        set_head_during_preview(page,g);expect(page.locator('#tx-preview')).to_have_count(0)
         page.locator('#open-head').click();wait_head(page,g)
         prepare(page,[{'op':'add','path':'/new','value':True}]);expect(page.locator('#tx-occupied')).to_contain_text('ЗАНЯТ')
         n=len(prompts);confirm_preview(page);expect(page.locator('#status')).to_contain_text('Перезапись отменена')
@@ -220,7 +224,9 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         assert value(page,'#value')['rpc']==1234 and 'forged' not in value(page,'#value')
         # JSON import uses the same preview, including escaping and replacement.
         for imported in [{'n':1},{'n':2}]:
+            import_draft(page)
             page.locator('#json-file').evaluate("""(e,raw)=>{const dt=new DataTransfer();dt.items.add(new File([raw],'doc.json',{type:'application/json'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",json.dumps(imported))
+            apply_import(page)
             expect(page.locator('#tx-preview')).to_be_visible();stage_field(page,'#tx-path','/импорт~1~0');stage_field(page,'#tx-new-0',imported)
             if imported['n']==2:stage_field(page,'#tx-old-0',{'n':1})
             h4=confirm_preview(page);wait_head(page,h4)
@@ -228,7 +234,9 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         assert value(page,'#value')['импорт/~']=={'n':2}
         # Import of entry goes through the same stage and revokes the old iframe.
         import_name[0]='entry'
+        import_draft(page)
         page.locator('#json-file').evaluate("""e=>{const dt=new DataTransfer();dt.items.add(new File(['null'],'entry.json',{type:'application/json'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""")
+        apply_import(page)
         expect(page.locator('#tx-preview')).to_be_visible()
         stage_field(page,'#tx-path','/entry');h4=confirm_preview(page);wait_head(page,h4)
         expect(page.locator('#entry-area iframe')).to_have_count(0)

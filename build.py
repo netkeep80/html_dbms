@@ -53,6 +53,7 @@ def compile_sources():
     core = "(function(){\n'use strict';\n" + body + surface + "\n})();"
     sandbox = replace_once(read('sandbox.html'), '/* SANDBOX_JS */', read('sandbox.js').rstrip('\n'))
     app = replace_once(read('app.js'), "'/* SANDBOX_DOCUMENT */'", literal(sandbox))
+    app = replace_once(app, '/* JSON_EDITOR */', read('json-editor.js').rstrip('\n'))
     architecture = read('architecture.txt') + '\nЛИЦЕНЗИЯ (оригинал):\n' + (ROOT / 'LICENSE').read_text(encoding='utf-8')
     if '--' in architecture or architecture.endswith('-'):
         raise ValueError('Invalid architectural XML comment')

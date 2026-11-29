@@ -7,14 +7,15 @@ const git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8',stdio:
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 const source='function f(a,b){let x=0;\nif(a)x++;\nif(b)x+=2;\nreturn x;}\nfor(const args of cases)f(...args);\n';
 function commit(msg){git('add','.');git('commit','-m',msg);return git('rev-parse','HEAD');}
-function maps(dir,ref,cases,{missing=false,wrongHash=false}={}){
+function maps(dir,ref,cases,{missing=false,wrongHash=false,missingEditor=false,missingEditorMap=false}={}){
  fs.mkdirSync(dir,{recursive:true});const meta={ref,files:{}},samples={};
- for(const file of files){
+ for(const file of [...files,'src/json-editor.js']){
+  if(file==='src/json-editor.js'&&(missingEditorMap||cp.spawnSync('git',['cat-file','-e',ref+':'+file],{cwd:root,stdio:'ignore'}).status!==0))continue;
   const s=git('show',ref+':'+file)+'\n',i=createInstrumenter({coverageGlobalScope:'globalThis',coverageGlobalScopeFunc:false});
   const code=i.instrumentSync(s,file),box={cases};vm.runInNewContext(code,box);
   const sample=JSON.parse(JSON.stringify(box.__coverage__[file])),coverage=JSON.parse(JSON.stringify(i.lastFileCoverage()));coverage.hash=sample.hash;
   meta.files[file]={sha256:wrongHash&&file===files[0]?'0'.repeat(64):sha(s),coverage,lines:s.split('\n').length};
-  if(!missing||file!==files[0])samples[file]=sample;
+  if((!missing||file!==files[0])&&(!missingEditor||file!=='src/json-editor.js'))samples[file]=sample;
  }
  fs.writeFileSync(path.join(dir,'meta.json'),JSON.stringify(meta));fs.writeFileSync(path.join(dir,'node-1.json'),JSON.stringify(samples));
 }
@@ -25,7 +26,7 @@ function run(base,head,oldCases,newCases,options={}){
   maps(path.join(d,'base'),base,oldCases);maps(path.join(d,'head'),head,newCases,options);
   const output=path.join(d,'report.json'),r=cp.spawnSync(process.execPath,[options.tool||tool,'report',path.join(d,'base'),path.join(d,'head'),output],{cwd:root,encoding:'utf8'});
   assert.equal(r.status,options.pass?0:1,'case '+(++caseId)+'\n'+r.stdout+'\n'+r.stderr);
-  if(options.wrongHash){assert.match(r.stderr,/AssertionError/);return;}
+  if(options.wrongHash||options.missingEditorMap){assert.match(r.stderr,/AssertionError/);return;}
   const report=JSON.parse(fs.readFileSync(output,'utf8'));assert.equal(report.pass,!!options.pass);return report;
  }finally{fs.rmSync(d,{recursive:true,force:true});}
 }
@@ -91,6 +92,19 @@ try{
   for(const file of files)fs.writeFileSync(path.join(root,file),'// added\n'+source);
   commit('restore shifted fixture');
  }finally{fs.rmSync(oldTool,{force:true});}
+ const oldEditor=git('rev-parse','HEAD');
+ fs.writeFileSync(path.join(root,'src/json-editor.js'),source);
+ const addedEditor=commit('new measured editor'),all=[[true,true],[false,false]];
+ r=run(oldEditor,addedEditor,all,all,{pass:true});
+ assert.equal(r.modules['src/json-editor.js'].samples.base,null);
+ for(const m of Object.values(r.modules['src/json-editor.js'].metrics)){assert.equal(m.base.total,0);assert.equal(m.head.total,m.changed.total);assert.equal(m.changed.covered,m.changed.total);}
+ r=run(oldEditor,addedEditor,all,[[true,true]]);
+ assert.ok(r.modules['src/json-editor.js'].uncoveredChanged.some(x=>x.kind==='branches'));
+ r=run(oldEditor,addedEditor,all,all,{missingEditor:true});
+ assert.ok(r.modules['src/json-editor.js'].regressions.some(x=>x.reason==='production module not observed in coverage run'));
+ run(oldEditor,addedEditor,all,all,{missingEditorMap:true});
+ fs.rmSync(path.join(root,'src/json-editor.js'));commit('restore fixture without editor');
+ console.log('N60 NEW MODULE COVERAGE GATE SELFTEST PASS');
  fs.writeFileSync(path.join(root,'src/new.js'),'function uncovered(){return 1;}\n');
  const added=commit('new production');r=run(base,added,[[true,true],[false,false]],[[true,true],[false,false]]);
  assert.deepEqual(r.unmeasuredChanged,['src/new.js']);

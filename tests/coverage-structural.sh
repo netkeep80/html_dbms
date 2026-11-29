@@ -27,6 +27,7 @@ for label in base head; do
     export HDBMS_CASH_DEMO="$work/coverage-cash.html" HDBMS_COVERAGE_BROWSER="$out"
     "$python" "$root/tests/coverage-browser.py" tests/browser_n3.py
     if [ -f tests/browser_preview49.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_preview49.py; fi
+    if [ -f tests/browser_editor60.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60.py; fi
   )
   rm -rf "$work"
 done

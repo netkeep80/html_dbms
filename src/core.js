@@ -650,14 +650,14 @@ function editorContext(s,head){
  return {s,head,rev:revision(s),ticket:meta(s).openSeq||0,proof:currentProof(s,head)};
 }
 function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.length){
- const r=units(size)+3*bytes+32*nodes+256*count;
+ const r=units(size)+3*bytes+32*nodes+256*count+t.clipboard+2*EDITOR_LIMITS.textBytes;
  resource(r<=EDITOR_LIMITS.draftBytes,'Draft retained budget');return r;
 }
 function beginDraft(s,head){
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
  ensure(!drafts.has(activeDraft())&&!histories.has(activeHistory()),'STALE_TRANSACTION','Release existing editor lease');
  const v=activeView();if(views.has(v))endView(v);
- const ctx=editorContext(s,head),t={...ctx,X:ctx.proof.S,size:{...ctx.proof.size},ops:[],bytes:2,nodes:1,norm:0,work:{work:0,limit:LIMITS.patchWork}};
+ const ctx=editorContext(s,head),t={...ctx,X:ctx.proof.S,size:{...ctx.proof.size},ops:[],bytes:2,nodes:1,norm:0,clipboard:0,work:{work:0,limit:LIMITS.patchWork}};
  temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE);
  const d=handle(drafts,t);draftLease=new WeakRef(d);return d;
 }
@@ -668,6 +668,7 @@ function draftInfo(draft){
 // Вход — исходный JSON текст, а не уже разобранные Number. Размер P
 // аддитивен по G (за исключением скобок/разделителей внешнего массива).
 // Учитываем неуспешные попытки в накопительной локальной работе, X/P не меняются.
+function admitDraftInput(draft,units){const t=editorCurrent(drafts.get(draft));resource(Number.isSafeInteger(units)&&units>=0&&units<=RECORD.bytes,'Draft input size');spend(t.work,units);temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE,6*units,32*RECORD.nodes);}
 function appendDraft(draft,raw){
  const t=editorCurrent(drafts.get(draft)),old=draftReserve(t);
  resource(typeof raw==='string'&&raw.length<=RECORD.bytes,'Draft input size');
@@ -775,8 +776,20 @@ function resolvePointer(view,pointer){
  return editorNode(t,v,canonical);
 }
 function editorRetained(t){return proofReservation(t.proof)+(t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0)+(t.history?EDITOR_LIMITS.historyBytes+EDITOR_LIMITS.detailBytes:0)+VIEW_RESERVE;}
-function nodePointer(view,node){
- const {t,n}=viewNode(view,node);let bound=0;
+function nodePointer(view,node,summary=false){
+ const {t,n}=viewNode(view,node);
+ if(summary){
+  // Короткий путь не требует выделения полного RFC6901 pointer.
+  let p='';
+  for(const k of n.tokens){
+   p+='/';const r=shortText(k);p+=escapePtr(r.text);
+   if(r.truncated||p.length>EDITOR_LIMITS.summary){
+    const s=shortText(p);return s.text+'…';
+   }
+  }
+  return p;
+ }
+ let bound=0;
  for(const k of n.tokens)bound+=1+2*k.length;
  resource(bound<=STATE.bytes,'Pointer size');
  temporary(editorRetained(t),4*bound);
@@ -791,12 +804,15 @@ function viewTextPage(view,node,field,offset=0){
  ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;
  return boundedTextPage(t,v,offset);
 }
+function clearDraftClipboard(draft){editorCurrent(drafts.get(draft)).clipboard=0;}
 function viewReadText(view,node,clipboard=false){
  const {t,n}=viewNode(view,node),retained=editorRetained(t);
  ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;t.cursor=null;
  temporary(retained,3*EDITOR_LIMITS.textBytes,16*RECORD.nodes);
  const m=measureJson(n.value,{...STATE,bytes:EDITOR_LIMITS.textBytes,nodes:clipboard?100000:RECORD.nodes,depth:MAX_DEPTH+(t.source==='data'?0:4)});
- temporary(retained,3*m.bytes,16*m.nodes);return JSON.stringify(n.value);
+ temporary(retained,3*m.bytes,16*m.nodes);
+ if(clipboard){const d=editorCurrent(drafts.get(t.draft)),charge=3*m.bytes+16*m.nodes;resource(draftReserve(d)+charge<=EDITOR_LIMITS.draftBytes,'Clipboard reserve');const raw=JSON.stringify(n.value);d.clipboard=charge;return raw;}
+ return JSON.stringify(n.value);
 }
 
 
@@ -936,4 +952,4 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
-export {searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+export {admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

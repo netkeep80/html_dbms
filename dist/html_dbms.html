@@ -50,13 +50,31 @@ details#recovery-section summary{cursor:pointer}
 .app-main{padding:8px}
 #head{width:320px}
 }
+
+/* #60: системное окно на весь viewport, основной экран inert. */
+#json-editor{position:fixed;inset:0;z-index:10;background:#0c1520;display:flex;flex-direction:column;padding:9px;gap:8px;overflow:auto}
+#json-editor h2,#json-editor h3{margin:0 0 8px;font-size:15px}
+#json-editor .row{gap:6px}
+#ed-location{overflow-wrap:anywhere;white-space:normal}
+#ed-message{min-height:1.5em;color:#a3d7c7;overflow-wrap:anywhere}
+.ed-grid{display:grid;grid-template-columns:minmax(150px,1fr) minmax(230px,2fr) minmax(200px,1.4fr);gap:8px;flex:1;min-height:0}
+.ed-grid>section{min-width:0;overflow:auto;border:1px solid #34506a;border-radius:6px;background:#142338;padding:9px}
+.ed-grid button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.ed-grid>section>button{display:block;margin:3px 0}
+.ed-row{display:flex;align-items:flex-start;gap:4px;margin:3px 0}
+.ed-row>button:first-child{flex:1;min-width:0}
+#ed-properties p{overflow-wrap:anywhere}
+#ed-search,#ed-pointer{max-width:100%;flex:1}
+#patch-text,#ed-value-text{display:block;width:100%;font:13px monospace;color:inherit;background:#07111c}
+.editor-open #tx-preview{position:fixed;inset:12px;z-index:20;overflow:auto;margin:0;box-shadow:0 0 0 30px #000b}
+@media(max-width:800px){.ed-grid{grid-template-columns:1fr;grid-auto-rows:minmax(150px,auto);flex:none}.ed-grid>section{max-height:50vh}}
 </style></head>
 <body>
 <header class="toolbar">
  <strong class="brand">HTML DBMS</strong><span class="version">5.0.0</span>
  <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url">
  <button id="open-head">Открыть</button><button id="save">Сохранить</button>
- <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button>
+ <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button>
  <input id="input-html" type="file" accept=".html,.xml,text/html,application/xml" hidden>
 </header>
 <main class="app-main">
@@ -69,13 +87,19 @@ details#recovery-section summary{cursor:pointer}
  <div class="row"><input id="external" type="file" accept=".html,.xml"><button id="verify-file">Проверить другой контейнер</button></div>
  <pre id="validation-report" class="diagnostic"></pre>
  <div class="row"><input id="recovery-head" placeholder="Независимый recovery IDH"><button id="recover" class="danger">Восстановить доказанную границу</button></div></section>
- <section id="debug-panel" class="pane debug" hidden><h2>Фактические аутентифицированные данные (read-only)</h2><pre id="debug-raw" class="diagnostic"></pre></section>
- <section class="pane"><h2>JSON БД</h2><label for="pointer">JSON Pointer</label><input id="pointer" placeholder="Пустой — корень"><button id="read">Прочитать</button><pre id="value" class="diagnostic"></pre>
- <label for="patch-text">JSON Patch (для «Новая» — исходный JSON object)</label>
- <textarea id="patch-text" rows="6" style="display:block;width:100%;font:13px monospace" spellcheck="false"></textarea>
- <button id="apply-patch">Применить Patch</button><button id="import-json">Импорт JSON-поля</button><button id="export-json">Экспорт значения</button><input id="json-file" type="file" accept=".json,application/json" hidden></section>
  <section id="entry-area" class="entry-area"></section>
 </main>
+<section id="json-editor" role="dialog" aria-label="Системный JSON-редактор" hidden>
+ <div class="row"><h2>JSON-редактор</h2><button id="ed-close">Свернуть</button><button id="ed-save">Сохранить контейнер</button>
+ <select id="ed-mode" aria-label="Режим"><option value="data">Данные</option><option value="history">История</option><option value="debug">Отладка</option></select></div>
+ <div id="ed-location" class="meta"></div>
+ <div class="row"><input id="ed-pointer" aria-label="JSON Pointer" placeholder="JSON Pointer (пустой — корень)" maxlength="8388608"><button id="ed-read">Выбрать</button><input id="ed-search" aria-label="Поиск" maxlength="256" placeholder="Поиск"><button id="ed-find">Найти</button><button id="ed-stop">Стоп</button></div>
+ <div class="row"><button id="ed-edit">Редактировать версию</button><button id="ed-apply" class="primary">Применить</button><button id="ed-discard">Отмена draft</button><button id="ed-export">Экспорт значения</button><button id="ed-genesis" hidden>Создать БД из JSON</button></div>
+ <div id="ed-raw" hidden><label for="patch-text">JSON Patch / исходный JSON object</label><textarea id="patch-text" rows="4" spellcheck="false" maxlength="8388608"></textarea>
+ <div id="ed-actions" class="row" hidden><button id="ed-append">Добавить Patch в draft</button><button id="ed-import">Импорт JSON-поля</button><input id="json-file" type="file" accept=".json,application/json" hidden></div></div>
+ <div id="ed-message" role="status"></div>
+ <div class="ed-grid"><section id="ed-documents" aria-label="Документы и события"></section><section id="ed-tree" aria-label="Дерево JSON"></section><section id="ed-properties" aria-label="Свойства"></section></div>
+</section>
 <!--
 HTML DBMS/5 — автономная темпоральная JSON-БД. Принятая архитектура N3.1; доверенный preview #49.
 Один контейнер, одна БД, один корневой JSON object, одна криптографическая цепочка,
@@ -809,14 +833,14 @@ function editorContext(s,head){
  return {s,head,rev:revision(s),ticket:meta(s).openSeq||0,proof:currentProof(s,head)};
 }
 function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.length){
- const r=units(size)+3*bytes+32*nodes+256*count;
+ const r=units(size)+3*bytes+32*nodes+256*count+t.clipboard+2*EDITOR_LIMITS.textBytes;
  resource(r<=EDITOR_LIMITS.draftBytes,'Draft retained budget');return r;
 }
 function beginDraft(s,head){
  ensure(!heavy,'STALE_TRANSACTION','Heavy operation in progress');noStage();
  ensure(!drafts.has(activeDraft())&&!histories.has(activeHistory()),'STALE_TRANSACTION','Release existing editor lease');
  const v=activeView();if(views.has(v))endView(v);
- const ctx=editorContext(s,head),t={...ctx,X:ctx.proof.S,size:{...ctx.proof.size},ops:[],bytes:2,nodes:1,norm:0,work:{work:0,limit:LIMITS.patchWork}};
+ const ctx=editorContext(s,head),t={...ctx,X:ctx.proof.S,size:{...ctx.proof.size},ops:[],bytes:2,nodes:1,norm:0,clipboard:0,work:{work:0,limit:LIMITS.patchWork}};
  temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE);
  const d=handle(drafts,t);draftLease=new WeakRef(d);return d;
 }
@@ -827,6 +851,7 @@ function draftInfo(draft){
 // Вход — исходный JSON текст, а не уже разобранные Number. Размер P
 // аддитивен по G (за исключением скобок/разделителей внешнего массива).
 // Учитываем неуспешные попытки в накопительной локальной работе, X/P не меняются.
+function admitDraftInput(draft,units){const t=editorCurrent(drafts.get(draft));resource(Number.isSafeInteger(units)&&units>=0&&units<=RECORD.bytes,'Draft input size');spend(t.work,units);temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE,6*units,32*RECORD.nodes);}
 function appendDraft(draft,raw){
  const t=editorCurrent(drafts.get(draft)),old=draftReserve(t);
  resource(typeof raw==='string'&&raw.length<=RECORD.bytes,'Draft input size');
@@ -934,8 +959,20 @@ function resolvePointer(view,pointer){
  return editorNode(t,v,canonical);
 }
 function editorRetained(t){return proofReservation(t.proof)+(t.draft?draftReserve(editorCurrent(drafts.get(t.draft))):0)+(t.history?EDITOR_LIMITS.historyBytes+EDITOR_LIMITS.detailBytes:0)+VIEW_RESERVE;}
-function nodePointer(view,node){
- const {t,n}=viewNode(view,node);let bound=0;
+function nodePointer(view,node,summary=false){
+ const {t,n}=viewNode(view,node);
+ if(summary){
+  // Короткий путь не требует выделения полного RFC6901 pointer.
+  let p='';
+  for(const k of n.tokens){
+   p+='/';const r=shortText(k);p+=escapePtr(r.text);
+   if(r.truncated||p.length>EDITOR_LIMITS.summary){
+    const s=shortText(p);return s.text+'…';
+   }
+  }
+  return p;
+ }
+ let bound=0;
  for(const k of n.tokens)bound+=1+2*k.length;
  resource(bound<=STATE.bytes,'Pointer size');
  temporary(editorRetained(t),4*bound);
@@ -950,12 +987,15 @@ function viewTextPage(view,node,field,offset=0){
  ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;
  return boundedTextPage(t,v,offset);
 }
+function clearDraftClipboard(draft){editorCurrent(drafts.get(draft)).clipboard=0;}
 function viewReadText(view,node,clipboard=false){
  const {t,n}=viewNode(view,node),retained=editorRetained(t);
  ensure(!t.search,'STALE_TRANSACTION','Cancel search before reading text');t.keys=null;t.parent=null;t.cursor=null;
  temporary(retained,3*EDITOR_LIMITS.textBytes,16*RECORD.nodes);
  const m=measureJson(n.value,{...STATE,bytes:EDITOR_LIMITS.textBytes,nodes:clipboard?100000:RECORD.nodes,depth:MAX_DEPTH+(t.source==='data'?0:4)});
- temporary(retained,3*m.bytes,16*m.nodes);return JSON.stringify(n.value);
+ temporary(retained,3*m.bytes,16*m.nodes);
+ if(clipboard){const d=editorCurrent(drafts.get(t.draft)),charge=3*m.bytes+16*m.nodes;resource(draftReserve(d)+charge<=EDITOR_LIMITS.draftBytes,'Clipboard reserve');const raw=JSON.stringify(n.value);d.clipboard=charge;return raw;}
+ return JSON.stringify(n.value);
 }
 
 
@@ -1096,12 +1136,224 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
 // Только доверенная оболочка. Физические примитивы, codec, proof и счётчики инструментирования не экспортируются.
-globalThis.HTML_DBMS=Object.freeze({searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
+globalThis.HTML_DBMS=Object.freeze({admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
 
 })();</script>
 <script id="app-source">/* Доверенная системная оболочка /5. Приложение никогда не получает store или proof. */
 (function(){
 'use strict';
+/* Единый доверенный JSON renderer/controller #60. Без физических полномочий. */
+function createJsonEditor(db,$,element,host){
+ 'use strict';
+ let ctx=null,view=null,root=null,selected=null,history=null,draft=null,mode='data',source='data',generation=0,working=false,clipboard=null,branch=null,offset=0,events=null,query='',matches=null,anchor=null,selectedEvent=null,textEdit=null;
+ let known=new Set(),pageNodes=[],documentNodes=[],trail=[];
+ const panel=$('json-editor'),tree=$('ed-tree'),docs=$('ed-documents'),props=$('ed-properties'),message=$('ed-message');
+ const container=t=>t==='array'||t==='object';
+ const add=(parent,tag,text,id)=>{const e=element(tag);if(id)e.id=id;if(text!==null)e.textContent=text;parent.appendChild(e);return e;};
+ const button=(parent,text,fn,id)=>{const b=add(parent,'button',text,id),g=generation,v=view;b.onclick=()=>{if(b.isConnected&&!b.disabled&&g===generation&&v===view)action(fn);};return b;};
+ const fail=e=>{message.textContent=(e.code?e.code+': ':'')+e.message;host.error(e);};
+ function check(g=generation){if(g!==generation||!ctx)throw Object.assign(Error('Контекст редактора изменился'),{code:'STALE_TRANSACTION'});host.guard(ctx);}
+ async function action(fn){if(working)return;working=true;const g=generation;try{check(g);await fn();}catch(e){if(g===generation)fail(e);}finally{if(g===generation)working=false;}}
+ function clearDom(){tree.replaceChildren();docs.replaceChildren();props.replaceChildren();$('patch-text').value='';$('ed-search').value='';$('ed-pointer').value='';$('ed-location').textContent='';message.textContent='';}
+ function releaseView(){textEdit=null;tree.inert=false;docs.inert=false;tree.replaceChildren();props.replaceChildren();if(view)db.endView(view);view=null;root=null;selected=null;branch=null;matches=null;offset=0;known.clear();pageNodes=[];documentNodes=[];trail=[];}
+ function release(){releaseView();if(history)db.endHistory(history);history=null;events=null;anchor=null;selectedEvent=null;if(draft)db.discardDraft(draft);draft=null;clipboard=null;query='';}
+ function reset(){generation++;working=false;release();ctx=null;clearDom();panel.hidden=true;panel.inert=false;host.visible(false);}
+ function dirty(){return draft!==null&&(db.draftInfo(draft).operations>0||$('patch-text').value.length!==0||textEdit!==null);}
+ function allowDiscard(){return !dirty()||confirm('Отбросить несохранённый черновик? Отмена сохранит черновик.');}
+ function close(){if(!allowDiscard())return false;reset();host.focus();return true;}
+ function path(node){return db.nodePointer(view,node);}
+ function nav(parent,prev,next,read){
+  const row=add(parent,'div',null);row.className='row';
+  const p=button(row,'←',()=>{if(prev!==null)return read(prev);});p.disabled=prev===null;
+  const n=button(row,'→',()=>{if(next!==null)return read(next);});n.disabled=next===null;
+ }
+ function info(node,detail=false){return db.nodeInfo(view,node,detail);}
+ function describe(node){const n=info(node);return (n.key?JSON.stringify(n.key.text)+(n.key.truncated?'…':''):'Корень')+' · '+n.type+(container(n.type)?'':': '+n.summary.text+(n.summary.truncated?'…':''));}
+ function renderControls(){
+  const writable=mode==='data'&&!!ctx.head;
+  $('ed-edit').disabled=!writable||!!draft;
+  $('ed-apply').disabled=!draft||textEdit!==null||db.draftInfo(draft).operations===0;
+  $('ed-discard').disabled=!draft;
+  $('ed-actions').hidden=!draft;
+  $('ed-genesis').hidden=mode!=='data'||!host.canCreate();
+  $('ed-raw').hidden=!!textEdit||(!draft&&$('ed-genesis').hidden);
+  tree.inert=!!textEdit;docs.inert=!!textEdit;
+  $('ed-find').disabled=!view||!!textEdit;$('ed-read').disabled=!writable||!view||!!textEdit;$('ed-stop').disabled=!view||!!textEdit;
+  $('ed-export').disabled=!writable||!!draft||!selected;
+  $('ed-mode').value=mode;
+  $('ed-location').textContent=(ctx.head||'Нет выбранного IDH')+' · '+(draft?'Черновик: '+db.draftInfo(draft).operations+' операций':'Только чтение');
+ }
+ function renew(pointer=''){
+  docs.replaceChildren();releaseView();const r=db.beginView(ctx.store,ctx.head,draft);view=r.view;root=r.root;source=r.source;known.add(root);selected=pointer===''?root:db.resolvePointer(view,pointer);known.add(selected);branch=container(info(selected).type)?selected:root;trail=branch===root?[]:[root];offset=0;draw();
+ }
+ function select(node){selected=node;drawProperties();prune();}
+ function exactText(node,field='value'){
+  const pre=add(props,'pre','', 'value');pre.className='diagnostic';let page;
+  const row=add(props,'div',null);row.className='row';
+  const prev=button(row,'← Фрагмент',()=>render(page.previous),'ed-text-prev'),next=button(row,'Фрагмент →',()=>{if(page.next!==null)render(page.next);},'ed-text-next');
+  const label=add(row,'span','');
+  function render(at){page=db.viewTextPage(view,node,field,at);pre.textContent=page.present?page.text:'(отсутствует)';prev.disabled=page.offset===0;next.disabled=page.next===null;label.textContent='Позиция '+page.offset+(page.next===null?' · конец':' · продолжение');}
+  render(0);
+ }
+ function drawProperties(){
+  props.replaceChildren();if(!selected)return;
+  const n=info(selected,true);add(props,'h3','Свойства');add(props,'p',n.type+(n.count===null?'':' · '+n.count));
+  const short=db.nodePointer(view,selected,true);
+  add(props,'p',(source==='data'?'JSON Pointer: ':'Путь представления: ')+(short||'(корень)'));
+  button(props,'Копировать путь',async()=>{const p=path(selected);try{await navigator.clipboard.writeText(p);}catch{prompt('Точный путь',p);}});
+  if(n.key?.truncated)button(props,'Точный ключ',()=>{props.replaceChildren();exactText(selected,'key');});
+  button(props,'Точный JSON',()=>{props.replaceChildren();exactText(selected);button(props,'К свойствам',drawProperties);},'ed-exact');
+  if(draft&&source==='data'){
+   button(props,'Изменить JSON / тип',editText,'ed-edit-value');
+   if(container(n.type))button(props,'Добавить',()=>{const raw=prompt('Строгий JSON нового значения','null');if(raw===null)return;const key=prompt(n.type==='array'?'Индекс или -':'Имя поля',n.type==='array'?'-':'');if(key===null)return;addValue(path(selected)+'/'+db.escapePtr(key),raw,n.type==='object');});
+   if(n.depth!==0){
+    button(props,'Удалить',()=>{if(confirm('Удалить выбранный узел из черновика?')){const p=path(selected);db.admitDraftInput(draft,6*p.length+128);append(JSON.stringify([{op:'remove',path:p}]));}});
+    button(props,'Переименовать / переместить',()=>moveNode(path(selected)));
+   }
+   button(props,'Копировать поддерево',()=>{clipboard=null;db.clearDraftClipboard(draft);clipboard=db.viewReadText(view,selected,true);message.textContent='Поддерево скопировано локально.';});
+   button(props,'Вставить поддерево',()=>{if(clipboard===null)throw Error('Буфер пуст');const destination=prompt('JSON Pointer назначения',path(selected));if(destination!==null){const slash=destination.lastIndexOf('/');if(slash<0)throw Error('Вставка требует путь дочернего узла');const p=db.resolvePointer(view,destination.slice(0,slash)),t=info(p).type;db.releaseNode(view,p);addValue(destination,clipboard,t==='object');}});
+  }
+  renderControls();
+ }
+ function editText(){
+  if($('patch-text').value.length&&!confirm('Отбросить не добавленный в draft текст Patch?'))return;
+  const n=info(selected),raw=db.viewReadText(view,selected);
+  $('patch-text').value='';props.replaceChildren();
+  const type=add(props,'select',null,'ed-type');
+  const defaults={null:'null',boolean:'false',number:'0',string:'""',array:'[]',object:'{}'};
+  for(const name of Object.keys(defaults)){const o=add(type,'option',name);o.value=name;}
+  type.value=n.type;const area=add(props,'textarea',null,'ed-value-text');area.rows=12;area.maxLength=8388608;area.spellcheck=false;area.value=raw;textEdit=area;
+  type.onchange=()=>{if(textEdit===area&&type.isConnected)area.value=defaults[type.value];};
+  button(props,'Добавить изменение в draft',()=>appendValue('replace',path(selected),area.value),'ed-value-append');
+  button(props,'Отмена изменения',()=>{textEdit=null;drawProperties();});
+  renderControls();area.focus();
+ }
+ function appendValue(op,p,raw){
+  db.admitDraftInput(draft,6*p.length+raw.length+128);
+  append('[{"op":'+JSON.stringify(op)+',"path":'+JSON.stringify(p)+',"value":'+raw+'}]');
+ }
+ function moveNode(pointer){
+  const parent=pointer.slice(0,pointer.lastIndexOf('/')),p=db.resolvePointer(view,parent),n=info(p);db.releaseNode(view,p);
+  const key=prompt(n.type==='array'?'Итоговый индекс после удаления':'Новое имя поля');if(key===null)return;
+  const dest=parent+'/'+db.escapePtr(key);if(dest===pointer)return;
+  db.admitDraftInput(draft,6*(pointer.length+dest.length)+128);
+  if(n.type==='object'&&exists(dest)&&!confirm('Поле существует. Заменить?'))return;
+  append(JSON.stringify([{op:'move',from:pointer,path:dest}]));
+ }
+ function exists(pointer){try{const n=db.resolvePointer(view,pointer);db.releaseNode(view,n);return true;}catch(e){if(e.code==='INVALID_POINTER')return false;throw e;}}
+ function addValue(pointer,raw,conflict){if(conflict&&exists(pointer)&&!confirm('Поле существует. Заменить?'))return;appendValue('add',pointer,raw);}
+ function append(raw){
+  if(!draft)throw Error('Сначала включите редактирование');
+  check();if(view&&matches){db.cancelRead(view);matches=null;}
+  const old=selected?path(selected):'';db.appendDraft(draft,raw);
+  // Старый view аннулирован ядром. Не удерживаем closures/DOM старого дерева.
+  tree.replaceChildren();docs.replaceChildren();props.replaceChildren();$('patch-text').value='';textEdit=null;tree.inert=false;docs.inert=false;view=null;root=null;branch=null;selected=null;matches=null;known.clear();pageNodes=[];documentNodes=[];trail=[];
+  try{renew(old);}catch(e){if(e.code!=='INVALID_POINTER')throw e;renew();}
+ }
+ function row(parent,node,expand){
+  const r=add(parent,'div',null);r.className='ed-row';
+  button(r,describe(node),()=>select(node));
+  if(expand&&container(info(node).type))button(r,'▸',()=>browse(node,0));
+ }
+ function prune(){
+  const keep=new Set([root,branch,selected,...trail,...pageNodes,...documentNodes]);
+  for(const n of known)if(!keep.has(n)){db.releaseNode(view,n);known.delete(n);}
+ }
+ function browse(node,at){
+  if(node!==branch){
+   if(node===root)trail=[];
+   else if(trail.includes(node))trail=trail.slice(0,trail.indexOf(node));
+   else if(pageNodes.includes(node))trail.push(branch);
+   else trail=[root];
+  }
+  branch=node;offset=at;selected=node;drawTree();drawProperties();prune();
+ }
+ function drawTree(){
+  tree.replaceChildren();pageNodes=[];prune();
+  add(tree,'h3','Дерево JSON');
+  for(const n of trail)button(tree,'↳ '+describe(n),()=>browse(n,0));
+  row(tree,branch,false);
+  const n=info(branch);
+  if(container(n.type)){
+   const p=db.children(view,branch,offset);pageNodes=p.items;
+   for(const child of p.items){known.add(child);row(tree,child,true);}
+   nav(tree,offset===0?null:p.previous,p.next,x=>browse(branch,x));
+  }
+  if(branch!==root)button(tree,'К корню',()=>browse(root,0));
+ }
+ function drawDocuments(at=0){
+  docs.replaceChildren();documentNodes=[];prune();
+  add(docs,'h3','Документы');button(docs,'Вся БД',()=>browse(root,0));
+  const p=db.children(view,root,at);documentNodes=p.items;
+  for(const n of p.items){known.add(n);button(docs,describe(n),()=>browse(n,0));}
+  nav(docs,at===0?null:p.previous,p.next,drawDocuments);
+ }
+ function draw(){if(source==='data')drawDocuments();drawTree();drawProperties();renderControls();}
+ async function historyMode(){
+  const g=generation;
+  if(!ctx.head){const d=db.beginDiagnostic(ctx.store,host.diagnosis());view=d.view;root=d.root;source=d.source;branch=root;selected=root;known.add(root);draw();return;}
+  const h=await db.historyOpen(ctx.store,ctx.head,{guard:()=>check(g)});check(g);
+  if(!h.history){message.textContent=h.report.status+': '+h.report.code;const d=db.beginDiagnostic(ctx.store,h.report);view=d.view;root=d.root;source=d.source;branch=root;selected=root;known.add(root);draw();return;}
+  history=h.history;anchor=ctx.head;events=db.historyPage(history,Math.floor((h.count-1)/64)*64);await selectEvent(events.items.at(-1));
+ }
+ async function selectEvent(event){
+  releaseView();docs.replaceChildren();selectedEvent=event;const g=generation;
+  const r=await db.historyEvent(history,event.ordinal,mode,{guard:()=>check(g)});check(g);
+  if(r.detailStatus!=='complete'){message.textContent='Детализация: '+r.detailStatus+'; выбранная БД не изменена.';drawEvents();renderControls();return;}
+  view=r.view;root=r.root;source=r.source;branch=root;selected=root;known.add(root);draw();drawEvents();
+ }
+ function drawEvents(){
+  docs.replaceChildren();add(docs,'h3','События');
+  for(const e of events.items)button(docs,e.ordinal+' · '+e.kind+' · '+(e.timestamp||'genesis'),()=>selectEvent(e));
+  nav(docs,events.offset===0?null:events.previous,events.next,at=>{events=db.historyPage(history,at);drawEvents();});
+  if(selectedEvent)button(docs,'Открыть снимок всей БД',async()=>{const h=selectedEvent.head;reset();await host.open(h);});
+  if(anchor)button(docs,'Снимок anchor',async()=>{const h=anchor;reset();await host.open(h);});
+ }
+ async function switchMode(next){
+  if(!allowDiscard()){$('ed-mode').value=mode;return;}
+  release();clearDom();mode=next;source=next;renderControls();
+  if(mode==='data'&&ctx.head)renew();else if(mode!=='data')await historyMode();
+  else message.textContent='Новая БД: введите JSON object или используйте genesis по умолчанию.';
+ }
+ async function open(c,initial='data'){
+  reset();ctx=c;mode=initial;source=initial;panel.hidden=false;host.visible(true);$('ed-close').focus();
+  await action(()=>switchMode(initial));
+ }
+ function begin(){if(!confirm('Редактировать выбранный IDH? При исторической версии возможна отдельная перезапись successor.'))return;releaseView();draft=db.beginDraft(ctx.store,ctx.head);renew();}
+ async function apply(){
+  if(!confirm('Применить черновик? Отмена последующего preview завершит его без записи.'))return;
+  check();const c=ctx,P=db.takeDraft(draft),g=generation;draft=null;view=null;release();clearDom();panel.inert=true;
+  try{await host.apply(P,c);}finally{if(g===generation){panel.inert=false;ctx=host.context();mode='data';source='data';if(ctx.head&&ctx.field!==ctx.head)reset();else if(ctx.head)renew();else renderControls();}}
+ }
+ async function search(more=false){
+  const g=generation;if(!more)query=$('ed-search').value;
+  // Список предыдущих результатов не сохраняет значения, только opaque handles.
+  let r;try{r=await db.searchView(view,query,more);}catch(e){if(g===generation&&e.code==='STALE_TRANSACTION'){drawTree();drawProperties();message.textContent='Поиск отменён';return;}throw e;}check(g);matches=r;tree.replaceChildren();props.replaceChildren();add(tree,'h3','Результаты поиска');
+  for(const n of r.items)button(tree,describe(n),()=>{db.cancelRead(view,n);matches=null;known.add(n);trail=n===root?[]:[root];selected=n;branch=n;offset=0;drawTree();drawProperties();});
+  message.textContent=r.items.length+' результатов; '+(r.limited?'бюджет исчерпан':r.reachedEnd?'поиск завершён':'есть продолжение');
+  if(!r.limited&&!r.reachedEnd)button(tree,'Следующие результаты',()=>search(true));
+ }
+ $('ed-close').onclick=()=>{if(!panel.inert)close();};
+ $('ed-mode').onchange=()=>action(()=>switchMode($('ed-mode').value));
+ $('ed-edit').onclick=()=>action(begin);$('ed-discard').onclick=()=>action(()=>switchMode('data'));
+ $('ed-append').onclick=()=>action(()=>append($('patch-text').value));
+ $('ed-apply').onclick=()=>action(apply);
+ $('ed-find').onclick=()=>action(()=>search());
+ $('ed-stop').onclick=()=>{if(view){db.cancelRead(view);matches=null;if(!working)action(()=>{drawTree();drawProperties();message.textContent='Поиск отменён';});}};
+ $('ed-read').onclick=()=>action(()=>{if(source!=='data')throw Error('Только DB Pointer');renew($('ed-pointer').value);});
+ $('ed-export').onclick=()=>action(async()=>{if(!draft&&source==='data'&&selected&&confirm('Экспортировать точный незашифрованный JSON?')){const p=path(selected),c=ctx;reset();await host.exportValue(p,c);}});
+ $('ed-import').onclick=()=>{if(draft&&!working)$('json-file').click();};
+ $('json-file').onchange=()=>action(async()=>{
+  const file=$('json-file').files[0];try{if(!file)return;if(!draft)throw Error('Сначала включите редактирование');const g=generation;if(file.size>db.EDITOR_LIMITS.textBytes)throw Object.assign(Error('JSON import size'),{code:'RESOURCE_LIMIT'});
+   const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());check(g);
+   const name=prompt('Имя логического документа',file.name.replace(/\.json$/i,''));if(name!==null)addValue('/'+db.escapePtr(name),raw,true);
+  }finally{$('json-file').value='';}
+ });
+ $('ed-genesis').onclick=()=>action(async()=>{const raw=$('patch-text').value;reset();await host.create(raw);});
+ $('ed-save').onclick=()=>action(async()=>{if(!allowDiscard())return;reset();await host.save();});
+ panel.onkeydown=e=>{if(e.key==='Escape'&&!panel.inert){e.preventDefault();close();}};
+ return {open,close,reset,isOpen:()=>!panel.hidden,dirty};
+}
 const db=HTML_DBMS,$=id=>document.getElementById(id);
 const XHTML_NS='http://www.w3.org/1999/xhtml',XML_CONTAINER=/\b(?:xml|xhtml\+xml)\b/i.test(document.contentType||'');
 const makeElement=tag=>XML_CONTAINER?document.createElementNS(XHTML_NS,tag):document.createElement(tag);
@@ -1123,7 +1375,7 @@ parent.postMessage({kind:'html-dbms-ready'},'*',[channel.port2]);})();<\/script>
 </body>
 </html>
 `;
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,pendingPreview=null;
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,pendingPreview=null,lastReport={status:'unselected',head:null};
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
@@ -1133,32 +1385,29 @@ function current(c){return c.store===store&&c.epoch===epoch&&c.session===session
 function guard(c){if(!current(c))throw Object.assign(Error('Контекст операции изменился'),{code:'STALE_TRANSACTION'});}
 async function run(fn){if(busy)return;busy=true;const startEpoch=epoch;try{await fn();}catch(e){if(e.code!=='STALE_TRANSACTION'||startEpoch===epoch)err(e);}finally{busy=false;}}
 function needHead(){if(!head||$('head').value!==head)throw Error('Откройте выбранный IDH');return head;}
-function report(v){$('validation-report').textContent=JSON.stringify(v,null,2);}
+function report(v){lastReport=v;$('validation-report').textContent=JSON.stringify(v,null,2);}
 function update(){const i=db.storeInfo(store);$('store-summary').textContent=i.count+' сообщений · '+i.bytes+' Б · '+(i.head?'опубликована':'не опубликована');$('current-root').textContent=head||'Не открыта';$('head').value=head||'';}
 function stopApp(){
  abortPreview();
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
-function clear(){epoch++;stopApp();if(store)db.invalidate(store,true);head=null;$('current-root').textContent='Не открыта';$('validation-report').textContent='Проверка ещё не выполнялась';$('debug-raw').textContent='';$('value').textContent='';$('entry-area').replaceChildren();$('patch-text').value='';}
+function clear(){editor.reset();epoch++;stopApp();if(store)db.invalidate(store,true);head=null;lastReport={status:'unselected',head:null};$('current-root').textContent='Не открыта';$('validation-report').textContent='Проверка ещё не выполнялась';$('entry-area').replaceChildren();}
 function fragment(){if(!location.hash)return null;const m=/^#head=([A-Za-z0-9_-]{64})$/.exec(location.hash);if(!m)throw Error('Некорректный IDH в URL');return m[1];}
 function syncUrl(){if(location.hash){const u=new URL(location.href);u.hash=head?'head='+head:'';history.replaceState(null,'',u.href);}}
-function showValue(){needHead();$('value').textContent=db.readText(store,head,$('pointer').value);}
-function safeValue(){try{showValue();}catch(e){$('value').textContent=(e.code||'ERROR')+': '+e.message;}}
-function entryValue(){try{return db.readState(store,head,'/entry');}catch(e){if(e.code==='INVALID_POINTER')return undefined;throw e;}}
 function renderEntry(){
  stopApp();const host=$('entry-area');host.replaceChildren();if(!head)return;
- const v=entryValue(),p=makeElement('p');p.textContent=v&&typeof v==='object'&&v.type==='application/javascript'&&typeof v.source==='string'?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
- if(v&&typeof v==='object'&&v.type==='application/javascript'&&typeof v.source==='string'){
+ const {available}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
+ if(available){
   const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>{try{needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(v);}catch(e){err(e);}};
+  button.onclick=()=>{try{if(editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
  }
 }
 async function open(h){
  clear();$('head').value=h||'';if(!h){update();notice('Пустой или приватный контейнер. Укажите IDH.');return;}
  const c=context();let v;try{v=await db.openDatabase(store,h);}catch(e){if(!current(c))return;throw e;}if(!current(c))return;report(v);
  if(v.status!=='complete'){notice(v.status+': '+v.code,true);return;}
- head=h;update();syncUrl();safeValue();renderEntry();notice('БД проверена и открыта.');
+ head=h;update();syncUrl();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
 // Системный DOM, не iframe. Одновременно отображается одна операция;
@@ -1234,7 +1483,7 @@ function trustedPreview(stage,ctx){
    const yes=appendText(actions,'button','Подтвердить именно эту транзакцию','tx-confirm'),no=appendText(actions,'button','Отмена','tx-cancel');yes.className='primary';
    yes.onclick=()=>{try{guard(ctx);db.previewInfo(stage);finish(true);}catch(e){finish(false,e);}};
    no.onclick=()=>finish(false);
-   document.querySelector('main').insertBefore(box,$('status').nextSibling);box.scrollIntoView({block:'start'});no.focus();
+   if(editor.isOpen())document.body.appendChild(box);else document.querySelector('main').insertBefore(box,$('status').nextSibling);box.scrollIntoView({block:'start'});no.focus();
   }catch(e){finish(false,e);}
  });
 }
@@ -1252,15 +1501,15 @@ async function edit(ops,ctx=context()){
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  // Commit уже завершён. Ошибки отображения не изменяют результат RPC.
- try{update();syncUrl();notice('Записано. Сохраните контейнер.');safeValue();}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
+ try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed};
 }
-async function create(){
+async function create(raw=''){
  if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML/XML.');
- const c=context(),raw=$('patch-text').value.trim()?$('patch-text').value:'{}',value=db.parseJson(raw);
+ const c=context(),value=db.parseJson(raw.trim()?raw:'{"entry":null}');
  if(!confirm('Создать новую БД из JSON object?'))return;
  const res=await db.genesis(store,value,{publish:true});let ok=false;try{guard(c);checkSize(templateBytes+res.storeBytes);head=db.commit(store,res.stage);ok=true;}finally{if(!ok)db.cancel(res.stage);}
- update();syncUrl();safeValue();renderEntry();notice('Genesis создан.');
+ update();syncUrl();renderEntry();notice('Genesis создан.');
 }
 function launch(entry){
  epoch++;db.invalidate(store);stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
@@ -1341,42 +1590,47 @@ function exportDocument(data,asXML=XML_CONTAINER){
 }
 
 function save(site=false){
+ if(editor.isOpen()&&!editor.close())return;
  checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site);checkSize(output.length);const blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
  const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
 }
-function toggle(which){for(const n of ['info','validation','debug']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}if($('debug-panel').hidden)$('debug-raw').textContent='';}
+function toggle(which){for(const n of ['info','validation']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}}
 async function init(){
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
  templateBytes=Math.max(new Blob([exportDocument({},XML_CONTAINER)]).size,new Blob([exportDocument({},false)]).size)-2;checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
-$('new-db').onclick=()=>run(create);
+function exportValue(pointer,c){
+ guard(c);needHead();const text=db.readText(store,head,pointer,true),url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'})),a=makeElement('a');a.href=url;a.download='document.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+async function applyFromEditor(P,c){
+ if(busy)throw Error('Запись уже выполняется');busy=true;
+ try{const r=await edit(P,c);if(r.changed)renderEntry();}finally{busy=false;}
+}
+const editor=createJsonEditor(db,$,makeElement,{
+ guard,error:err,context,diagnosis:()=>lastReport,canCreate:()=>!!store&&db.storeInfo(store).count===0,
+ visible:v=>{document.querySelector('header').inert=v;document.querySelector('main').inert=v;document.body.classList.toggle('editor-open',v);},
+ focus:()=>$('editor-toggle').focus(),
+ apply:applyFromEditor,open:h=>open(h),create:raw=>run(()=>create(raw)),save:()=>run(()=>save()),exportValue:(p,c)=>run(()=>exportValue(p,c))
+});
+async function openEditor(mode='data'){
+ if(!store)throw Error('Контейнер не загружен');
+ if(frame){
+  if(!confirm('Остановить приложение и отозвать его RPC-сессию?'))return;
+  epoch++;db.invalidate(store);stopApp();renderEntry();
+ }
+ await editor.open(context(),mode);
+}
+$('editor-toggle').onclick=()=>run(()=>openEditor());
+$('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);
-$('head').addEventListener('input',()=>{epoch++;if(store)db.invalidate(store);stopApp();});
-$('read').onclick=()=>run(showValue);
-$('apply-patch').onclick=()=>run(async()=>{const r=await edit(db.parseJson($('patch-text').value));if(r.changed)renderEntry();});
-$('import-json').onclick=()=>$('json-file').click();
-$('json-file').onchange=()=>run(async()=>{
- needHead();const f=$('json-file').files[0];if(!f)return;const c=context();
- try{
-  if(f.size>db.LIMITS.recordBytes)throw Object.assign(Error('JSON file too large'),{code:'RESOURCE_LIMIT'});
-  const value=db.parseJson(new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer()));guard(c);
-  const name=prompt('Точное имя логического документа (пустое имя допустимо)',f.name.replace(/\.json$/i,''));if(name===null)return;
-  // RFC6902 add к полю объекта также заменяет существующее поле.
-  // Точный old/new показывает тот же stage, отдельного подтверждения импорта нет.
-  const result=await edit([{op:'add',path:'/'+db.escapePtr(name),value}],c);if(result.changed)renderEntry();
- }finally{$('json-file').value='';}
-});
-$('export-json').onclick=()=>run(()=>{
- needHead();if(!confirm('Обычный JSON-файл НЕ зашифрован. Экспортировать только выбранное значение?'))return;
- const text=db.readText(store,head,$('pointer').value,true),url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'})),a=makeElement('a');a.href=url;a.download='document.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-});
+$('head').addEventListener('input',()=>{editor.reset();epoch++;if(store)db.invalidate(store);stopApp();});
 $('save').onclick=()=>run(save);
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
 $('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});
-$('publish').onclick=()=>run(()=>{needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){const i=db.storeInfo(store);checkSize(templateBytes+i.bytes+(i.head===null?62:0));db.publish(store,head);update();}});
-$('hide-head').onclick=()=>run(()=>{if(confirm('Снять публикацию? Сохраните IDH.')){db.unpublish(store);update();}});
+$('publish').onclick=()=>run(()=>{if(editor.isOpen()&&!editor.close())return;needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){const i=db.storeInfo(store);checkSize(templateBytes+i.bytes+(i.head===null?62:0));db.publish(store,head);update();}});
+$('hide-head').onclick=()=>run(()=>{if(editor.isOpen()&&!editor.close())return;if(confirm('Снять публикацию? Сохраните IDH.')){db.unpublish(store);update();}});
 $('copy-head').onclick=()=>run(async()=>{needHead();try{await navigator.clipboard.writeText(head);}catch{prompt('IDH',head);}});
 $('copy-link').onclick=()=>run(async()=>{needHead();const u=new URL(location.href);u.hash='head='+head;try{await navigator.clipboard.writeText(u.href);}catch{prompt('Ссылка',u.href);}});
 async function verifySelected(opts={}){const c=context();try{const v=await db.verifyDatabase(store,$('head').value,{...opts,guard:()=>guard(c)});if(current(c))report(v);}catch(e){if(current(c))throw e;}}
@@ -1386,7 +1640,7 @@ $('verify-file').onclick=()=>run(async()=>{const f=$('external').files[0];if(!f)
 $('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('recovery-head').value,c=context();const diagnosis=await db.verifyDatabase(store,source,{guard:()=>guard(c)});guard(c);report(diagnosis);if(diagnosis.status!=='broken'||!diagnosis.authenticatedDescendants)throw Object.assign(Error('Нет доказанного повреждённого хвоста: '+(diagnosis.code||diagnosis.status)),{code:'RECOVERY_DENIED'});if(!confirm('Удалить только аутентифицированных потомков доказанной границы? Изменённый граничный слот и прочие недостижимые записи сохранятся.'))return;guard(c);const result=await db.recover(store,source,recovery,{confirm:true,guard:()=>guard(c)});await open(result.head);report(result);});
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
-$('debug-toggle').onclick=()=>run(async()=>{toggle('debug');if(!$('debug-panel').hidden){const c=context();try{const t=await db.debugDatabase(store,$('head').value,{guard:()=>guard(c)});if(current(c))$('debug-raw').textContent=t;}catch(e){if(current(c))throw e;}}});
+$('debug-toggle').onclick=()=>run(()=>openEditor('debug'));
 window.addEventListener('hashchange',()=>{epoch++;stopApp();openInitial().catch(err);});
 init().catch(err);
 })();</script>

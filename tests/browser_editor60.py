@@ -1,0 +1,142 @@
+"""U1 native editor witness, exact production HTML/XML, file and test HTTPS."""
+from functools import partial
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import json,os,re,ssl,subprocess
+from playwright.sync_api import sync_playwright,expect
+from browser_network import block_service_workers
+from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value
+
+ROOT=Path(__file__).resolve().parents[1]
+def selected(page,pointer):
+    page.locator('#ed-pointer').fill(pointer);page.locator('#ed-read').click()
+    expect(page.locator('#ed-exact')).to_be_visible()
+def commit(page):
+    expect(page.locator('#tx-preview')).to_be_visible()
+    candidate=page.locator('#tx-candidate').text_content().split(': ',1)[1]
+    page.locator('#tx-confirm').click()
+    expect(page.locator('#tx-preview')).to_have_count(0)
+    expect(page.locator('#current-root')).to_have_text(candidate)
+    page.wait_for_function("!document.getElementById('json-editor').inert")
+    return candidate
+def append_raw(page,ops):
+    fill_patch(page,json.dumps(ops,ensure_ascii=False))
+    page.locator('#ed-append').click()
+    expect(page.locator('#patch-text')).to_have_value('')
+    expect(page.locator('#ed-apply')).to_be_enabled()
+def viewport(page):
+    return page.evaluate("""()=>{const e=document.getElementById('json-editor'),r=e.getBoundingClientRect();
+      let n=0,w=document.createTreeWalker(e,NodeFilter.SHOW_ALL);while(w.nextNode())n++;
+      return {width:r.width,height:r.height,viewport:[innerWidth,innerHeight],nodes:n,rows:e.querySelectorAll('.ed-row').length};}""")
+
+with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
+    tmp=Path(td)
+    subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',str(tmp/'key.pem'),'-out',str(tmp/'cert.pem')],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(ROOT/'dist')))
+    tls=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);tls.load_cert_chain(tmp/'cert.pem',tmp/'key.pem')
+    server.socket=tls.wrap_socket(server.socket,server_side=True)
+    Thread(target=server.serve_forever,daemon=True).start()
+    origin='https://127.0.0.1:'+str(server.server_port)+'/'
+    browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+    ctx=browser.new_context(accept_downloads=True,ignore_https_errors=True,viewport={'width':1440,'height':900})
+    network=[]
+    ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) and not r.url.startswith(origin) else None)
+    ctx.route('http**/*',lambda r:r.continue_() if r.request.url.startswith(origin) else r.abort())
+    block_service_workers(ctx,network)
+    try:
+        for transport in ['file','https']:
+            for kind in ['html','xml']:
+                page=ctx.new_page();errors=[];downloads=[];prompts=[];choices={'discard':True,'stop':True}
+                page.on('pageerror',lambda e:errors.append(str(e)));page.on('download',lambda d:downloads.append(d))
+                def dialog(d):
+                    if d.type=='prompt':d.accept(prompts.pop(0) if prompts else d.default_value)
+                    elif 'Отбросить несохранённый' in d.message and not choices['discard']:d.dismiss()
+                    elif 'Остановить приложение' in d.message and not choices['stop']:d.dismiss()
+                    else:d.accept()
+                page.on('dialog',dialog)
+                url=(ROOT/'dist'/f'html_dbms.{kind}').as_uri() if transport=='file' else origin+f'html_dbms.{kind}'
+                page.goto(url);page.wait_for_function('!!globalThis.HTML_DBMS')
+                assert page.evaluate('isSecureContext && !!crypto.subtle')
+                expect(page.locator('#json-editor')).to_be_hidden();assert page.locator('#value').count()==0
+                # Diagnostic without complete proof or selected head.
+                assert debug_value(page)['status']=='unselected'
+                page.locator('#new-db').click();page.wait_for_function("document.getElementById('current-root').textContent.length===64")
+                g=page.locator('#current-root').text_content();assert read_value(page)=={'entry':None}
+                open_editor(page);m=viewport(page);assert [m['width'],m['height']]==m['viewport'] and m['nodes']<=4096 and m['rows']<=512
+                # Dirty Save: cancel preserves draft, explicit discard saves committed data.
+                append_raw(page,[{'op':'add','path':'/secret','value':'N60_UNCOMMITTED_SENTINEL'}])
+                selected(page,'/secret');assert exact_value(page)=='N60_UNCOMMITTED_SENTINEL'
+                choices['discard']=False;before=len(downloads);page.locator('#ed-save').click()
+                expect(page.locator('#json-editor')).to_be_visible();assert len(downloads)==before and page.locator('#current-root').text_content()==g
+                choices['discard']=True
+                with page.expect_download() as d:page.locator('#ed-save').click()
+                save=tmp/f'dirty-{transport}.{kind}';d.value.save_as(save)
+                assert 'N60_UNCOMMITTED_SENTINEL' not in save.read_text('utf8')
+                expect(page.locator('#json-editor')).to_be_hidden();assert read_value(page)=={'entry':None}
+                # Sequential local edits: all six types, special keys, text mode.
+                malicious='<img src="https://n60.invalid/evil" onerror="window.evil=1"><script>window.evil=1</script>'
+                long='x'*4093+'😀'+'\\\n"'*2500
+                ops=[{'op':'add','path':'/doc','value':{'':None,'a/b':False,'~':1.5,'__proto__':malicious,'array':[1,2,3],'text':long}}]
+                append_raw(page,ops);assert page.locator('#current-root').text_content()==g
+                selected(page,'/doc/a~1b');page.locator('#ed-edit-value').click()
+                page.locator('#ed-type').select_option('string');page.locator('#ed-value-text').fill('"changed😀"')
+                page.locator('#ed-value-append').click()
+                selected(page,'/doc/a~1b');assert exact_value(page)=='changed😀'
+                selected(page,'/doc/text');page.locator('#ed-exact').click()
+                first=page.locator('#value').text_content();page.locator('#ed-text-next').click();page.locator('#ed-text-prev').click()
+                assert page.locator('#value').text_content()==first
+                selected(page,'/doc/array/0')
+                prompts.append('2');page.locator('#ed-properties').get_by_role('button',name='Переименовать / переместить').click()
+                selected(page,'/doc/array');assert exact_value(page)==[2,3,1]
+                selected(page,'/doc/__proto__');assert exact_value(page)==malicious
+                assert page.evaluate('typeof window.evil')=='undefined'
+                selected(page,'/doc/a~1b');page.locator('#ed-properties').get_by_role('button',name='Копировать поддерево').click()
+                prompts.append('/doc/copied');page.locator('#ed-properties').get_by_role('button',name='Вставить поддерево').click()
+                selected(page,'/doc/copied');assert exact_value(page)=='changed😀'
+                selected(page,'/doc');page.locator('#ed-search').fill('changed😀');page.locator('#ed-find').click()
+                expect(page.locator('#ed-message')).to_contain_text('2 результатов')
+                page.locator('#ed-stop').click()
+                assert page.locator('#current-root').text_content()==g
+                page.locator('#ed-apply').click();expect(page.locator('#tx-ordinal')).to_have_text('1 / 4')
+                h=commit(page);close_editor(page)
+                expected={'entry':None,'doc':{'':None,'a/b':'changed😀','~':1.5,'__proto__':malicious,'array':[2,3,1],'text':long,'copied':'changed😀'}}
+                assert read_value(page)==expected
+                # History/Debug selected authenticated event, then whole snapshot.
+                debug=debug_value(page);assert debug['previous']==g and debug['head']==h and len(debug['payload'])==4 and 'dictionaryPatch' in debug
+                open_editor(page,'history')
+                page.locator('#ed-documents').get_by_role('button',name=re.compile(r'^0 · genesis')).click()
+                expect(page.locator('#ed-exact')).to_be_visible();assert exact_value(page)['payload']=={'entry':None}
+                page.locator('#ed-documents').get_by_role('button',name='Открыть снимок всей БД').click()
+                expect(page.locator('#current-root')).to_have_text(g);assert read_value(page)=={'entry':None}
+                page.locator('#head').fill(h);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(h)
+                # Entry launch and explicit revocation on editor open.
+                append_raw(page,[{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':'export function main(db,mount){mount.textContent="N60_APP_READY"}'}}])
+                page.locator('#ed-apply').click();h=commit(page);close_editor(page)
+                assert page.locator('iframe').count()==0
+                page.locator('#launch-entry').click();expect(page.frame_locator('#entry-area iframe').locator('#app')).to_have_text('N60_APP_READY')
+                choices['stop']=False;page.locator('#editor-toggle').click()
+                expect(page.locator('#json-editor')).to_be_hidden();expect(page.locator('#entry-area iframe')).to_have_count(1)
+                choices['stop']=True;open_editor(page);expect(page.locator('#entry-area iframe')).to_have_count(0);close_editor(page);assert page.locator('iframe').count()==0
+                assert not errors,errors
+                print('N60 NATIVE EDITOR PASS',transport,kind,browser.version,json.dumps(m),flush=True)
+                page.close()
+        # Actual approved synthetic deliverable, not a generated mock.
+        cash=os.environ.get('HDBMS_CASH_DEMO')
+        if cash:
+            page=ctx.new_page();page.on('dialog',lambda d:d.accept());page.goto(Path(cash).resolve().as_uri())
+            expect(page.locator('#launch-entry')).to_be_visible();assert page.locator('#json-editor').is_hidden()
+            screenshot=os.environ.get('HDBMS_EDITOR_SCREENSHOTS')
+            if screenshot:
+                out=Path(screenshot);out.mkdir(parents=True,exist_ok=True);page.screenshot(path=out/'cash-collapsed.png')
+            import time
+            t=time.perf_counter();open_editor(page);open_ms=(time.perf_counter()-t)*1000
+            selected(page,'/transactions/rows');m=viewport(page)
+            assert m['nodes']<=4096 and m['rows']<=512
+            if screenshot:page.screenshot(path=out/'cash-editor.png')
+            print('N60 SYNTHETIC EDITOR',json.dumps({'openMs':open_ms,**m}),flush=True)
+            close_editor(page);page.close()
+        assert not network,network
+    finally:
+        ctx.close();browser.close();server.shutdown();server.server_close()
