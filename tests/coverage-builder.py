@@ -105,7 +105,7 @@ def witnesses(root, b):
     b.build()
     assert first == [(root/'dist'/('html_dbms.'+ext)).read_bytes() for ext in ('html','xml')]
 
-def measure(root, out, ref):
+def measure(root, out, ref, exercise=witnesses):
     root=Path(root).resolve()
     out=Path(out).resolve()
     path=root/'build.py'
@@ -126,7 +126,7 @@ def measure(root, out, ref):
     try:
         runpy.run_path(str(path),run_name='__main__')
         b=SimpleNamespace(**runpy.run_path(str(path),run_name='hdbms_builder_witness'))
-        witnesses(root,b)
+        exercise(root,b)
     finally:
         sys.setprofile(None)
         cov.stop()

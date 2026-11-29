@@ -105,6 +105,16 @@ try{
  run(oldEditor,addedEditor,all,all,{missingEditorMap:true});
  fs.rmSync(path.join(root,'src/json-editor.js'));commit('restore fixture without editor');
  console.log('N60 NEW MODULE COVERAGE GATE SELFTEST PASS');
+ // A changed builder without its separate report must fail closed even
+ // when every measured JS element is covered.
+ const builderBase=git('rev-parse','HEAD');
+ fs.writeFileSync(path.join(root,'build.py'),'print(1)\n');
+ const builderHead=commit('changed builder without report');
+ r=run(builderBase,builderHead,all,all);
+ assert.deepEqual(r.unmeasuredChanged,['build.py']);
+ assert.ok(Object.values(r.modules).every(m=>!m.uncoveredChanged.length&&!m.regressions.length));
+ console.log('N60 MISSING BUILDER REPORT GATE SELFTEST PASS');
+ fs.unlinkSync(path.join(root,'build.py'));commit('restore fixture without builder');
  fs.writeFileSync(path.join(root,'src/new.js'),'function uncovered(){return 1;}\n');
  const added=commit('new production');r=run(base,added,[[true,true],[false,false]],[[true,true],[false,false]]);
  assert.deepEqual(r.unmeasuredChanged,['src/new.js']);

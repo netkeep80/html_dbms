@@ -8,6 +8,7 @@ python="$root/.venv/bin/python"
 reports="$RUNNER_TEMP/structural-coverage"
 mkdir -p "$reports"
 "$python" -m pip install --disable-pip-version-check coverage==7.13.3
+"$python" "$root/tests/coverage-builder.test.py"
 for label in base head; do
   ref="$base"; if [ "$label" = head ]; then ref="$head"; fi
   work=$(mktemp -d "$RUNNER_TEMP/coverage-$label-XXXXXX")
