@@ -62,6 +62,138 @@ def install_hooks(p):
       const status=document.getElementById('status'),desc=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
       Object.defineProperty(status,'textContent',{configurable:true,get(){return desc.get.call(this)},set(v){if(state.failNotice&&String(v).startsWith('Загрузка компактной'))throw Error('test notice fault');desc.set.call(this,v);}});
     }""")
+
+def install_sc2_export_hooks(p):
+    p.evaluate("""()=>{
+        const s=window.sc2={exports:0,stringifies:0,xmlSerializations:0,blobs:0,dispatch:0,urls:0,revokes:0,failXML:false};
+        const clone=Node.prototype.cloneNode,stringify=JSON.stringify,serialize=XMLSerializer.prototype.serializeToString,NativeBlob=Blob;
+        const url=URL.createObjectURL,revoke=URL.revokeObjectURL,click=HTMLAnchorElement.prototype.click,tracked=new Set();
+        Node.prototype.cloneNode=function(...a){if(this.nodeType===1&&this.localName==='html'&&this.querySelector('#db-store'))s.exports++;return clone.apply(this,a)};
+        JSON.stringify=function(v,...a){if(v&&v.format==='HTML_DBMS/5'&&v.records)s.stringifies++;return stringify.call(this,v,...a)};
+        XMLSerializer.prototype.serializeToString=function(...a){s.xmlSerializations++;if(s.failXML)throw Error('SC2 injected XMLSerializer failure');return serialize.apply(this,a)};
+        window.Blob=function(...a){s.blobs++;const b=new NativeBlob(...a);s.last=b;return b};
+        URL.createObjectURL=function(b){const u=url.call(this,b);tracked.add(u);s.urls++;s.same=b===s.prepared;return u};
+        URL.revokeObjectURL=function(u){if(tracked.delete(u))s.revokes++;return revoke.call(this,u)};
+        HTMLAnchorElement.prototype.click=function(){if(this.download.startsWith('html_dbms_5_compact'))s.dispatch++;return click.call(this)};
+    }""")
+def sc2_counts(p):
+    return p.evaluate("()=>Object.fromEntries(['exports','stringifies','xmlSerializations','blobs','dispatch','urls','revokes'].map(k=>[k,sc2[k]]))")
+def sc2_native(ctx,tmp):
+    results=[]
+    for kind in ('html','xml'):
+        p=ctx.new_page();p.on('dialog',lambda d:d.accept());downloads=[]
+        p.on('download',lambda d:downloads.append(d.suggested_filename) if d.suggested_filename.startswith('html_dbms_5_compact') else None)
+        setup(p,(ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        p.locator('#new-db').click();p.wait_for_function("document.getElementById('current-root').textContent.length===64")
+        g=head(p);h=patch(p,[{'op':'add','path':'/doc','value':{'a':1}}])
+        p.locator('#hide-head').click()
+        src=tmp/f'sc2-source-{kind}.{kind}';before=save(p,src);assert extract(before,kind)['head'] is None
+        install_sc2_export_hooks(p)
+        # Actual field input event after verification: call stale confirmation in
+        # the same task, then verify no compact dispatch and recover selection.
+        choose(p,True)
+        p.evaluate("""g=>{const yes=document.getElementById('compact-confirm'),f=document.getElementById('head');f.value=g;f.dispatchEvent(new Event('input',{bubbles:true}));yes.click()}""",g)
+        expect(p.locator('#compact-preview')).to_have_count(0);select(p,h)
+        assert not downloads and sc2_counts(p)['dispatch']==0
+        # Hash changed, stale confirmation invoked before the queued hashchange.
+        choose(p,True)
+        p.evaluate("""g=>{const yes=document.getElementById('compact-confirm');location.hash='head='+g;yes.click()}""",g)
+        expect(p.locator('#current-root')).to_have_text(g);expect(p.locator('#compact-preview')).to_have_count(0)
+        assert not downloads and sc2_counts(p)['dispatch']==0;select(p,h)
+        # Native XML serializer fault after candidate/export admission.
+        if kind=='xml':
+            p.evaluate('sc2.failXML=true');p.locator('#compact').click();p.locator('#compact-public').click()
+            p.wait_for_function("document.getElementById('status').textContent.includes('SC2 injected XMLSerializer failure')")
+            expect(p.locator('#compact-preview')).to_have_count(0)
+            assert not downloads and sc2_counts(p)['dispatch']==0
+            p.evaluate('sc2.failXML=false')
+        # Same physical source/publication after all cancelled/refused candidates.
+        assert save(p,tmp/f'sc2-unchanged-{kind}.{kind}')==before
+        p.wait_for_timeout(2100)
+        choose(p);counts=sc2_counts(p)
+        p.evaluate('sc2.prepared=sc2.last')
+        # Two confirm clicks in one task, then another stale callback after removal.
+        with p.expect_download() as d:
+            p.evaluate("""()=>{const yes=window.sc2Yes=document.getElementById('compact-confirm');yes.click();yes.click()}""")
+        dest=tmp/f'sc2-double-{kind}.{kind}';d.value.save_as(dest)
+        expect(p.locator('#compact-preview')).to_have_count(0);p.evaluate('sc2Yes.click()')
+        p.wait_for_function('n=>sc2.revokes===n+1',arg=counts['revokes'])
+        actual=sc2_counts(p);expected={**counts,'dispatch':counts['dispatch']+1,'urls':counts['urls']+1,'revokes':counts['revokes']+1}
+        assert actual==expected,(counts,actual)
+        assert p.evaluate('sc2.same') is True and len(downloads)==1
+        assert extract(dest.read_bytes(),kind)['head'] is None
+        assert save(p,tmp/f'sc2-final-source-{kind}.{kind}')==before
+        results.append({'format':kind,'fieldCancellation':True,'hashCancellation':True,'xmlFault':kind=='xml','beforeConfirm':counts,'afterConfirm':actual,'sameBlob':True,'downloads':len(downloads),'sourceSha256':hashlib.sha256(before).hexdigest(),'outputSha256':hashlib.sha256(dest.read_bytes()).hexdigest()})
+        p.close();print('SC2 NATIVE DISPATCH PASS',kind,json.dumps(results[-1]),flush=True)
+    return results
+
+def sc2_rpc(ctx,tmp):
+    # External observer, installed before the actual sandbox bootstrap, obtains
+    # its genuine channel only for sending adversarial test messages. No runtime
+    # API, code rewrite, or bypass of the parent's message validator.
+    ctx.add_init_script("""(()=>{
+        if(self===top)return;
+        const Native=MessageChannel;
+        window.MessageChannel=class extends Native{
+            constructor(){super();if(!window.sc2Port){window.sc2Port=this.port1;window.sc2Replies={};this.port1.addEventListener('message',e=>{if(e.data?.kind==='html-dbms-reply')sc2Replies[e.data.id]=e.data});}}
+        };
+    })()""")
+    p=ctx.new_page();p.on('dialog',lambda d:d.accept());downloads=[]
+    p.on('download',lambda d:downloads.append(d.suggested_filename) if d.suggested_filename.startswith('html_dbms_5_compact') else None)
+    setup(p,(ROOT/'dist'/'html_dbms.html').as_uri())
+    entry={'type':'application/javascript','source':"""export async function main(db,mount){mount.textContent='SC2 ready';mount.dataset.api=Object.keys(db).sort().join(',');}"""}
+    create_database(p,json.dumps({'entry':entry,'a':1}));close_editor(p);g=head(p)
+    p.locator('#hide-head').click();before=save(p,tmp/'sc2-rpc-source.html');assert extract(before,'html')['head'] is None
+    # Hold one genuine MessageEvent in the receiver's event boundary, rather
+    # than simulate an old RPC with a new session's port.
+    p.evaluate("""()=>{
+        const desc=Object.getOwnPropertyDescriptor(MessagePort.prototype,'onmessage'),close=MessagePort.prototype.close,send=MessagePort.prototype.postMessage;
+        window.sc2Rpc={held:null,closed:new Set(),replies:[]};
+        Object.defineProperty(MessagePort.prototype,'onmessage',{...desc,set(fn){
+            if(typeof fn!=='function')return desc.set.call(this,fn);
+            const port=this;return desc.set.call(this,function(e){
+                if(e.data?.kind==='html-dbms-rpc'&&e.data.id===880002){sc2Rpc.held={port,fn,event:e};return;}
+                return fn.call(this,e);
+            });
+        }});
+        MessagePort.prototype.close=function(){sc2Rpc.closed.add(this);return close.call(this)};
+        MessagePort.prototype.postMessage=function(v,...a){if(v?.kind==='html-dbms-reply'&&(v.id===880001||v.id===880002))sc2Rpc.replies.push(v);return send.call(this,v,...a)};
+    }""")
+    p.locator('#launch-entry').click();frame=p.frame_locator('#entry-area iframe')
+    expect(frame.locator('#app')).to_have_text('SC2 ready')
+    expect(frame.locator('#app')).to_have_attribute('data-api','getHead,patch,read')
+    attack=frame.locator('#app').evaluate("""()=>{
+        const errors=[];
+        for(const attack of [()=>parent.document.getElementById('compact').click(),()=>parent.HTML_DBMS.prepareCompact({},'')]){
+            try{attack();errors.push('ALLOWED')}catch(e){errors.push(e.name)}
+        }
+        // The real live MessagePort, not a forged WindowProxy message.
+        sc2Port.postMessage({kind:'html-dbms-rpc',id:880001,method:'prepareCompact',payload:{publish:true}});
+        parent.postMessage({kind:'html-dbms-rpc',id:880003,method:'prepareCompact',payload:{publish:true}},'*');
+        return errors;
+    }""")
+    assert attack==['SecurityError','SecurityError'],attack
+    p.wait_for_function("sc2Rpc.replies.some(x=>x.id===880001)")
+    reply=p.evaluate('sc2Rpc.replies.find(x=>x.id===880001)')
+    assert reply['ok'] is False and 'Неизвестный RPC' in reply['error'],reply
+    expect(p.locator('#compact-preview')).to_have_count(0);assert not downloads
+    frame.locator('#app').evaluate("""()=>sc2Port.postMessage({kind:'html-dbms-rpc',id:880002,method:'patch',payload:{operations:[{op:'add',path:'/SC2_FORGED',value:true}]}})""")
+    p.wait_for_function('!!sc2Rpc.held')
+    # Trusted user starts candidate with publication choice but never confirms.
+    choose(p,True);expect(p.locator('#entry-area iframe')).to_have_count(0)
+    assert p.evaluate('sc2Rpc.closed.has(sc2Rpc.held.port)')
+    p.evaluate("async()=>{const x=sc2Rpc.held;await x.fn.call(x.port,x.event)}")
+    expect(p.locator('#tx-preview')).to_have_count(0);assert not downloads
+    cancel(p);p.locator('#launch-entry').click();expect(p.frame_locator('#entry-area iframe').locator('#app')).to_have_text('SC2 ready')
+    # Replay the identical delayed event while a new session exists.
+    p.evaluate("async()=>{const x=sc2Rpc.held;await x.fn.call(x.port,x.event)}")
+    assert p.evaluate('sc2Rpc.replies.filter(x=>x.id===880002).length')==0
+    expect(p.locator('#tx-preview')).to_have_count(0);expect(p.locator('#compact-preview')).to_have_count(0)
+    assert head(p)==g and not downloads
+    after=save(p,tmp/'sc2-rpc-unchanged.html');assert after==before and extract(after,'html')['head'] is None
+    result={'unknownRpc':reply,'directAccess':attack,'oldPortClosed':True,'oldGenuineEventDeliveredAfterRevoke':True,'oldEventReplies':0,'compactDownloads':len(downloads),'sourceSha256':hashlib.sha256(before).hexdigest(),'afterSha256':hashlib.sha256(after).hexdigest(),'publication':None}
+    p.close();print('SC2 SANDBOX RPC PASS',json.dumps(result,ensure_ascii=False),flush=True);return result
+
 with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
     tmp=Path(td)
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',str(tmp/'key.pem'),'-out',str(tmp/'cert.pem')],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -203,15 +335,17 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
             d.value.save_as(tmp/'mutant-output.html');p.wait_for_function('c58.revokes===1')
             assert p.evaluate('c58.blobCount')==b+1 and not p.evaluate('c58.same')
             p.close();print('C1 MUTANT KILLED rebuild-Blob',flush=True)
+        sc2_results={'dispatch':sc2_native(ctx,tmp),'rpc':sc2_rpc(ctx,tmp)}
         assert not network,network
         out=os.environ.get('HDBMS_COMPACT_EVIDENCE')
         if out:
             dest=Path(out);dest.mkdir(parents=True,exist_ok=True)
             (dest/'native.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),'utf8')
+            (dest/'sc2-native.json').write_text(json.dumps(sc2_results,ensure_ascii=False,indent=2),'utf8')
             for row in evidence:
                 exact=tmp/f"compact-{row['transport']}.{row['format']}"
                 assert exact.stat().st_size==row['targetBytes'] and hashlib.sha256(exact.read_bytes()).hexdigest()==row['sha256']
-            for pattern in ('compact-*.*','before-*.*','genesis-*.*','idempotent-*.*','republished-*.*','subsequent-*.*','whitespace-*.*','cash-source.html','fault-success.html'):
+            for pattern in ('compact-*.*','before-*.*','genesis-*.*','idempotent-*.*','republished-*.*','subsequent-*.*','whitespace-*.*','cash-source.html','fault-success.html','sc2-*.*'):
                 for p in tmp.glob(pattern):(dest/p.name).write_bytes(p.read_bytes())
             (dest/'SHA256SUMS').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(dest.iterdir()) if p.is_file()),'utf8')
     finally:ctx.close();browser.close();server.shutdown()

@@ -132,6 +132,11 @@ async function fuzz(){
  const {s,h}=await create(db,{});const x=await compact(db,s,h);assert.equal(x.info.documents,0);assert.equal(x.info.head,h);
  console.log('C1 PROPERTY PASS 24 seeded histories');
 }
+// Exact canonical physical envelope; hash only in the external test, never in core.
+function sourceDigest(api,s){
+ const raw=JSON.stringify(api.snapshot(s)),bytes=Buffer.byteLength(raw);
+ return {bytes,sha256:crypto.createHash('sha256').update(raw).digest('hex')};
+}
 async function resources(){
  for(const [label,bytes] of [['small',0],['large',30*MiB]]){
   const {s,h}=await create(db,{text:'x'.repeat(bytes)});
@@ -139,10 +144,21 @@ async function resources(){
   db.writePhysical(s,id1,'A'.repeat(n));
   const remaining=64*MiB-db.storeInfo(s).bytes-28;db.writePhysical(s,id2,'A'.repeat(remaining-remaining%4));
   assert.ok(db.storeInfo(s).bytes>63*MiB);assert.equal((await db.openDatabase(s,h)).status,'complete');
-  const before=db.storeInfo(s),proof=db.proofInfo(s,h),start=performance.now(),m=db.measureOperations();
+  const before=db.storeInfo(s),proof=db.proofInfo(s,h),rev=db.revision(s),digest=sourceDigest(db,s),start=performance.now(),m=db.measureOperations();
+  assert.equal(digest.bytes,before.bytes);
   if(bytes){const stringify=JSON.stringify;let serialized=0;try{JSON.stringify=(v,...args)=>{if(v&&typeof v.text==='string'&&v.text.length===bytes)serialized++;return stringify(v,...args);};await assert.rejects(db.prepareCompact(s,h),code('RESOURCE_LIMIT'));}finally{JSON.stringify=stringify;}assert.equal(serialized,0);assert.equal(m().encrypt,0);}
   else{const q=await db.prepareCompact(s,h);assert.throws(()=>db.compactExport(q.candidate,{...template,templateBytes:8*MiB}),code('RESOURCE_LIMIT'));const x=db.compactExport(q.candidate,template);db.cancelCompact(q.candidate);assert.equal(Object.keys(x.data.records).length,1);m();}
-  assert.deepEqual(db.storeInfo(s),before);assert.deepEqual(db.proofInfo(s,h),proof);
+  assert.deepEqual(db.storeInfo(s),before);assert.deepEqual(db.proofInfo(s,h),proof);assert.equal(db.revision(s),rev);
+  const after=sourceDigest(db,s);assert.deepEqual(after,digest);
+  // An ordinary read is possible only after the compact lease is gone.
+  assert.equal(db.readState(s,h,'/text').length,bytes);
+  // A real new compact job can be admitted on another small store after refusal,
+  // and the full source with its selected proof and bytes remains unchanged.
+  const retry=await create(db,{retry:true}),x=await compact(db,retry.s,retry.h);
+  const reopened=await reopen(db,x);assert.deepEqual(db.readState(reopened,x.info.head),{retry:true});
+  assert.deepEqual(sourceDigest(db,s),digest);assert.deepEqual(db.proofInfo(s,h),proof);assert.equal(db.revision(s),rev);
+  const witness={label,before:digest,after,afterRetry:sourceDigest(db,s),revision:rev,refusal:bytes?'prepare':'export',retry:'complete'};
+  console.log('SC2 SOURCE SHA256 AND RETRY PASS',JSON.stringify(witness));
   console.log('C1 RESOURCE',JSON.stringify({label,bytes,before,ms:performance.now()-start,rss:process.memoryUsage().rss}));
  }
 }
