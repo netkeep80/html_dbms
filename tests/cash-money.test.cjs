@@ -51,3 +51,41 @@ console.log('CASH MONEY PASS: strict decimal, canonical zero, safe storage, unbo
  const created=cp.spawnSync(process.execPath,[builder],{encoding:'utf8',env:{...process.env,TMPDIR:os.tmpdir()}});assert.equal(created.status,0,created.stderr);const match=created.stdout.match(/CASH DEMO BUILD PASS: (.+) bytes /);assert.ok(match);assert.notEqual(path.resolve(match[1]),history);assert.equal(digest(),before);fs.rmSync(path.dirname(match[1]),{recursive:true,force:true});
  console.log('CASH HISTORICAL ARTIFACT PASS: default isolated, explicit existing path rejected, original SHA unchanged');
 }
+// R2-02c: direct exported contracts and independent expected results.
+{
+ const cash=require('../examples/cash/cash-entry.js'),model=require('../examples/cash/import-model.cjs'),{syntheticFixture}=require('../examples/cash/synthetic-pages.cjs');
+ const inputs=[[undefined,''],[null,''],['  ФОНД  ','фонд'],['Ёж','ёж'],['İ','i\u0307'],[123,'123'],[-0,'0'],[false,'false'],[[],''],[[1,2],'1,2'],[{},'[object object]'],[Symbol('a'),'symbol(a)'],[10n,'10'],[{toString(){return ' Ёж ';}},'ёж']];
+ for(const [x,expected] of inputs){assert.equal(model.fold(x),expected);assert.equal(cash.norm(x),expected);}
+ assert.equal(model.fold.name,'fold');assert.equal(model.fold.length,1);
+ for(const f of [model.fold,cash.norm])assert.throws(()=>f(Object.create(null)),TypeError);
+ // C06 HOLD: equal frozen values, distinct exported object identities.
+ assert.notEqual(model.TYPE_DOCUMENTS,cash.TYPE_DOCUMENTS);assert.deepEqual(model.TYPE_DOCUMENTS,cash.TYPE_DOCUMENTS);assert.ok(Object.isFrozen(model.TYPE_DOCUMENTS));assert.ok(Object.isFrozen(cash.TYPE_DOCUMENTS));
+ for(const [v,expected] of [[0n,'0'],[100n,'1'],[10n,'0.1'],[-29n,'-0.29'],[1001n,'10.01'],[9007199254740991n,'90071992547409.91'],[-9007199254740991n,'-90071992547409.91']])assert.equal(cash.decimalMinor(v),expected);
+ assert.throws(()=>cash.formatMinor(1),/BigInt/);assert.throws(()=>cash.validateMoneyRows({}),/журнал/);assert.throws(()=>cash.validateMoneyRows([{amountMinor:1},{}]),/строка 2/);
+ const fixture=syntheticFixture(),{transactions,catalogs}=model.createModel(fixture),first=transactions.rows[0],source=fixture.entries[0];
+ const described=cash.describeTransaction(first,catalogs);
+ for(const k of ['toType','to','type','fromType','from'])assert.equal(described[k],source[k]);
+ for(const [k,v] of Object.entries(first))assert.equal(described[k],v);
+ const fallback=cash.describeTransaction({...first,toTypeId:'unknown',toId:'missing',typeId:'bad'},{entityTypes:{entries:{}},transactionTypes:{entries:{}}});
+ assert.equal(fallback.toType,'⚠ unknown');assert.equal(fallback.to,'⚠ missing');assert.equal(fallback.type,'⚠ bad');
+ assert.equal(cash.idByLabel(undefined,'x'),null);assert.equal(cash.idByLabel(catalogs.entityTypes,'  ФОНД '),catalogs.entityTypes.order.find(k=>catalogs.entityTypes.entries[k].name==='Фонд'));
+ assert.deepEqual(cash.validateReferences([first],catalogs),[]);
+ assert.deepEqual(cash.validateReferences([{...first,toTypeId:'bad',toId:'absent',typeId:'bad',fromId:'absent'}],catalogs),['Строка 0: toTypeId=bad','Строка 0: typeId=bad','Строка 0: toId=absent','Строка 0: fromId=absent']);
+ const fund=Object.keys(catalogs.entityTypes.entries).find(k=>catalogs.entityTypes.entries[k].name==='Фонд');
+ assert.equal(cash.entityAlias({entityTypes:{entries:{[fund]:{name:'Фонд'}}}},fund),'funds');
+ assert.equal(cash.entityAlias({entityTypes:{entries:{[fund]:{name:'Фонд',documentAlias:'custom'}}}},fund),'custom');
+ const fresh=()=>structuredClone(fixture);
+ const decorated=fresh();decorated.dictionaries['Служебный'].push(null,[],['  '],['Дополнение',null,'',42]);decorated.entries[0].type=' '+decorated.entries[0].type.toUpperCase()+' ';
+ const amended=model.createModel(decorated),d=amended.catalogs.service;
+ assert.equal(d.order.length,2);assert.deepEqual(d.entries[d.order[1]].extra,[null,'',42]);assert.equal(amended.transactions.source.caseVariants[decorated.entries[0].type],1);assert.equal(amended.transactions.rows[0].typeId,first.typeId);
+ const duplicate=fresh();duplicate.dictionaries['Фонды'].push([' '+duplicate.dictionaries['Фонды'][1][0].toUpperCase()+' ']);assert.throws(()=>model.createModel(duplicate),/Duplicate normalized name/);
+ const missing=fresh();missing.entries[0].to='not present';assert.throws(()=>model.createModel(missing),/Unmapped reference/);
+ const unknown=fresh();unknown.dictionaries['Типы Сущностей'].push(['Неизвестный тип']);unknown.entries[0].toType='Неизвестный тип';assert.throws(()=>model.createModel(unknown),/Unknown entity type/);
+ assert.throws(()=>sourceAmountMinor(null),/Источник суммы/);
+ assert.equal(fixture.sourceSha256,require('../examples/cash/pages-approval.json').fixtureSha256);
+ assert.deepEqual(model.createModel(syntheticFixture()),{transactions,catalogs,typeDocuments:model.TYPE_DOCUMENTS});
+ // Read-only historical lexeme path; no historical demo creation or changes.
+ const historical=path.resolve(__dirname,'fixtures/cash_excel_extracted.json'),original=fs.readFileSync(historical),loaded=model.loadFixture(historical);
+ assert.equal(loaded.entries.length,JSON.parse(original).entries.length);assert.ok(loaded.entries.every(x=>typeof x.amount==='string'&&/^-?\d+(?:\.\d+)?$/.test(x.amount)));assert.deepEqual(fs.readFileSync(historical),original);
+ console.log('R2-02c CASH DIRECT CONTRACTS PASS: fold/norm, identity HOLD, decimal, reference and import boundaries');
+}
