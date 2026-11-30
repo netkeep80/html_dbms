@@ -474,12 +474,16 @@ def cash_selector_witness(page,frame,accept_preview):
     button('Транзакции').click()
     button('+ Транзакция').click()
     catalogs={alias:read_value(page,'/'+alias) for alias in ('entityTypes','suppliers','funds')}
-    types=catalogs['entityTypes']
+    selector_mismatches=[]
     def options(name,catalog):
         d=catalogs[catalog]
         actual=field(name).locator('option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent])')
         assert actual==[[k,d['entries'][k]['name']] for k in d['order']]
-        assert field(name).input_value()==d['order'][0]
+        selection=field(name).evaluate('s=>({value:s.value,index:s.selectedIndex})')
+        expected={'value':d['order'][0],'index':0}
+        observation={'field':name,'catalog':catalog,'actual':selection,'expected':expected}
+        print('R2-02p SELECTOR DEFAULT',json.dumps(observation,ensure_ascii=False),flush=True)
+        if selection!=expected:selector_mismatches.append(observation)
     field('toTypeId').select_option(label='Поставщик')
     options('toId','suppliers')
     field('fromTypeId').select_option(label='Фонд')
@@ -517,7 +521,8 @@ def cash_selector_witness(page,frame,accept_preview):
     assert head()!=old
     original['entries'][key]['documentAlias']='r2projects'
     assert read_value(page,'/entityTypes')==original
-    print('R2-02p CASH SELECTOR RELOAD, CONTROLLED DANGLING ID, FORM TOGGLE AND ASSOCIATION UPDATE PASS',flush=True)
+    print('R2-02p CASH OPTIONS, EXPLICIT SELECTION, CONTROLLED DANGLING ID, FORM TOGGLE AND ASSOCIATION UPDATE PASS',flush=True)
+    return selector_mismatches
 
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
@@ -525,7 +530,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) and r.url!=probe_url else None)
     ctx.route('http**/*',lambda r:r.abort())
     block_service_workers(ctx,network)
-    focus_failures=[]
+    focus_failures=[];selector_failures=[]
     sandbox_protocol_witness(ctx,tmp)
     for kind in ('html','xml'):
         shell_controls_witness(ctx,kind,tmp)
@@ -841,7 +846,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         focus_result=cash_focus_witness(page,cf,errors)
         if not focus_result['passed']:focus_failures.append({'format':kind,**focus_result})
         else:cash_control_identity_witness(page,cf,errors)
-        cash_selector_witness(page,cf,accept_preview)
+        selector_failures.extend({'format':kind,**x} for x in cash_selector_witness(page,cf,accept_preview))
         # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
         fill_patch(page,'[{"op":"remove","path":"/transactions/rows/720"}]')
         old=page.locator('#head').evaluate('e=>e.value')
@@ -880,3 +885,4 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     assert not network,network
     ctx.close();browser.close()
     assert not focus_failures,focus_failures
+    assert not selector_failures,selector_failures
