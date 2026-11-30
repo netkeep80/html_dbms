@@ -192,7 +192,7 @@ export async function main(db,mount){
   const fromType=selectField('fromTypeId','Тип источника',docs.entityTypes,idByLabel(docs.entityTypes,'Участник'));
   const fromAlias=()=>entityAlias(docs,fromType.value);
   const source=selectField('fromId','Источник',docs[fromAlias()],docs[fromAlias()].order[0]);
-  function reloadEntity(selectElement,alias){const fresh=dropdown(docs[alias],docs[alias].order[0],()=>{}),selected=fresh.value;selectElement.replaceChildren(...Array.from(fresh.children));selectElement.value=selected;}
+  function reloadEntity(selectElement,alias){const doc=docs[alias];selectElement.replaceChildren(...doc.order.map(id=>{const e=el('option',doc.entries[id].name);e.value=id;return e;}));selectElement.selectedIndex=0;}
   toType.addEventListener('change',()=>reloadEntity(recipient,toAlias()));fromType.addEventListener('change',()=>reloadEntity(source,fromAlias()));
   selectField('dd','ДД',{order:['Да','Нет'],entries:{'Да':{name:'Да'},'Нет':{name:'Нет'}}},'Да');
   form.appendChild(grid);const note=el('textarea');note.placeholder='Текстовое значение (примечание)';form.appendChild(line('Примечание',note));
