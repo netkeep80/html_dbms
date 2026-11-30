@@ -401,6 +401,71 @@ def sandbox_protocol_witness(ctx,tmp):
         print('R2-02n SANDBOX CONTROLLED PEER INVALID/ORPHAN/DUPLICATE, DEFAULT EXPORT, ERROR AND PAGEHIDE PASS',flush=True)
     finally:page.close()
 
+def shell_recovery_witness(ctx,kind,tmp):
+    # Real verified histories built using the trusted public core; no core fault seam.
+    import re,xml.etree.ElementTree as ET
+    page=ctx.new_page();errors=[];dialogs=[];choice={'accept':False}
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    def dialog(d):
+        dialogs.append(d.message)
+        if choice['accept']:d.accept()
+        else:d.dismiss()
+    page.on('dialog',dialog)
+    def save(name):
+        p=Path(tmp)/f'recovery-{kind}-{name}.{kind}'
+        with page.expect_download() as dl:page.locator('#save').click()
+        dl.value.save_as(p)
+        raw=p.read_text('utf8')
+        if kind=='xml':return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
+        return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
+    try:
+        page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
+        fixture=page.evaluate("""async()=>{
+          const db=HTML_DBMS,s=db.newStore(),g=db.commit(s,(await db.genesis(s,{entry:null,a:1},{publish:true})).stage);
+          const append=async(h,path,value,overwrite=false)=>db.commit(s,(await db.preparePatch(s,h,[{op:'add',path,value}],{timestamp:'2026-01-01T00:00:00.000Z'})).stage,{overwrite});
+          const old=await append(g,'/old',2),tail=await append(old,'/tail',3);
+          if((await db.openDatabase(s,g)).status!=='complete')throw Error('fixture genesis');
+          const replacement=await append(g,'/new',4,true);
+          return {g,old,tail,replacement,store:db.snapshot(s)};
+        }""")
+        g,old,tail,replacement=[fixture[x] for x in ('g','old','tail','replacement')]
+        store=fixture['store']
+        assert store['head']==tail and len(store['records'])==3
+        assert old[:22]!=tail[:22] and old[:21]==replacement[:21] and old!=replacement
+        packed=json.dumps(store,separators=(',',':'))
+        if kind=='xml':packed='<![CDATA['+packed+']]>'
+        path=Path(tmp)/f'recovery-input-{kind}.{kind}'
+        path.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
+        page.goto(path.as_uri())
+        expect(page.locator('#status')).to_contain_text('broken:')
+        page.locator('#validation-toggle').click()
+        report=json.loads(page.locator('#validation-report').text_content())
+        assert report['status']=='broken' and report['failedHead']==old and report['authenticatedDescendants']==1
+        page.locator('#recovery-head').fill(g)
+        page.locator('#recover').click()
+        assert len(dialogs)==1 and 'Удалить только аутентифицированных' in dialogs[0]
+        assert save('cancel')==store
+        choice['accept']=True
+        page.locator('#recover').click()
+        expect(page.locator('#current-root')).to_have_text(g)
+        expect(page.locator('#validation-report')).to_contain_text('"deleted"')
+        # First 16 bytes of the IDH, independently encoded without core physicalId.
+        import base64
+        def slot(h):return base64.urlsafe_b64encode(base64.urlsafe_b64decode(h)[:16]).decode().rstrip('=')
+        assert slot(old)==slot(replacement) and slot(tail)!=slot(old)
+        actual=json.loads(page.locator('#validation-report').text_content())
+        assert actual=={'head':g,'deleted':[slot(tail)],'keptInvalidSlot':slot(old)}
+        expected=json.loads(json.dumps(store));expected['head']=g;del expected['records'][slot(tail)]
+        assert save('recovered')==expected
+        assert read_value(page)=={'entry':None,'a':1}
+        page.locator('#head').fill(replacement);page.locator('#open-head').click()
+        expect(page.locator('#current-root')).to_have_text(replacement)
+        assert read_value(page)=={'entry':None,'a':1,'new':4}
+        assert save('replacement')==expected and len(dialogs)==2 and not errors,errors
+        print('R2-02o SHELL RECOVERY CANCEL, EXACT AUTHENTICATED TAIL REMOVAL AND REPLACEMENT REPLAY PASS',kind,flush=True)
+    finally:page.close()
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -411,6 +476,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     sandbox_protocol_witness(ctx,tmp)
     for kind in ('html','xml'):
         shell_controls_witness(ctx,kind,tmp)
+        shell_recovery_witness(ctx,kind,tmp)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
             probe_frames.append(route.request.frame)
