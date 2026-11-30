@@ -44,15 +44,16 @@ for label in base head; do
 done
 builder_status=0
 "$python" tests/coverage-builder.py report "$reports/base" "$reports/head" "$reports/builder-report.json" || builder_status=$?
-node tests/coverage-structural.cjs report "$reports/base" "$reports/head" "$reports/report.json"
-# Collect the seven previously supplemental modules on a distinct exact-HEAD copy.
-# Neither the release dist nor the six-module changed-code gate is modified.
-if [ "$builder_status" -ne 0 ]; then exit "$builder_status"; fi
+# Collect the seven outside modules on distinct exact BASE/HEAD copies.
+# Apply the same changed-code and no-regression gate to their original maps.
+for label in base head; do
+ref="$base"; out="$reports/outside-base"
+if [ "$label" = head ]; then ref="$head"; out="$reports/outside"; fi
 work=$(mktemp -d "$RUNNER_TEMP/coverage-outside-XXXXXX")
 trap 'rm -rf "$work"' EXIT
-out="$reports/outside"; mkdir -p "$out"
-git archive "$head" | tar -x -C "$work"
-node "$root/tests/coverage-structural.cjs" instrument-outside "$work" "$out/meta.json" "$head"
+mkdir -p "$out"
+git archive "$ref" | tar -x -C "$work"
+node "$root/tests/coverage-structural.cjs" instrument-outside "$work" "$out/meta.json" "$ref"
 (
   cd "$work"
   python3 build.py
@@ -65,5 +66,8 @@ node "$root/tests/coverage-structural.cjs" instrument-outside "$work" "$out/meta
   export HDBMS_CASH_DEMO="$work/coverage-cash.html" HDBMS_COVERAGE_BROWSER="$out"
   "$python" "$root/tests/coverage-browser.py" tests/browser_n3.py
 )
-node "$root/tests/coverage-structural.cjs" report-outside "$out" "$reports/outside-report.json"
+rm -rf "$work"
+done
+node "$root/tests/coverage-structural.cjs" report-outside "$reports/outside" "$reports/outside-report.json"
+node tests/coverage-structural.cjs report "$reports/base" "$reports/head" "$reports/report.json" "$reports/outside-base" "$reports/outside"
 exit "$builder_status"

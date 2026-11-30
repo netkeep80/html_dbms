@@ -3,19 +3,20 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process'),vm=require('node:vm'),crypto=require('node:crypto');
 const {createInstrumenter}=require('istanbul-lib-instrument');
 const tool=path.resolve(__dirname,'coverage-structural.cjs'),root=fs.mkdtempSync(path.join(os.tmpdir(),'coverage-gate-')),files=['src/core.js','src/browser-core.js','src/app.js','src/sandbox.js'];
+const outsideFiles=['src/core-node.cjs','examples/cash/build-demo.cjs','examples/cash/build-pages.cjs','examples/cash/cash-entry.js','examples/cash/entry-source.cjs','examples/cash/import-model.cjs','examples/cash/synthetic-pages.cjs'];
 const git=(...args)=>cp.execFileSync('git',args,{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 const source='function f(a,b){let x=0;\nif(a)x++;\nif(b)x+=2;\nreturn x;}\nfor(const args of cases)f(...args);\n';
 function commit(msg){git('add','.');git('commit','-m',msg);return git('rev-parse','HEAD');}
-function maps(dir,ref,cases,{missing=false,wrongHash=false,missingEditor=false,missingEditorMap=false}={}){
+function maps(dir,ref,cases,{missing=false,wrongHash=false,missingEditor=false,missingEditorMap=false,measured=[...files,'src/json-editor.js'],missingSample=null}={}){
  fs.mkdirSync(dir,{recursive:true});const meta={ref,files:{}},samples={};
- for(const file of [...files,'src/json-editor.js']){
+ for(const file of measured){
   if(file==='src/json-editor.js'&&(missingEditorMap||cp.spawnSync('git',['cat-file','-e',ref+':'+file],{cwd:root,stdio:'ignore'}).status!==0))continue;
   const s=git('show',ref+':'+file)+'\n',i=createInstrumenter({coverageGlobalScope:'globalThis',coverageGlobalScopeFunc:false});
   const code=i.instrumentSync(s,file),box={cases};vm.runInNewContext(code,box);
   const sample=JSON.parse(JSON.stringify(box.__coverage__[file])),coverage=JSON.parse(JSON.stringify(i.lastFileCoverage()));coverage.hash=sample.hash;
   meta.files[file]={sha256:wrongHash&&file===files[0]?'0'.repeat(64):sha(s),coverage,lines:s.split('\n').length};
-  if((!missing||file!==files[0])&&(!missingEditor||file!=='src/json-editor.js'))samples[file]=sample;
+  if((!missing||file!==files[0])&&(!missingEditor||file!=='src/json-editor.js')&&file!==missingSample)samples[file]=sample;
  }
  fs.writeFileSync(path.join(dir,'meta.json'),JSON.stringify(meta));fs.writeFileSync(path.join(dir,'node-1.json'),JSON.stringify(samples));
 }
@@ -24,7 +25,13 @@ function run(base,head,oldCases,newCases,options={}){
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'coverage-maps-'));
  try{
   maps(path.join(d,'base'),base,oldCases);maps(path.join(d,'head'),head,newCases,options);
-  const output=path.join(d,'report.json'),r=cp.spawnSync(process.execPath,[options.tool||tool,'report',path.join(d,'base'),path.join(d,'head'),output],{cwd:root,encoding:'utf8'});
+  const output=path.join(d,'report.json'),args=[options.tool||tool,'report',path.join(d,'base'),path.join(d,'head'),output];
+  if(options.outside){
+   maps(path.join(d,'outside-base'),base,oldCases,{measured:outsideFiles});
+   maps(path.join(d,'outside'),head,newCases,{measured:outsideFiles,missingSample:options.missingOutside});
+   args.push(path.join(d,'outside-base'),path.join(d,'outside'));
+  }
+  const r=cp.spawnSync(process.execPath,args,{cwd:root,encoding:'utf8'});
   assert.equal(r.status,options.pass?0:1,'case '+(++caseId)+'\n'+r.stdout+'\n'+r.stderr);
   if(options.wrongHash||options.missingEditorMap){assert.match(r.stderr,/AssertionError/);return;}
   const report=JSON.parse(fs.readFileSync(output,'utf8'));assert.equal(report.pass,!!options.pass);return report;
@@ -118,5 +125,16 @@ try{
  fs.writeFileSync(path.join(root,'src/new.js'),'function uncovered(){return 1;}\n');
  const added=commit('new production');r=run(base,added,[[true,true],[false,false]],[[true,true],[false,false]]);
  assert.deepEqual(r.unmeasuredChanged,['src/new.js']);
+ // Changed outside source requires both maps and the SAME original-element gate.
+ fs.unlinkSync(path.join(root,'src/new.js'));
+ for(const f of outsideFiles){fs.mkdirSync(path.dirname(path.join(root,f)),{recursive:true});fs.writeFileSync(path.join(root,f),source);}
+ const outsideBase=commit('outside inventory');
+ const cash='examples/cash/cash-entry.js';fs.writeFileSync(path.join(root,cash),source.replace('if(a)x++;','if(a)x+=3;'));
+ const outsideHead=commit('changed cash source');
+ r=run(outsideBase,outsideHead,all,all);assert.deepEqual(r.unmeasuredChanged,[cash]);
+ r=run(outsideBase,outsideHead,all,all,{outside:true,pass:true});assert.equal(r.modules[cash].metrics.branches.changed.covered,r.modules[cash].metrics.branches.changed.total);assert.ok(r.modules[cash].metrics.branches.changed.total>0);
+ r=run(outsideBase,outsideHead,all,[[true,true]],{outside:true});assert.ok(r.modules[cash].uncoveredChanged.some(x=>x.kind==='branches'));
+ r=run(outsideBase,outsideHead,all,all,{outside:true,missingOutside:cash});assert.ok(r.modules[cash].regressions.some(x=>x.reason==='production module not observed in coverage run'));
+ console.log('R2-02k OUTSIDE CHANGED SOURCE GATE SELFTEST PASS');
  console.log('N49-A02 COVERAGE GATE SELFTEST PASS: unchanged branch loss, compensation, implicit else, shifted coordinates, missing samples, source hash, new module');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

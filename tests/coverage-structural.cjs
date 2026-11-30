@@ -134,10 +134,20 @@ function translate(loc,map){
 }
 const sig=(loc,group,label)=>JSON.stringify([loc,group,label]);
 function elementKey(kind,x,loc=x.loc,group=x.group){return kind==='branches'?JSON.stringify([group,x.label]):sig(loc,group,x.label);}
-function report(baseDir,headDir,output){
- const base=load(baseDir),head=load(headDir),result={base:base.ref,head:head.ref,method:'Istanbul instrumented test-only original JS locations; exact production artifacts verified separately',scope:files,modules:{},pass:true};
+function report(baseDir,headDir,output,outsideBaseDir,outsideHeadDir){
+ const base=load(baseDir),head=load(headDir),scope=[...files];
+ assert.equal(!!outsideBaseDir,!!outsideHeadDir,'both outside BASE/HEAD samples are required');
+ if(outsideBaseDir){
+  for(const [target,dir] of [[base,outsideBaseDir],[head,outsideHeadDir]]){
+   const supplemental=load(dir);assert.equal(supplemental.ref,target.ref,'outside exact ref');
+   assert.deepEqual(Object.keys(supplemental.files).sort(),outsideFiles.slice().sort(),'outside exact inventory');
+   for(const file of outsideFiles){assert.ok(!target.files[file],'duplicate coverage module '+file);target.files[file]=supplemental.files[file];target.observed[file]=supplemental.observed[file];}
+  }
+  scope.push(...outsideFiles);
+ }
+ const result={base:base.ref,head:head.ref,method:'Istanbul instrumented test-only original JS locations; exact production artifacts verified separately',scope,modules:{},pass:true};
  // Refuse silently omitted new or modified production JS modules. Broader
- // inventory (including build/Python and cash code) remains #66.
+ // inventory must be explicitly measured on both exact trees.
  const changedFiles=cp.execFileSync('git',['diff','--name-only',base.ref,head.ref],{encoding:'utf8'}).trim().split('\n');
  // The Python builder has its own original-source maps and mandatory gate.
  const builderPath=path.join(path.dirname(output),'builder-report.json');
@@ -157,10 +167,10 @@ function report(baseDir,headDir,output){
   builderVerified=true;if(!b.pass)result.pass=false;
  }
  if(builderChanged&&!builderVerified)result.pass=false;
- const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!files.includes(f)&&!(f==='build.py'&&builderVerified));
+ const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!scope.includes(f)&&!(f==='build.py'&&builderVerified));
  if(outside.length){result.unmeasuredChanged=outside;result.pass=false;console.error('COVERAGE SCOPE MUST BE EXTENDED',outside);}
  const exists=(ref,file)=>cp.spawnSync('git',['cat-file','-e',ref+':'+file],{stdio:'ignore'}).status===0;
- for(const file of files){
+ for(const file of scope){
   const presentBase=exists(base.ref,file),presentHead=exists(head.ref,file),old=base.files[file],now=head.files[file];
   assert.equal(!!old,presentBase,'missing/extra BASE map '+file);assert.equal(!!now,presentHead,'missing/extra HEAD map '+file);
   if(required.includes(file))assert.ok(presentBase&&presentHead,'required production module '+file);
