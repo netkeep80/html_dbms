@@ -849,6 +849,44 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert page.locator('#current-root').text_content()==full['head']
         stable=Path(tmp)/f'stable-{kind}.{kind}';download('#save',stable);assert physical(stable,kind)==full
         print('R2-02b TRUSTED API / SANDBOX / EXTERNAL VERIFY PASS',kind,flush=True)
+        # R2-02r: external verification error and stale-context isolation.
+        report_before=page.locator('#validation-report').text_content()
+        page.locator('#head').fill('bad')
+        assert not verify_action('#verify-file')
+        expect(page.locator('#status')).to_have_text('INVALID_HEAD: Invalid IDH')
+        assert page.locator('#validation-report').text_content()==report_before
+        assert page.locator('#current-root').text_content()==full['head']
+        page.locator('#head').fill(full['head'])
+        # Gate a real native decrypt after completion, then invalidate only the
+        # captured field. No replacement verifier, no synthetic success report.
+        stale=page.evaluate("""async()=>{
+          const sub=crypto.subtle, original=sub.decrypt;
+          const field=document.getElementById('head'), previous=field.value;
+          const report=document.getElementById('validation-report'), reportNode=report.firstChild;
+          const status=document.getElementById('status'), statusText=status.textContent, statusClass=status.className;
+          let notify,release,seen=false;
+          const entered=new Promise(r=>notify=r), hold=new Promise(r=>release=r);
+          sub.decrypt=async function(...args){
+            const out=await original.apply(this,args);
+            if(!seen){seen=true;notify();await hold;}
+            return out;
+          };
+          try{
+            const operation=document.getElementById('verify-file').onclick();
+            await Promise.race([entered,Promise.resolve(operation).then(()=>{throw Error('external verification completed before native decrypt gate');})]);
+            field.value='bad';release();await operation;
+            return {seen,field:field.value,reportSame:report.firstChild===reportNode,
+                    statusSame:status.textContent===statusText&&status.className===statusClass};
+          }finally{release();sub.decrypt=original;field.value=previous;}
+        }""")
+        assert stale=={'seen':True,'field':'bad','reportSame':True,'statusSame':True}
+        assert page.locator('#head').evaluate('e=>e.value')==full['head']
+        assert page.locator('#current-root').text_content()==full['head']
+        assert page.locator('#validation-report').text_content()==report_before
+        assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+        stable=Path(tmp)/f'external-stale-{kind}.{kind}'
+        download('#save',stable);assert physical(stable,kind)==full
+        print('R2-02r EXTERNAL INVALID IDH AND STALE CONTEXT / STORE ISOLATION PASS',kind,flush=True)
         # An independent native GCM event with valid address/hash and impossible U is limited, not broken.
         bad=page.evaluate(r"""async data=>{
           const b64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
