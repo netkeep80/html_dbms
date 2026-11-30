@@ -1,0 +1,33 @@
+# #66/R1 — конечный проект для независимого ревью
+
+**Проект R1. Не ACCEPT R1 и не разрешение R2.** G57 подтверждён независимым супераудитором: HEAD `e1e25b4436c1b8b09654f683c75cf45e33914ba5`, TREE `d127b3aa22b6c83bc8a3f0de284b1cb03bb1b11b`, CI 4/4 PASS. BASE `5c624bb45e9affacf70ccc9edc0163af0898776f`, TREE `94a53c16d73ef8e02e34121a65805ec85ca08560`. Все 129 исходных blobs/modes сохранены. Production, действующие нормы, test gates и fixtures не изменены. R0 не повторялся.
+
+## Содержательное ревью
+
+129 логических групп в 64 файлах; точные исходные диапазоны и blobs, entrypoints/consumers, необходимость контрактов, witnesses и риски. Все 1284 функции, 23802 структурные единицы и 4715 AST arms G57 принадлежат ровно одной группе по начальной координате; cross-boundary parents указаны, без суммирования пересекающихся inclusive ranges. Исходные G57 caller/LOC/bytes/complexity/dynamic maps сохранены. Не доказывается минимальность каждой инструкции, неизвестные комбинации входов не считаются недостижимыми. Вне конечного реестра C01–C08 ничего не удалять.
+
+## Нормативный проект
+
+41 действующий HDBMS ID, 231 исходный фрагмент, 231 различная процедура приёмки, 252 проверочных подусловия; 142 составных кандидата вручную разобраны, 503 предлагаемых обязательства с обратной связью до original text/ID/blob. Каждый проектный предикат содержит ожидаемый результат и shared scenario/implementation/test anchors или manual gate, исходная нормативная сила сохраняется. Не создавать 503 RepoGuard-файла. Проект не активирован; существующий статус 18 partial direct witnesses / 209 entailment gaps / 4 separate gate fragments остаётся честным. Ни общий PASS, ни предложенный assertion не являются доказательством уже исполненного test. R2 выполняет новые проверки. Overlaps/lifecycle status корректировать без удаления обязательств; отдельные #4/#31/#48/#50, разрешение Pages сохраняются.
+
+## План покрытия
+
+642 исходных zero-hit records; 587 прежних KEEP сохранены, все 46 INVESTIGATE разобраны (44 KEEP, 2 SIMPLIFY). Итог 631 KEEP, 5 REMOVE (sameHead), 6 SIMPLIFY. 104 исходных scenario sets сохранены как организационная основа, новые индивидуальные witnesses уточнены; ни один новый hit не заявлен. 12 API, 15 error occurrences, 20 transition families получают прямые/контролируемые witnesses. unpackHead/rootId и остальные принятые API KEEP. Защитные guards сохраняются; isolated exact-source fault witnesses не выдают за обычную достижимость, никакой искусственной отметки counters. 100% всех product modules, separate builder/tooling and self-tests, не рекурсивное покрытие тестов. Uninstrumented native HTML/XML обязателен.
+
+## Ограниченный проект очистки
+
+C01 private sameHead delete; C02 eventApply unused default; C03 private number input arm; C04 selectField optional callback with retained noop; C05 fold wrapper calling norm via existing require (export/name/arity retained); C06 shared frozen TYPE_DOCUMENTS via existing require (object identity consolidation explicit); C07 private local dictionary Patch from-remap — только add/replace literal ops; C08 document.contentType ||'' redundant fallback — новый кандидат на отдельное подтверждение. Exact substitutions/parse, 14 fold/norm values + 2 TypeError, equal frozen maps, 8 escaped remap scenarios verified in memory. Никаких записей production. Не включать unused ty (observable getter), repeated validation/reads (trust/order/admission), Math.max spread (RangeError counterexample on Node22.16 at 200000 elements). Независимые oracle не консолидировать с production.
+
+41 transfer-or-confirm: 13 CONFIRM, 28 TRANSFER, точные канонические строки/blob и смысл. Принятый help/HDBMS-16/HDBMS-42 design сохранён без пересмотра. Stale mutation seam: короткая строка встречается дважды, новый уникальный from включает предшествующий `spend(t.work,16*G.length);\n `; in-memory старый и новый мутант byte-identical, unique seam сохраняется после comment masking. До/после R2 actual killed только ERR_ASSERTION, сохранить прочие mutation/source-as-data seams, builder exact source, HDBMS-20 approved synthetic dataset, fresh exact shell and same-file native CRUD. Help-only и comment-only разные commits; перед comment-only перенос смысла/изменение нормы отдельно; AST/token identity относительно непосредственного parent.
+
+## Архив и минимальный состав
+
+Полный проект и проверяемые таблицы в ANet G58: `/html_dbms/anet/g00000000000000000058/r1-evidence-G58.zip`, file_id `file_000000009070821084f59b65f33faf24`, 491497 Б, SHA-256 `0b2133045768f1082071fd02b0a49f6479342913973b55d439484809f9cb84eb`. Readback bytes и SHA256SUMS 24/24, repeat table joins/candidate witness hashes match. G56/G57 exact input archives and scripts listed in provenance.json. R1-FINAL-PLAN.md, cleanup-register.md, atomic-obligations.json, normative-final.json, block-necessity.json, gap-plan-final.json, comment-transfer-final.json, api-error-final.json, transition-review-final.json. Новых постоянных анализаторов не добавлено.
+
+G57 added tree: 173 files (171 R0 + 2 R1), 7368173 Б; данный отчёт +1, collection обновлена. Предлагаемый минимальный долговременный Git: этот отчёт, минимальная exact collection и пока нужен inactive HDBMS-P66-01 для causal relation. Остальные 171 из 174 added files — архивировать и рассмотреть удаление только после ACCEPT R1. Обязательное условие перед любым удалением: отдельный полный архив всех exact added blobs/modes принятого R1 HEAD, exact manifest vs tree, readback SHA-256 в ANet; не выдавать старый snapshot за полную копию позднего tree. Git history сохраняется; никакого force. В R1 не удалён ни один файл.
+
+## Малые R2-коммиты — только после независимого разрешения
+
+R2-00 exact archive/retire research; R2-01 test-only stale seam with actual mutation witness; R2-02a/b/c/d objective test families on unchanged production; R2-03 C01; R2-04 C02; R2-05 C03/C04; R2-06 C07; R2-07 C05/C06; R2-08 C08 только после явного согласия; R2-09 help-only; R2-10 normative normalization + 28 transfers and accepted HDBMS-16/42 revision; R2-11 comment-only with immediate-parent AST/token identity; R2-12a/b close remaining measured gaps, full actual structural/normative/API/error/state gate; R2-13 exact independent review. Ни одно изменение вне реестра не разрешается по умолчанию. Все действующие gates на каждом шаге, no wire/counter/API/fixture change. Итоговые размеры измерить после сборок, не обещать точное уменьшение заранее.
+
+**STOP.** Не начинать R2, merge, Pages или AES Studio. Exact current HEAD CI требуется отдельно; G57 PASS не переносится автоматически. Независимый супераудитор должен оценить полноту декомпозиции и доказательства предлагаемой очистки.
