@@ -332,6 +332,75 @@ def shell_controls_witness(ctx,kind,tmp):
         print('R2-02m SHELL GENESIS CANCEL/REFUSAL, CLIPBOARD, BUSY, IMPORT AND EXACT STORE PASS',kind,flush=True)
     finally:page.close()
 
+def sandbox_protocol_witness(ctx,tmp):
+    # Controlled peer of the exact bootstrap, not the trusted production shell.
+    # Real native sandbox, MessagePort and Blob-module loading; deliberate malformed
+    # peer messages and synthetic pagehide exercise defensive protocol boundaries.
+    page=ctx.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    path=Path(tmp)/'sandbox-protocol-host.html'
+    path.write_text('<!doctype html><html><body></body></html>',encoding='utf8')
+    bootstrap=(ROOT/'src/sandbox.js').read_text('utf8')
+    def start():
+        page.goto(path.as_uri())
+        page.evaluate("""source=>{
+          const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');
+          const state=window.peer={received:[],ready:0,port:null};
+          addEventListener('message',e=>{
+            if(e.source!==f.contentWindow||e.data?.kind!=='html-dbms-ready'||e.ports.length!==1)return;
+            state.ready++;state.port=e.ports[0];state.port.onmessage=e=>state.received.push(e.data);
+          });
+          f.srcdoc='<html><body><div id="app"></div><script>'+source.replace(/<\\/script/gi,'<\\\\/script')+'</'+'script></body></html>';
+          document.body.appendChild(f);
+        }""",bootstrap)
+        page.wait_for_function('peer.ready===1 && peer.port!==null')
+        frame=page.frames[1]
+        assert page.locator('iframe').get_attribute('sandbox')=='allow-scripts'
+        assert frame.evaluate("()=>{try{parent.document;return false}catch(e){return e.name==='SecurityError'}}")
+        return frame
+    def send(message):page.evaluate('m=>peer.port.postMessage(m)',message)
+    def received():return page.evaluate('peer.received')
+    def count(n):page.wait_for_function('n=>peer.received.length>=n',arg=n)
+    try:
+        frame=start()
+        send(None);send('malformed scalar')
+        source="""export async function main(api,host){
+          const h=await api.getHead();const v=await api.read('/x');
+          host.textContent=JSON.stringify([h,v]);
+        }"""
+        send({'kind':'html-dbms-start','source':source})
+        count(1)
+        assert received()==[{'kind':'html-dbms-rpc','id':1,'method':'getHead','payload':{}}]
+        send({'kind':'html-dbms-start','source':"export function main(){throw Error('duplicate start executed')}"})
+        send({'kind':'html-dbms-reply','id':999,'ok':True,'value':'orphan'})
+        send({'kind':'html-dbms-reply','id':1,'ok':True,'value':'test-head'})
+        count(3)
+        messages=received()
+        assert len(messages)==3
+        assert {'kind':'html-dbms-ack','id':1} in messages[1:]
+        assert {'kind':'html-dbms-rpc','id':2,'method':'read','payload':{'pointer':'/x'}} in messages[1:]
+        send({'kind':'html-dbms-reply','id':2,'ok':True,'value':42})
+        count(4);expect(frame.locator('#app')).to_have_text('["test-head",42]')
+        assert received()[3]=={'kind':'html-dbms-ack','id':2}
+        # Controlled lifecycle fault: invoke the real pagehide listener, not a claim
+        # about delivery of pagehide during real cross-document navigation.
+        frame.evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))")
+        count(5)
+        assert received()[4]=={'kind':'html-dbms-revoke'}
+        frame.evaluate("dispatchEvent(new PageTransitionEvent('pagehide'))")
+        assert len(received())==5 and not errors,errors
+        for source,name,error in [
+            ('export const main=42','main','Не найден export main'),
+            ("export function main(){throw 'R2 primitive rejection'}",'main','R2 primitive rejection')]:
+            frame=start()
+            send({'kind':'html-dbms-start','source':source,'exportName':name})
+            count(1)
+            assert received()==[{'kind':'html-dbms-error','error':error}]
+            expect(frame.locator('#app')).to_have_text('Ошибка запуска entry: '+error)
+            assert not errors,errors
+        print('R2-02n SANDBOX CONTROLLED PEER INVALID/ORPHAN/DUPLICATE, DEFAULT EXPORT, ERROR AND PAGEHIDE PASS',flush=True)
+    finally:page.close()
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -339,6 +408,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     ctx.route('http**/*',lambda r:r.abort())
     block_service_workers(ctx,network)
     focus_failures=[]
+    sandbox_protocol_witness(ctx,tmp)
     for kind in ('html','xml'):
         shell_controls_witness(ctx,kind,tmp)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
