@@ -322,7 +322,10 @@ def shell_controls_witness(ctx,kind,tmp):
         page.locator('#head').fill(g);click('open-head')
         expect(page.locator('#status')).to_contain_text('БД проверена и открыта.')
         with page.expect_file_chooser() as picker:click('import')
-        picker.value.set_files(str(before_path))
+        if kind=='html':picker.value.set_files(str(before_path))
+        else:
+            # Existing XHTML import seam: Playwright FileChooser rejects lower-case tagName.
+            page.locator('#input-html').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name,{type:'application/xml'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'raw':before_path.read_text('utf8'),'name':before_path.name})
         page.wait_for_function("document.getElementById('input-html').value==='' && document.getElementById('status').textContent.includes('БД проверена и открыта.')")
         assert head()==g and read_value(page)=={'entry':None}
         assert physical(save('after'))==before and not errors,errors
