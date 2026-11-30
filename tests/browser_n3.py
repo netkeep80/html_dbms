@@ -193,8 +193,61 @@ def cash_focus_witness(page,frame,errors):
     q.fill('');q.press('Tab')
     assert page.locator('#head').evaluate('e=>e.value')==before
     passed=actual_tab=='Операции(Фонд)' and opened and not tab_errors and not control_errors
-    if passed:print('R2-02k SINGLE GESTURE TAB AND CONTROL PASS',flush=True)
+    if passed:
+        for observation in (tab_trace,control_trace):
+            assert any(e['type']=='click' and e['trusted'] and e['original'] and e['connected'] for e in observation['trace']),observation
+        print('R2-02k SINGLE GESTURE TAB AND CONTROL PASS',flush=True)
     return {'passed':passed,'active':actual_tab,'opened':opened,'tabErrors':tab_errors,'controlErrors':control_errors,'tabTrace':tab_trace,'controlTrace':control_trace}
+
+def cash_control_identity_witness(page,frame,errors):
+    # Result-only refresh must preserve the live controls and unsaved draft.
+    def button(name):return frame.get_by_role('button',name=name,exact=True)
+    def remember(locators):return [loc.evaluate_handle('e=>e') for loc in locators]
+    def unchanged(handles):
+        try:
+            for handle in handles:assert handle.evaluate('e=>e.isConnected')
+        finally:
+            for handle in handles:handle.dispose()
+    before=page.locator('#head').evaluate('e=>e.value')
+    count=len(errors)
+    button('+ Транзакция').click()
+    amount=frame.locator('.form input[name=amount]')
+    note=frame.locator('.form textarea')
+    amount.fill('7.89');note.fill('R2 unsaved draft')
+    q=frame.get_by_placeholder('Поиск в транзакциях')
+    handles=remember([q,amount,note,button('Операции(Фонд)'),button('Записать транзакцию')])
+    q.fill('N3_CASH_CRUD_728193');q.press('Tab')
+    expect(frame.locator('.ledger tbody tr')).to_have_count(1)
+    expect(frame.locator('.ledger tbody tr')).to_contain_text('12,34')
+    unchanged(handles)
+    period=frame.locator('.controls input[type=date]')
+    start=period.first.input_value()
+    mode=frame.locator('.controls select').filter(has=frame.locator('option[value="Нарастающий"]'))
+    handles=remember([q,amount,note,period.first,period.nth(1),mode,button('Записать транзакцию')])
+    period.first.fill('2026-03-01')
+    mode.select_option('Нарастающий')
+    period.first.fill(start);mode.select_option('По периоду')
+    unchanged(handles)
+    expect(amount).to_have_value('7.89');expect(note).to_have_value('R2 unsaved draft')
+    expect(frame.locator('.ledger tbody tr')).to_have_count(1)
+    q.fill('');q.press('Tab')
+    button('Отмена').click()
+    expect(frame.locator('.ledger tbody tr')).to_have_count(721)
+    button('Операции(Фонд)').click()
+    subject=frame.locator('.controls select').first
+    period=frame.locator('.controls input[type=date]')
+    mode=frame.locator('.controls select').filter(has=frame.locator('option[value="Нарастающий"]'))
+    handles=remember([subject,period.first,period.nth(1),mode,button('Транзакции')])
+    subject.select_option(label='Фонд_F001')
+    expect(frame.locator('.report h2')).to_have_text('Операции(Фонд) · Фонд_F001')
+    period.first.fill('2026-03-01');mode.select_option('Нарастающий')
+    period.first.fill(start);mode.select_option('По периоду')
+    unchanged(handles)
+    button('Транзакции').click()
+    expect(frame.locator('.ledger tbody tr')).to_have_count(721)
+    assert page.locator('#head').evaluate('e=>e.value')==before
+    assert page.locator('#tx-preview').count()==0 and len(errors)==count
+    print('R2-02k RESULT REFRESH CONTROL IDENTITY, DRAFT AND NO-WRITE PASS',flush=True)
 
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
@@ -514,6 +567,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         cash_dictionary_witness(page,cf,accept_preview)
         focus_result=cash_focus_witness(page,cf,errors)
         if not focus_result['passed']:focus_failures.append({'format':kind,**focus_result})
+        else:cash_control_identity_witness(page,cf,errors)
         # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
         fill_patch(page,'[{"op":"remove","path":"/transactions/rows/720"}]')
         old=page.locator('#head').evaluate('e=>e.value')
