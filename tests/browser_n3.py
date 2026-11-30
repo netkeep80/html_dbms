@@ -64,6 +64,83 @@ def cash_report_witness(frame):
     button('Транзакции').click();choose_mode('По периоду');set_date(0,'2026-01-01');set_date(1,'2026-12-31');check_ledger(fixture['entries'])
     print('R2-02g CASH SIX REPORTS, CATEGORY TOTALS, HISTOGRAMS, PERIOD AND SEARCH PASS',flush=True)
 
+def cash_dictionary_witness(page,frame,accept_preview):
+    def button(name):return frame.get_by_role('button',name=name,exact=True)
+    def head():return page.locator('#head').evaluate('e=>e.value')
+    def field(name):return frame.locator('.form [name="'+name+'"]')
+    def reject(action,error):
+        before=head()
+        button(action).click()
+        expect(frame.locator('.form-error')).to_contain_text(error)
+        assert head()==before and page.locator('#tx-preview').count()==0
+        expect(button(action)).to_be_enabled()
+    def commit(action,success):
+        before=head()
+        button(action).click();accept_preview()
+        expect(frame.locator('#cash-msg')).to_contain_text(success)
+        assert head()!=before
+        expect(frame.locator('.form')).to_have_count(0)
+    # Verify the original transaction and edited fund through authenticated replay.
+    row=read_value(page,'/transactions/rows/720')
+    assert row['amountMinor']==1234 and 'amount' not in row and row['note']=='N3_CASH_CRUD_728193'
+    assert row['n']==721 and row['dd']=='Да'
+    funds=read_value(page,'/funds')
+    ids=[k for k in funds['order'] if funds['entries'][k]['name']=='N3_CASH_FUND_UPDATED_728193']
+    assert len(ids)==1 and funds['entries'][ids[0]]=={'id':ids[0],'name':'N3_CASH_FUND_UPDATED_728193','extra':[]}
+    button('+ Справочник').click()
+    field('alias').fill('bad/alias');field('title').fill('R2 projects')
+    reject('Создать справочник','ID справочника:')
+    field('alias').fill('r2projects');field('title').fill(' ')
+    reject('Создать справочник','Укажите название')
+    field('title').fill('R2 projects')
+    for reserved in ('transactions','funds','entry'):
+        field('alias').fill(reserved);reject('Создать справочник','ID справочника уже существует')
+    field('alias').fill('r2projects')
+    commit('Создать справочник','Справочник «R2 projects» создан')
+    empty={'sourceSheet':'R2 projects','alias':'r2projects','entries':{},'order':[]}
+    assert read_value(page,'/r2projects')==empty
+    button('+ Запись').click()
+    field('name').fill(' ')
+    reject('Добавить запись','Название не может быть пустым')
+    field('name').fill(' R2 Alpha ')
+    field('extra').fill('{')
+    reject('Добавить запись','корректным JSON-массивом')
+    field('extra').fill('{}')
+    reject('Добавить запись','должны быть JSON-массивом')
+    extra=[None,'',42,{'active':True}]
+    field('extra').fill(json.dumps(extra))
+    before=head()
+    field('name').press('Enter');accept_preview()
+    expect(frame.locator('#cash-msg')).to_contain_text('Добавлена запись')
+    assert head()!=before
+    key='r2projects-0001';record={'id':key,'name':'R2 Alpha','extra':extra}
+    expected={**empty,'order':[key],'entries':{key:record}}
+    assert read_value(page,'/r2projects')==expected
+    button('+ Запись').click();field('name').fill(' r2 ALPHA ')
+    reject('Добавить запись','уже есть запись с таким названием')
+    before=head();button('Отмена').click()
+    expect(frame.locator('.form')).to_have_count(0);assert head()==before
+    frame.locator('tr',has_text='R2 Alpha').get_by_role('button',name='Изменить').click()
+    field('name').fill('R2 Beta');field('extra').fill('')
+    commit('Сохранить изменения','Изменена запись')
+    expected['entries'][key]={'id':key,'name':'R2 Beta','extra':[]}
+    assert read_value(page,'/r2projects')==expected
+    # Exercise optional document association without introducing a dangling transaction reference.
+    frame.locator('.dict-nav').get_by_role('button',name='Типы Сущностей',exact=True).click()
+    original=read_value(page,'/entityTypes')
+    button('+ Запись').click();field('name').fill('R2 Custom Type')
+    field('documentAlias').select_option('r2projects')
+    commit('Добавить запись','Добавлена запись')
+    types=read_value(page,'/entityTypes');added=types['order'][-1]
+    assert types['order']==original['order']+[added]
+    assert types['entries']=={**original['entries'],added:{'id':added,'name':'R2 Custom Type','extra':[],'documentAlias':'r2projects'}}
+    frame.locator('tr',has_text='R2 Custom Type').get_by_role('button',name='Изменить').click()
+    field('documentAlias').select_option('')
+    commit('Сохранить изменения','Изменена запись')
+    del types['entries'][added]['documentAlias']
+    assert read_value(page,'/entityTypes')==types
+    print('R2-02j CASH DICTIONARY CREATE, VALIDATION, ENTER, EDIT, ASSOCIATION AND EXACT REPLAY PASS',flush=True)
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -378,6 +455,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         cf.get_by_role('button',name='Сохранить изменения').click();accept_preview()
         expect(cf.locator('#cash-msg')).to_contain_text('Изменена запись')
         expect(cf.locator('tr',has_text='N3_CASH_FUND_UPDATED_728193')).to_have_count(1)
+        cash_dictionary_witness(page,cf,accept_preview)
         # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
         fill_patch(page,'[{"op":"remove","path":"/transactions/rows/720"}]')
         old=page.locator('#head').evaluate('e=>e.value')
