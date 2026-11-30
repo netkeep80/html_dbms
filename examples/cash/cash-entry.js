@@ -175,8 +175,8 @@ export async function main(db,mount){
 
  const timeRange=()=>mode==='По периоду'?{fromSerial:from,toSerial:to}:{fromSerial:-Infinity,toSerial:to};
  function renderTabs(){const nav=$('cash-tabs');nav.replaceChildren();for(const name of ['Транзакции',...REPORTS.map(r=>r.tab),'Справочники'])nav.appendChild(btn(name,()=>{tab=name;dictForm=null;editingId=null;render();},name===tab?'active':''));}
- function controlPeriod(host){const div=el('div',undefined,'controls');div.appendChild(line('Режим',choose(['По периоду','Нарастающий'],mode,x=>{mode=x;render();})));
-  for(const [name,value,set] of [['С',from,x=>from=x],['По',to,x=>to=x]]){const inp=el('input');inp.type='date';inp.value=dateFromExcel(value);inp.addEventListener('change',()=>{if(!inp.value)return;set(dateToExcel(inp.value));render();});div.appendChild(line(name,inp));}
+ function controlPeriod(host,refresh){const div=el('div',undefined,'controls');div.appendChild(line('Режим',choose(['По периоду','Нарастающий'],mode,x=>{mode=x;refresh();})));
+  for(const [name,value,set] of [['С',from,x=>from=x],['По',to,x=>to=x]]){const inp=el('input');inp.type='date';inp.value=dateFromExcel(value);inp.addEventListener('change',()=>{if(!inp.value)return;set(dateToExcel(inp.value));refresh();});div.appendChild(line(name,inp));}
   host.appendChild(div);
  }
  function renderMetrics(host,inc,out,balance,n){const area=el('div',undefined,'summary');for(const [name,value] of [['Поступления',money(inc)],['Расходы',money(out)],['Остаток',money(balance)],['Транзакций',n]]){const box=el('div',undefined,'metric');box.appendChild(el('span',name));box.appendChild(el('strong',value));area.appendChild(box);}host.appendChild(area);}
@@ -206,8 +206,11 @@ export async function main(db,mount){
     await db.patch([{op:'add',path:'/transactions/rows/-',value:row}]);tx=await db.read('/transactions');validateMoneyRows(tx.rows);showCreate=false;await render();message('Транзакция добавлена. Сохраните HTML кнопкой в системной панели.');
   });box.appendChild(form);host.appendChild(box);
  }
- function renderTransactions(host){controlPeriod(host);const ctrl=el('div',undefined,'controls');const q=el('input');q.placeholder='Поиск в транзакциях';q.value=search;q.style.width='300px';q.addEventListener('change',()=>{search=q.value;render();});ctrl.appendChild(q);
-  ctrl.appendChild(btn(showCreate?'Скрыть форму':'+ Транзакция',()=>{showCreate=!showCreate;render();},'primary'));host.appendChild(ctrl);if(showCreate)transactionForm(host);
+ // A control change must not remove the target of an in-progress pointer gesture.
+ function renderTransactions(host){const results=el('div'),refresh=()=>{validateMoneyRows(tx.rows);results.replaceChildren();renderTransactionResults(results);};controlPeriod(host,refresh);const ctrl=el('div',undefined,'controls');const q=el('input');q.placeholder='Поиск в транзакциях';q.value=search;q.style.width='300px';q.addEventListener('change',()=>{search=q.value;refresh();});ctrl.appendChild(q);
+  ctrl.appendChild(btn(showCreate?'Скрыть форму':'+ Транзакция',()=>{showCreate=!showCreate;render();},'primary'));host.appendChild(ctrl);if(showCreate)transactionForm(host);host.appendChild(results);refresh();
+ }
+ function renderTransactionResults(host){
   const period=timeRange(),needle=norm(search);
   const filtered=tx.rows.filter(r=>{if(r.date<period.fromSerial||r.date>period.toSerial)return false;if(!needle)return true;return norm([...visibleTransaction(r),decimalMinor(minorAmount(r))].join(' ')).includes(needle);});
   const fund=idByLabel(docs.entityTypes,'Фонд'), totals=calculateLedger(filtered,fund);
@@ -240,7 +243,9 @@ export async function main(db,mount){
   ns('text',{x:w-right,y:15,'text-anchor':'end',fill:'#567185','font-size':12},'положительный остаток →');
   plot.appendChild(svg);host.appendChild(plot);
  }
- function renderReport(host,report){const selectorDoc=docs[report.selectorAlias];const control=el('div',undefined,'controls');control.appendChild(line('Субъект',dropdown(selectorDoc,chosen[report.tab],id=>{chosen[report.tab]=id;render();})));host.appendChild(control);controlPeriod(host);
+ function renderReport(host,report){const selectorDoc=docs[report.selectorAlias],results=el('div'),refresh=()=>{validateMoneyRows(tx.rows);results.replaceChildren();renderReportResults(results,report,selectorDoc);};const control=el('div',undefined,'controls');control.appendChild(line('Субъект',dropdown(selectorDoc,chosen[report.tab],id=>{chosen[report.tab]=id;refresh();})));host.appendChild(control);controlPeriod(host,refresh);host.appendChild(results);refresh();
+ }
+ function renderReportResults(host,report,selectorDoc){
   const catDoc=report.mode==='participants'?docs.participants:docs.transactionTypes;
   const totals=calculateReport(tx.rows,report,chosen[report.tab],catDoc.order,timeRange(),docs);
   const area=el('div',undefined,'report');area.appendChild(el('h2',report.tab+' · '+labelById(selectorDoc,chosen[report.tab])));
