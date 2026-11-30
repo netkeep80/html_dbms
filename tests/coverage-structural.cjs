@@ -48,6 +48,33 @@ function instrument(root,output,ref){
  }
  fs.writeFileSync(output,JSON.stringify(meta,null,2));
 }
+// R2-02h: supplemental original-source observations; the existing changed-code gate is unchanged.
+const outsideFiles=['src/core-node.cjs','examples/cash/build-demo.cjs','examples/cash/build-pages.cjs','examples/cash/cash-entry.js','examples/cash/entry-source.cjs','examples/cash/import-model.cjs','examples/cash/synthetic-pages.cjs'];
+function instrumentOutside(root,output,ref){
+ const meta={ref,files:{}};
+ for(const file of outsideFiles){
+  const p=path.join(root,file),original=fs.readFileSync(p,'utf8');
+  assert.equal(sha(original),sha(cp.execFileSync('git',['show',ref+':'+file])),'exact original source '+file);
+  const tool=createInstrumenter({esModules:true,compact:false,preserveComments:true,coverageGlobalScope:'globalThis',coverageGlobalScopeFunc:false});
+  const code=tool.instrumentSync(original,file),match=/\b(?:var|let|const)\s+hash\s*=\s*['"]([a-f0-9]{40})['"]\s*;/.exec(code);
+  assert.ok(match,'Missing Istanbul runtime hash '+file);
+  const coverage=tool.lastFileCoverage();coverage.hash=match[1];meta.files[file]={sha256:sha(original),coverage,lines:original.split('\n').length};
+  fs.writeFileSync(p,code);
+ }
+ fs.writeFileSync(output,JSON.stringify(meta,null,2));
+}
+function reportOutside(dir,output){
+ const data=load(dir),result={head:data.ref,method:'Supplemental original-source Istanbul samples; not full coverage gate',modules:{}};
+ assert.deepEqual(Object.keys(data.files).sort(),outsideFiles.slice().sort());
+ for(const file of outsideFiles){
+  const m=data.files[file];assert.equal(m.sha256,sha(cp.execFileSync('git',['show',data.ref+':'+file])));assert.ok(data.observed[file],file+' not observed');
+  const byKind=elements(m.coverage),metrics={},gaps=[];
+  for(const [kind,rows] of Object.entries(byKind)){metrics[kind]=count(rows);gaps.push(...rows.filter(x=>!x.hit).map(x=>({kind,...x})));}
+  result.modules[file]={sha256:m.sha256,hash:m.coverage.hash,samples:data.observed[file],metrics,gaps};
+  console.log('SUPPLEMENTAL COVERAGE',file,JSON.stringify(metrics),'gaps',gaps.length);
+ }
+ fs.writeFileSync(output,JSON.stringify(result,null,2));
+}
 function load(dir){
  const meta=JSON.parse(fs.readFileSync(path.join(dir,'meta.json'),'utf8')),observed={};
  for(const name of Object.keys(meta.files))observed[name]=0;
@@ -185,5 +212,5 @@ function report(baseDir,headDir,output){
  if(!result.pass)process.exitCode=1;
 }
 if(require.main===module){const [mode,...args]=process.argv.slice(2);
- if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else throw Error('coverage mode');
+ if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else if(mode==='instrument-outside')instrumentOutside(...args);else if(mode==='report-outside')reportOutside(...args);else throw Error('coverage mode');
 }else module.exports={elements,hunks,report,elementKey,translate};

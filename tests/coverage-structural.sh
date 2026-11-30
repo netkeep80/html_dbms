@@ -45,4 +45,25 @@ done
 builder_status=0
 "$python" tests/coverage-builder.py report "$reports/base" "$reports/head" "$reports/builder-report.json" || builder_status=$?
 node tests/coverage-structural.cjs report "$reports/base" "$reports/head" "$reports/report.json"
+# Collect the seven previously supplemental modules on a distinct exact-HEAD copy.
+# Neither the release dist nor the six-module changed-code gate is modified.
+if [ "$builder_status" -ne 0 ]; then exit "$builder_status"; fi
+work=$(mktemp -d "$RUNNER_TEMP/coverage-outside-XXXXXX")
+trap 'rm -rf "$work"' EXIT
+out="$reports/outside"; mkdir -p "$out"
+git archive "$head" | tar -x -C "$work"
+node "$root/tests/coverage-structural.cjs" instrument-outside "$work" "$out/meta.json" "$head"
+(
+  cd "$work"
+  python3 build.py
+  export HDBMS_COVERAGE_NODE="$out"
+  export NODE_OPTIONS="--require=$root/tests/coverage-structural.cjs"
+  node --max-old-space-size=1024 tests/cash-money.test.cjs
+  node --max-old-space-size=1024 tests/pages-data.test.cjs
+  node --max-old-space-size=1024 tests/cash-delivery.test.cjs
+  node examples/cash/build-pages.cjs "$work/coverage-cash.html"
+  export HDBMS_CASH_DEMO="$work/coverage-cash.html" HDBMS_COVERAGE_BROWSER="$out"
+  "$python" "$root/tests/coverage-browser.py" tests/browser_n3.py
+)
+node "$root/tests/coverage-structural.cjs" report-outside "$out" "$reports/outside-report.json"
 exit "$builder_status"
