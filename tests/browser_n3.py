@@ -219,21 +219,27 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
                                  ('<html><body><div id="db-store"></div></body></html>','bad-store.html','единственный')]:
             upload(raw,name);expect(page.locator('#status')).to_contain_text(message)
             assert page.locator('#current-root').text_content()==full['head']
-        page.locator('#input-html').set_input_files({'name':'utf8.html','mimeType':'text/html','buffer':b'\xff'})
-        page.wait_for_function("document.getElementById('input-html').files.length===0")
+        # Await the real async handler, including its finally/catch, not just file reset.
+        utf8_error=page.evaluate("""async()=>{const e=document.getElementById('input-html'),dt=new DataTransfer(),bytes=new Uint8Array([255]);let message;try{new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);}catch(x){message=x.message;}dt.items.add(new File([bytes],'utf8.html'));e.files=dt.files;await e.onchange();return message;}""")
+        assert utf8_error
         expect(page.locator('#status')).to_have_class('notice error')
+        expect(page.locator('#status')).to_have_text(utf8_error)
         assert page.locator('#current-root').text_content()==full['head']
-        # A negative anchor, a positive historical anchor, and a distinct external
-        # verification must not replace the live head/store (HDBMS-09.3.1).
-        page.locator('#anchor').fill('A'*64);page.locator('#verify-anchor').click()
-        expect(page.locator('#validation-report')).to_contain_text('ANCHOR_MISSING')
-        page.locator('#anchor').fill(g);page.locator('#verify-anchor').click()
-        expect(page.locator('#validation-report')).to_contain_text('"status": "complete"')
-        page.locator('#verify-file').click();expect(page.locator('#status')).to_contain_text('Выберите файл')
-        page.locator('#anchor').fill('A'*64);page.locator('#verify-anchor').click()
-        expect(page.locator('#validation-report')).to_contain_text('ANCHOR_MISSING')
-        page.locator('#external').set_input_files(str(owner));page.locator('#verify-file').click()
-        expect(page.locator('#validation-report')).to_contain_text('"status": "complete"')
+        # ANCHOR_MISSING is a thrown precondition, not a detached report status.
+        # Successful verification replaces the report text node; refusal leaves it intact.
+        def verify_action(button):
+            return page.locator(button).evaluate("""async e=>{const report=document.getElementById('validation-report'),previous=report.firstChild;await e.onclick();return report.firstChild!==previous;}""")
+        page.locator('#anchor').fill('A'*64)
+        assert not verify_action('#verify-anchor')
+        expect(page.locator('#status')).to_have_text('ANCHOR_MISSING: Anchor absent')
+        page.locator('#anchor').fill(g)
+        assert verify_action('#verify-anchor')
+        assert json.loads(page.locator('#validation-report').text_content())['status']=='complete'
+        assert not verify_action('#verify-file')
+        expect(page.locator('#status')).to_have_text('Выберите файл')
+        # The private external container has no published head, but contains the chain.
+        page.locator('#external').set_input_files(str(site))
+        assert verify_action('#verify-file')
         assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
         assert page.locator('#current-root').text_content()==full['head']
         stable=Path(tmp)/f'stable-{kind}.{kind}';download('#save',stable);assert physical(stable,kind)==full
