@@ -253,6 +253,82 @@ def cash_control_identity_witness(page,frame,errors):
     assert page.locator('#tx-preview').count()==0 and len(errors)==count
     print('R2-02k RESULT REFRESH CONTROL IDENTITY, DRAFT AND NO-WRITE PASS',flush=True)
 
+def shell_controls_witness(ctx,kind,tmp):
+    # Isolated real container. Only the clipboard service boundary is fault-injected.
+    page=ctx.new_page();errors=[];dialogs=[];choice={'accept':False}
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    def dialog(d):
+        dialogs.append({'type':d.type,'message':d.message,'default':d.default_value})
+        if d.type=='confirm' and not choice['accept']:d.dismiss()
+        else:d.accept()
+    page.on('dialog',dialog)
+    def click(id):page.locator('#'+id).click()
+    def head():return page.locator('#head').evaluate('e=>e.value')
+    def physical(path):
+        import re,xml.etree.ElementTree as ET
+        raw=path.read_text('utf8')
+        if kind=='xml':return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
+        return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
+    def save(name):
+        path=Path(tmp)/f'shell-{kind}-{name}.{kind}'
+        with page.expect_download() as dl:click('save')
+        dl.value.save_as(path)
+        return path
+    try:
+        page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
+        click('info-toggle')
+        empty=physical(save('empty'))
+        assert empty['head'] is None and empty['records']=={}
+        click('new-db')
+        assert len(dialogs)==1 and dialogs[0]['type']=='confirm' and head()==''
+        assert physical(save('cancelled'))==empty
+        choice['accept']=True;click('new-db')
+        expect(page.locator('#status')).to_contain_text('Genesis создан.')
+        g=head();assert len(g)==64 and read_value(page)=={'entry':None}
+        before_path=save('before');before=physical(before_path)
+        assert before['head']==g and len(before['records'])==1
+        n=len(dialogs);click('new-db')
+        expect(page.locator('#status')).to_contain_text('Genesis только в новом пустом контейнере')
+        assert len(dialogs)==n and head()==g
+        # Deterministic service boundary: no OS clipboard access or permission assumption.
+        page.evaluate("""()=>{const state={mode:'success',calls:[]};window.__r2Copy=state;
+            Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText(v){
+              state.calls.push(v);if(state.mode==='reject')return Promise.reject(Error('R2 clipboard denied'));
+              if(state.mode==='hold')return new Promise(r=>state.release=r);
+              return Promise.resolve();
+            }}});
+        }""")
+        expected=page.url.split('#')[0]+'#head='+g
+        click('copy-head');page.wait_for_function('__r2Copy.calls.length===1')
+        click('copy-link');page.wait_for_function('__r2Copy.calls.length===2')
+        assert page.evaluate('__r2Copy.calls')==[g,expected] and len(dialogs)==n
+        page.evaluate("__r2Copy.mode='reject'")
+        click('copy-head');page.wait_for_function('__r2Copy.calls.length===3')
+        assert dialogs[-1]=={'type':'prompt','message':'IDH','default':g}
+        click('copy-link');page.wait_for_function('__r2Copy.calls.length===4')
+        assert dialogs[-1]=={'type':'prompt','message':'Ссылка','default':expected}
+        assert len(dialogs)==n+2 and page.evaluate('__r2Copy.calls')==[g,expected,g,expected]
+        page.evaluate("__r2Copy.mode='hold'")
+        click('copy-link');page.wait_for_function('typeof __r2Copy.release==="function"')
+        click('copy-head')
+        assert page.evaluate('__r2Copy.calls')==[g,expected,g,expected,expected]
+        page.evaluate("async()=>{__r2Copy.mode='success';__r2Copy.release();await Promise.resolve();}")
+        click('copy-head');page.wait_for_function('__r2Copy.calls.length===6')
+        assert page.evaluate('__r2Copy.calls.at(-1)')==g
+        page.locator('#head').fill('bad')
+        click('copy-head');expect(page.locator('#status')).to_contain_text('Откройте выбранный IDH')
+        assert page.evaluate('__r2Copy.calls.length')==6
+        page.locator('#head').fill(g);click('open-head')
+        expect(page.locator('#status')).to_contain_text('БД проверена и открыта.')
+        with page.expect_file_chooser() as picker:click('import')
+        picker.value.set_files(str(before_path))
+        page.wait_for_function("document.getElementById('input-html').value==='' && document.getElementById('status').textContent.includes('БД проверена и открыта.')")
+        assert head()==g and read_value(page)=={'entry':None}
+        assert physical(save('after'))==before and not errors,errors
+        print('R2-02m SHELL GENESIS CANCEL/REFUSAL, CLIPBOARD, BUSY, IMPORT AND EXACT STORE PASS',kind,flush=True)
+    finally:page.close()
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -261,6 +337,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     block_service_workers(ctx,network)
     focus_failures=[]
     for kind in ('html','xml'):
+        shell_controls_witness(ctx,kind,tmp)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
             probe_frames.append(route.request.frame)
