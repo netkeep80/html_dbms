@@ -524,6 +524,62 @@ def cash_selector_witness(page,frame,accept_preview):
     print('R2-02p CASH OPTIONS, EXPLICIT SELECTION, CONTROLLED DANGLING ID, FORM TOGGLE AND ASSOCIATION UPDATE PASS',flush=True)
     return selector_mismatches
 
+def cash_reload_commit_witness(page,frame,accept_preview):
+    # Ordinary user selections in valid empty/nonempty catalogs, no forged option.
+    from datetime import date
+    def button(name):return frame.get_by_role('button',name=name,exact=True)
+    def field(name):return frame.locator('.form [name="'+name+'"]')
+    def head():return page.locator('#head').evaluate('e=>e.value')
+    types=read_value(page,'/entityTypes')
+    original_rows=read_value(page,'/transactions/rows')
+    frame.locator('.dict-nav').get_by_role('button',name='Типы Сущностей',exact=True).click()
+    button('+ Запись').click();field('name').fill('R2 Empty Type')
+    field('documentAlias').select_option('r2raw')
+    old=head();button('Добавить запись').click();accept_preview()
+    expect(frame.locator('#cash-msg')).to_contain_text('Добавлена запись')
+    assert head()!=old
+    updated=read_value(page,'/entityTypes')
+    key=updated['order'][-1]
+    assert key not in types['entries'] and updated['order']==types['order']+[key]
+    assert updated['entries']=={**types['entries'],key:{'id':key,'name':'R2 Empty Type','extra':[],'documentAlias':'r2raw'}}
+    before=head()
+    button('Транзакции').click();button('+ Транзакция').click()
+    def exact_options(name,catalog):
+        d=read_value(page,'/'+catalog)
+        assert field(name).locator('option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent])')==[[k,d['entries'][k]['name']] for k in d['order']]
+        expected={'value':d['order'][0] if d['order'] else '', 'index':0 if d['order'] else -1}
+        assert field(name).evaluate('s=>({value:s.value,index:s.selectedIndex})')==expected
+    recipient=field('toId').evaluate_handle('e=>e')
+    source=field('fromId').evaluate_handle('e=>e')
+    try:
+        field('toTypeId').select_option(key);exact_options('toId','r2raw')
+        field('fromTypeId').select_option(key);exact_options('fromId','r2raw')
+        field('amount').fill('1,23')
+        button('Записать транзакцию').click()
+        expect(frame.locator('.form-error')).to_contain_text('toId=')
+        assert head()==before and page.locator('#tx-preview').count()==0
+        field('toTypeId').select_option(label='Поставщик');exact_options('toId','suppliers')
+        button('Записать транзакцию').click()
+        expect(frame.locator('.form-error')).to_contain_text('fromId=')
+        assert head()==before and page.locator('#tx-preview').count()==0
+        field('fromTypeId').select_option(label='Фонд');exact_options('fromId','funds')
+        assert recipient.evaluate('e=>e.isConnected') and source.evaluate('e=>e.isConnected')
+        note='R2_DEFAULT_RELOADED_IDS'
+        frame.locator('.form textarea').fill(note)
+        expected={'excelRow':None,'n':max(r['n'] for r in original_rows)+1,
+                  'date':(date.fromisoformat(field('date').input_value())-date(1899,12,30)).days,
+                  'amountMinor':123,'note':note}
+        for name in ('toTypeId','toId','typeId','fromTypeId','fromId','dd'):
+            expected[name]=field(name).input_value()
+        assert expected['toId']=='su-0001' and expected['fromId']=='fu-0001'
+        button('Записать транзакцию').click();accept_preview()
+        expect(frame.locator('#cash-msg')).to_contain_text('Транзакция добавлена')
+        assert head()!=before
+        assert read_value(page,'/transactions/rows')==original_rows+[expected]
+    finally:
+        recipient.dispose();source.dispose()
+    print('R2-02p LIVE SELECT IDENTITY, EMPTY CATALOG REFUSAL AND DEFAULT-ID EXACT COMMIT PASS',flush=True)
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -886,6 +942,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(reopened.locator('.ledger tbody tr')).to_have_count(0)
         assert page.locator('#head').evaluate('e=>e.value')==before
         print('R2-02p CASH DYNAMIC CATALOG REOPEN AND EXACT EMPTY DICTIONARY PASS',kind,flush=True)
+        cash_reload_commit_witness(page,reopened,accept_preview)
         assert not errors,errors
         print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
     assert not network,network
