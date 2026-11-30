@@ -466,6 +466,59 @@ def shell_recovery_witness(ctx,kind,tmp):
         print('R2-02o SHELL RECOVERY CANCEL, EXACT AUTHENTICATED TAIL REMOVAL AND REPLACEMENT REPLAY PASS',kind,flush=True)
     finally:page.close()
 
+def cash_selector_witness(page,frame,accept_preview):
+    def button(name):return frame.get_by_role('button',name=name,exact=True)
+    def field(name):return frame.locator('.form [name="'+name+'"]')
+    def head():return page.locator('#head').evaluate('e=>e.value')
+    before=head()
+    button('Транзакции').click()
+    button('+ Транзакция').click()
+    catalogs={alias:read_value(page,'/'+alias) for alias in ('entityTypes','suppliers','funds')}
+    types=catalogs['entityTypes']
+    def options(name,catalog):
+        d=catalogs[catalog]
+        actual=field(name).locator('option').evaluate_all('(xs)=>xs.map(x=>[x.value,x.textContent])')
+        assert actual==[[k,d['entries'][k]['name']] for k in d['order']]
+        assert field(name).input_value()==d['order'][0]
+    field('toTypeId').select_option(label='Поставщик')
+    options('toId','suppliers')
+    field('fromTypeId').select_option(label='Фонд')
+    options('fromId','funds')
+    # Change an ordinary dropdown, not its detached temporary replacement.
+    field('toId').select_option(catalogs['suppliers']['order'][-1])
+    field('fromId').select_option(catalogs['funds']['order'][-1])
+    assert field('toId').input_value()==catalogs['suppliers']['order'][-1]
+    assert field('fromId').input_value()==catalogs['funds']['order'][-1]
+    assert head()==before
+    # Controlled invalid DOM input, not a normally selectable user value.
+    field('toId').evaluate("""s=>{const o=document.createElement('option');o.value='R2_DANGLING_ID';o.textContent='fault';s.appendChild(o);s.value=o.value;}""")
+    field('amount').fill('12,34')
+    button('Записать транзакцию').click()
+    expect(frame.locator('.form-error')).to_contain_text('toId=R2_DANGLING_ID')
+    assert page.locator('#tx-preview').count()==0 and head()==before
+    button('Отмена').click()
+    expect(frame.locator('.form')).to_have_count(0)
+    button('Справочники').click()
+    button('+ Справочник').click();expect(frame.locator('.form')).to_have_count(1)
+    button('+ Справочник').click();expect(frame.locator('.form')).to_have_count(0)
+    button('+ Справочник').click();field('alias').fill('r2cancel')
+    button('Отмена').click();expect(frame.locator('.form')).to_have_count(0)
+    button('+ Запись').click();expect(frame.locator('.form')).to_have_count(1)
+    button('+ Запись').click();expect(frame.locator('.form')).to_have_count(0)
+    assert head()==before and 'r2cancel' not in read_value(page)
+    frame.locator('.dict-nav').get_by_role('button',name='Типы Сущностей',exact=True).click()
+    original=read_value(page,'/entityTypes')
+    key=next(k for k in original['order'] if original['entries'][k]['name']=='R2 Custom Type')
+    assert 'documentAlias' not in original['entries'][key]
+    frame.locator('tr',has_text='R2 Custom Type').get_by_role('button',name='Изменить').click()
+    field('documentAlias').select_option('r2projects')
+    old=head();button('Сохранить изменения').click();accept_preview()
+    expect(frame.locator('#cash-msg')).to_contain_text('Изменена запись')
+    assert head()!=old
+    original['entries'][key]['documentAlias']='r2projects'
+    assert read_value(page,'/entityTypes')==original
+    print('R2-02p CASH SELECTOR RELOAD, CONTROLLED DANGLING ID, FORM TOGGLE AND ASSOCIATION UPDATE PASS',flush=True)
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -788,11 +841,40 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         focus_result=cash_focus_witness(page,cf,errors)
         if not focus_result['passed']:focus_failures.append({'format':kind,**focus_result})
         else:cash_control_identity_witness(page,cf,errors)
+        cash_selector_witness(page,cf,accept_preview)
         # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
         fill_patch(page,'[{"op":"remove","path":"/transactions/rows/720"}]')
         old=page.locator('#head').evaluate('e=>e.value')
         submit_patch(page);accept_preview();page.wait_for_function("h=>document.getElementById('head').value!==h",arg=old)
         assert len(read_value(page,'/transactions/rows'))==720
+        # Reopening must discover added valid JSON catalogs, not arbitrary root documents.
+        additions=[
+            {'op':'add','path':'/r2raw','value':{'entries':{},'order':[]}},
+            {'op':'add','path':'/r2null','value':None},
+            {'op':'add','path':'/r2badorder','value':{'order':{},'entries':{}}},
+            {'op':'add','path':'/r2badentries','value':{'order':[],'entries':7}}]
+        fill_patch(page,json.dumps(additions));submit_patch(page);accept_preview()
+        root=read_value(page)
+        assert root['r2raw']=={'entries':{},'order':[]} and root['r2null'] is None
+        assert root['r2badorder']=={'order':{},'entries':{}} and root['r2badentries']=={'order':[],'entries':7}
+        before=page.locator('#head').evaluate('e=>e.value')
+        page.locator('#launch-entry').click()
+        reopened=page.frame_locator('#entry-area iframe')
+        expect(reopened.locator('#cash-count')).to_contain_text('720')
+        reopened.get_by_role('button',name='Справочники',exact=True).click()
+        nav=reopened.locator('.dict-nav')
+        expect(nav.get_by_role('button',name='R2 projects',exact=True)).to_have_count(1)
+        expect(nav.get_by_role('button',name='r2raw',exact=True)).to_have_count(1)
+        for rejected in ('r2null','r2badorder','r2badentries'):
+            expect(nav.get_by_role('button',name=rejected,exact=True)).to_have_count(0)
+        nav.get_by_role('button',name='R2 projects',exact=True).click()
+        expect(reopened.locator('.ledger tbody tr')).to_have_count(1)
+        expect(reopened.locator('.ledger tbody tr')).to_contain_text('R2 Beta')
+        nav.get_by_role('button',name='r2raw',exact=True).click()
+        expect(reopened.locator('#cash-content h2')).to_have_text('r2raw · 0 записей')
+        expect(reopened.locator('.ledger tbody tr')).to_have_count(0)
+        assert page.locator('#head').evaluate('e=>e.value')==before
+        print('R2-02p CASH DYNAMIC CATALOG REOPEN AND EXACT EMPTY DICTIONARY PASS',kind,flush=True)
         assert not errors,errors
         print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
     assert not network,network
