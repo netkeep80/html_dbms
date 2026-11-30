@@ -167,4 +167,30 @@ async function directContracts(){
  }
  console.log('R2-02a DIRECT CORE CONTRACTS PASS: independent IDH, canonical components, strict JSON and store, exact message guards');
 }
-(async()=>{await directContracts();await stabilization();await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+async function directRecoveryAndGrammar(){
+ assert.deepEqual(db.parseJson('{"a" \t :1}'),{a:1});
+ assert.equal(db.parseJson('"\\ud83d\\ude00"'),'\u{1f600}');
+ for(const text of ['"\\q"','"\u0001"','{"a":1 "b":2}','{"n":01}','1e'])assert.throws(()=>db.parseJson(text),{code:'INVALID_JSON'},text);
+ assert.throws(()=>db.parseJson('1e999'),{code:'INVALID_NUMBER'});
+ const B=Buffer.from('abcabcabc'),C=db.compress(B);assert.deepEqual(C,db.compress(B,new Uint8Array()));assert.deepEqual(Buffer.from(db.decompress(C)),B);
+ const s=db.newStore(),g=db.commit(s,(await db.genesis(s)).stage);assert.deepEqual(db.readState(s,g),{});
+ const other=db.newStore(),explicit=db.commit(other,(await db.genesis(other,{})).stage);assert.equal(g,explicit);
+ const P=[{op:'add',path:'/a',value:1}],h=await append(s,g,P,{publish:true}),tail=await append(s,h,[{op:'add',path:'/b',value:2}]);
+ const before=db.snapshot(s),rev=db.revision(s),proof=db.proofInfo(s,tail),debug=JSON.parse(await db.debugDatabase(s,tail));
+ assert.equal(debug.status,'complete');assert.equal(debug.head,tail);assert.equal(debug.events,3);assert.equal(debug.records.length,3);
+ for(const [i,head] of [g,h,tail].entries()){
+  const row=debug.records[i];assert.equal(row.head,head);assert.equal(row.previous,i===0?null:[g,h,tail][i-1]);assert.equal(row.timestamp,i===0?null:stamp);
+  assert.equal(row.message,b64(unseal(s,head)));assert.deepEqual(row.payload,[{},P,[{op:'add',path:'/b',value:2}]][i]);
+ }
+ assert.deepEqual(db.snapshot(s),before);assert.equal(db.revision(s),rev);assert.deepEqual(db.proofInfo(s,tail),proof);
+ assert.equal((await db.openDatabase(s,g)).status,'complete');const replacement=await append(s,g,[{op:'add',path:'/new',value:true}],{overwrite:true});
+ const broken=db.snapshot(s),r=db.revision(s),p=db.proofInfo(s,replacement);assert.equal(broken.head,tail);
+ const brokenDebug=JSON.parse(await db.debugDatabase(s,tail));assert.equal(brokenDebug.status,'broken');assert.equal(brokenDebug.sourceHead,tail);assert.equal(brokenDebug.failedHead,h);assert.equal(brokenDebug.authenticatedDescendants,1);assert.equal(Object.hasOwn(brokenDebug,'records'),false);
+ for(const args of [[],[{}],[{confirm:false}]]){await assert.rejects(db.recover(s,tail,g,...args),{code:'RECOVERY_DENIED'});assert.deepEqual(db.snapshot(s),broken);assert.equal(db.revision(s),r);assert.deepEqual(db.proofInfo(s,replacement),p);}
+ let calls=0;const stop=Object.assign(new Error('test guard cancelled'),{code:'STALE_TRANSACTION'});
+ await assert.rejects(db.recover(s,tail,g,{confirm:true,guard(){if(++calls>=3)throw stop;}}),e=>e===stop);assert.ok(calls>=3);assert.deepEqual(db.snapshot(s),broken);assert.equal(db.revision(s),r);assert.deepEqual(db.proofInfo(s,replacement),p);
+ const z=await db.recover(s,tail,g,{confirm:true});const expected=structuredClone(broken);expected.head=g;delete expected.records[db.physicalId(tail)];
+ assert.deepEqual(z,{head:g,deleted:[db.physicalId(tail)],keptInvalidSlot:db.physicalId(replacement)});assert.deepEqual(db.snapshot(s),expected);assert.equal(db.revision(s),r+1);assert.deepEqual(db.readState(s,g),{});assert.equal((await db.verifyDatabase(s,replacement)).status,'complete');
+ console.log('R2-02e STRICT GRAMMAR, DEFAULTS, DEBUG AND PUBLISHED RECOVERY PASS');
+}
+(async()=>{await directRecoveryAndGrammar();await directContracts();await stabilization();await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
