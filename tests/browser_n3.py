@@ -864,7 +864,13 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert root['r2badorder']=={'order':{},'entries':{}} and root['r2badentries']=={'order':[],'entries':7}
         before=page.locator('#head').evaluate('e=>e.value')
         page.locator('#launch-entry').click()
-        reopened=page.frame_locator('#entry-area iframe')
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1
+        reopened=children[0]
         expect(reopened.locator('#cash-count')).to_contain_text('720')
         reopened.get_by_role('button',name='Справочники',exact=True).click()
         nav=reopened.locator('.dict-nav')
