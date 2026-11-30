@@ -149,7 +149,20 @@ def cash_focus_witness(page,frame,errors):
         target.scroll_into_view_if_needed()
         box=target.bounding_box()
         assert box and box['width']>0 and box['height']>0
-        page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+        observation=target.evaluate_handle("""button=>{
+            const trace=[],types=['pointerdown','mousedown','change','blur','focusout','pointerup','mouseup','click'];
+            const listener=e=>trace.push({type:e.type,trusted:e.isTrusted,original:button.contains(e.target),
+                connected:button.isConnected,target:e.target.tagName,text:(e.target.textContent||'').slice(0,40)});
+            for(const type of types)document.addEventListener(type,listener,true);
+            return {finish(){for(const type of types)document.removeEventListener(type,listener,true);
+                return {trace,oldConnected:button.isConnected};}};
+        }""")
+        try:
+            page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+            result=observation.evaluate('o=>o.finish()')
+        finally:observation.dispose()
+        assert any(e['type']=='pointerdown' and e['trusted'] and e['original'] for e in result['trace']),result
+        return result
     def search(value):
         q=frame.get_by_placeholder('Поиск в транзакциях')
         q.fill(value)
@@ -160,10 +173,10 @@ def cash_focus_witness(page,frame,errors):
     n=len(errors)
     button('Транзакции').click()
     search('N3_CASH_CRUD_728193')
-    one_click(button('Операции(Фонд)'))
+    tab_trace=one_click(button('Операции(Фонд)'))
     actual_tab=active()
     tab_errors=errors[n:]
-    print('R2-02k FOCUS TAB',json.dumps({'active':actual_tab,'errors':tab_errors},ensure_ascii=False),flush=True)
+    print('R2-02k FOCUS TAB',json.dumps({'active':actual_tab,'errors':tab_errors,**tab_trace},ensure_ascii=False),flush=True)
     # Reset for the independent second scenario, without counting this reset
     # as a successful first gesture.
     if active()!='Транзакции':button('Транзакции').click()
@@ -171,16 +184,17 @@ def cash_focus_witness(page,frame,errors):
     q.fill('');q.press('Tab')
     n=len(errors)
     search('N3_CASH_CRUD_728193')
-    one_click(button('+ Транзакция'))
+    control_trace=one_click(button('+ Транзакция'))
     opened=frame.locator('.form').count()==1
     control_errors=errors[n:]
-    print('R2-02k FOCUS CONTROL',json.dumps({'opened':opened,'errors':control_errors},ensure_ascii=False),flush=True)
+    print('R2-02k FOCUS CONTROL',json.dumps({'opened':opened,'errors':control_errors,**control_trace},ensure_ascii=False),flush=True)
     if opened:button('Отмена').click()
     q=frame.get_by_placeholder('Поиск в транзакциях')
     q.fill('');q.press('Tab')
     assert page.locator('#head').evaluate('e=>e.value')==before
-    assert actual_tab=='Операции(Фонд)' and opened and not tab_errors and not control_errors,(actual_tab,opened,tab_errors,control_errors)
-    print('R2-02k SINGLE GESTURE TAB AND CONTROL PASS',flush=True)
+    passed=actual_tab=='Операции(Фонд)' and opened and not tab_errors and not control_errors
+    if passed:print('R2-02k SINGLE GESTURE TAB AND CONTROL PASS',flush=True)
+    return {'passed':passed,'active':actual_tab,'opened':opened,'tabErrors':tab_errors,'controlErrors':control_errors,'tabTrace':tab_trace,'controlTrace':control_trace}
 
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
@@ -188,6 +202,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) and r.url!=probe_url else None)
     ctx.route('http**/*',lambda r:r.abort())
     block_service_workers(ctx,network)
+    focus_failures=[]
     for kind in ('html','xml'):
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
@@ -497,7 +512,8 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(cf.locator('#cash-msg')).to_contain_text('Изменена запись')
         expect(cf.locator('tr',has_text='N3_CASH_FUND_UPDATED_728193')).to_have_count(1)
         cash_dictionary_witness(page,cf,accept_preview)
-        cash_focus_witness(page,cf,errors)
+        focus_result=cash_focus_witness(page,cf,errors)
+        if not focus_result['passed']:focus_failures.append({'format':kind,**focus_result})
         # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
         fill_patch(page,'[{"op":"remove","path":"/transactions/rows/720"}]')
         old=page.locator('#head').evaluate('e=>e.value')
@@ -507,3 +523,4 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
     assert not network,network
     ctx.close();browser.close()
+    assert not focus_failures,focus_failures
