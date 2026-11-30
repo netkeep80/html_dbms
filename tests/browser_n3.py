@@ -26,6 +26,21 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             close_editor(page)
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri());page.wait_for_function('!!globalThis.HTML_DBMS')
         assert page.evaluate('isSecureContext && !!crypto.subtle && HTML_DBMS.VERSION==="HTML_DBMS/5"')
+        # Direct trusted API witnesses, on the real uninstrumented container too.
+        checks=page.evaluate(r"""()=>{
+          const db=HTML_DBMS,code=f=>{try{f();return null}catch(e){return e.code}};
+          const head='A'.repeat(64),envelope={format:db.VERSION,head:null,records:{}};
+          return {mime:document.contentType,valid:db.validHead(head),invalid:[null,1,'',head+'A',head.slice(0,-1)+'+'].map(db.validHead),
+            json:db.assertJson({a:[null,true,1.25,'😀']})===undefined,
+            surrogate:code(()=>db.assertJson('\ud800')),number:code(()=>db.assertJson(-0)),
+            store:db.validateStore(envelope),badStore:code(()=>db.validateStore({...envelope,extra:1})),
+            privateExports:['packHead','unpackHead','rootId','successorId','measureOperations','writePhysical'].filter(k=>Object.hasOwn(db,k))};
+        }""")
+        assert isinstance(checks['mime'],str) and ('xml' in checks['mime'])==(kind=='xml')
+        assert checks['valid'] is True and checks['invalid']==[False]*5
+        assert checks['json'] is True and checks['surrogate']=='INVALID_JSON' and checks['number']=='INVALID_NUMBER'
+        assert checks['store']=={'count':0,'bytes':0} and checks['badStore']=='INVALID_RECORD'
+        assert checks['privateExports']==[]
         create_database(page,'{"a":[1],"b":{"":null},"entry":null}')
         g=page.locator('#head').evaluate('e=>e.value')
         fill_patch(page,'[{"op":"add","path":"/a/-","value":2},{"op":"replace","path":"/b/","value":true}]')
@@ -77,6 +92,16 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             assert len(children)==1
             expect(children[0].locator('#app')).to_have_text('ready')
             return children[0]
+        # Actual sandbox API: eight concurrent requests, rejection of the ninth,
+        # default root pointer, explicit head, and invalid pointer without writes.
+        rpc=install_entry("export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{const v=await Promise.allSettled(Array.from({length:9},()=>db.getHead()));const root=await db.read();let error=null;try{await db.read(7)}catch(e){error=e.message}mount.textContent=JSON.stringify({heads:v.map(x=>x.status==='fulfilled'?x.value:x.reason.message),a:root.a,error})}}")
+        rpc_head=page.locator('#head').evaluate('e=>e.value')
+        rpc.locator('#app').click()
+        expect(rpc.locator('#app')).to_contain_text('"heads"')
+        rpc_result=json.loads(rpc.locator('#app').text_content())
+        assert rpc_result['heads'][:8]==[rpc_head]*8 and rpc_result['heads'][8]=='RESOURCE_LIMIT: RPC concurrency limit exceeded'
+        assert rpc_result['a']==[1,2,3] and rpc_result['error']=='Pointer required'
+        assert page.locator('#head').evaluate('e=>e.value')==rpc_head
         child=install_entry("export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{try{const r=await db.patch([{op:'add',path:'/stale',value:true}]);mount.textContent=r.head}catch(e){mount.textContent=e.message}}}")
         before=page.locator('#head').evaluate('e=>e.value')
         page.evaluate("""()=>{const sub=crypto.subtle,original=sub.encrypt;window.gate={};sub.encrypt=async function(...args){const out=await original.apply(this,args);window.gate.entered=true;await new Promise(r=>window.gate.release=r);window.gate.returned=true;return out;};window.restoreEncrypt=()=>{sub.encrypt=original;};}""")
@@ -188,7 +213,31 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(page.locator('#status')).to_contain_text('RESOURCE_LIMIT')
         assert not page.evaluate('window.sizeGate.read');page.evaluate('window.restoreSize()')
         assert page.locator('#current-root').text_content()==full['head']
+        # Independent assertions for malformed container grammar and fatal UTF-8.
+        for raw,name,message in [('not a container','not.html','Некорректный HTML контейнер'),
+                                 ('<?xml version="1.0"?><html xmlns="urn:wrong"/>','wrong.xml','Некорректный XML/XHTML'),
+                                 ('<html><body><div id="db-store"></div></body></html>','bad-store.html','единственный')]:
+            upload(raw,name);expect(page.locator('#status')).to_contain_text(message)
+            assert page.locator('#current-root').text_content()==full['head']
+        page.locator('#input-html').set_input_files({'name':'utf8.html','mimeType':'text/html','buffer':b'\xff'})
+        page.wait_for_function("document.getElementById('input-html').files.length===0")
+        expect(page.locator('#status')).to_have_class('notice error')
+        assert page.locator('#current-root').text_content()==full['head']
+        # A negative anchor, a positive historical anchor, and a distinct external
+        # verification must not replace the live head/store (HDBMS-09.3.1).
+        page.locator('#anchor').fill('A'*64);page.locator('#verify-anchor').click()
+        expect(page.locator('#validation-report')).to_contain_text('ANCHOR_MISSING')
+        page.locator('#anchor').fill(g);page.locator('#verify-anchor').click()
+        expect(page.locator('#validation-report')).to_contain_text('"status": "complete"')
+        page.locator('#verify-file').click();expect(page.locator('#status')).to_contain_text('Выберите файл')
+        page.locator('#anchor').fill('A'*64);page.locator('#verify-anchor').click()
+        expect(page.locator('#validation-report')).to_contain_text('ANCHOR_MISSING')
+        page.locator('#external').set_input_files(str(owner));page.locator('#verify-file').click()
+        expect(page.locator('#validation-report')).to_contain_text('"status": "complete"')
+        assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
+        assert page.locator('#current-root').text_content()==full['head']
         stable=Path(tmp)/f'stable-{kind}.{kind}';download('#save',stable);assert physical(stable,kind)==full
+        print('R2-02b TRUSTED API / SANDBOX / EXTERNAL VERIFY PASS',kind,flush=True)
         # An independent native GCM event with valid address/hash and impossible U is limited, not broken.
         bad=page.evaluate(r"""async data=>{
           const b64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
