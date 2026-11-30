@@ -1,7 +1,6 @@
 {
   "schema": "repo-guard/resource-collection/v0",
   "members": [
-    ".github/workflows/r0-analytical-snapshot.yml",
     "docs/review-66/analyze-js.cjs",
     "docs/review-66/comment-equivalence.cjs",
     "docs/review-66/comment-inventory.cjs",
@@ -146,6 +145,8 @@
     "docs/review-66/r0-call-api-error-map.json",
     "docs/review-66/r0-comment-summary.json",
     "docs/review-66/r0-comments.json",
+    "docs/review-66/r0-completion-report.md",
+    "docs/review-66/r0-completion-summary.json",
     "docs/review-66/r0-delivery-contributions.json",
     "docs/review-66/r0-inventory.json",
     "docs/review-66/r0-js-production.json",
