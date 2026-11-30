@@ -803,6 +803,32 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(page.locator('#status')).to_have_class('notice error')
         expect(page.locator('#status')).to_have_text(utf8_error)
         assert page.locator('#current-root').text_content()==full['head']
+        # Import no-selection, finite template inventory and foreign namespace.
+        # Invoke the actual file-input handler with its native empty FileList.
+        status_before=page.locator('#status').text_content()
+        report_before=page.locator('#validation-report').text_content()
+        assert page.locator('#input-html').evaluate('e=>e.files.length')==0
+        await_empty=page.locator('#input-html').evaluate("async e=>{await e.onchange();return e.files.length;}")
+        assert await_empty==0
+        assert page.locator('#status').text_content()==status_before
+        assert page.locator('#validation-report').text_content()==report_before
+        assert page.locator('#current-root').text_content()==full['head']
+        # A foreign-namespace template is not an HTMLTemplateElement.
+        foreign='<html xmlns="http://www.w3.org/1999/xhtml"><body><template xmlns="urn:r2-foreign"/>'+node+'</body></html>'
+        assert page.evaluate("""raw=>{const d=new DOMParser().parseFromString(raw,'application/xml'),t=d.querySelector('template');return t.namespaceURI==='urn:r2-foreign' && !t.content && !d.querySelector('parsererror');}""",foreign)
+        upload(foreign,'foreign-template.xml')
+        expect(page.locator('#status')).to_contain_text('БД проверена')
+        assert page.locator('#current-root').text_content()==full['head']
+        assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+        # Exact boundary: 10,000 inert templates accepted; one more refused.
+        for n in (10000,10001):
+            upload('<html><body>'+node+'<template></template>'*n+'</body></html>',f'template-boundary-{n}.html')
+            expect(page.locator('#status')).to_contain_text('БД проверена' if n==10000 else 'Слишком много вложенных template')
+            assert page.locator('#current-root').text_content()==full['head']
+            stable=Path(tmp)/f'template-boundary-{kind}-{n}.{kind}'
+            download('#save',stable)
+            assert physical(stable,kind)==full
+        print('R2-02q EMPTY FILELIST, FOREIGN XML TEMPLATE, 10000/10001 TEMPLATE BOUNDARY AND STORE EQUIVALENCE PASS',kind,flush=True)
         # ANCHOR_MISSING is a thrown precondition, not a detached report status.
         # Successful verification replaces the report text node; refusal leaves it intact.
         def verify_action(button):
