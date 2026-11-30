@@ -89,3 +89,29 @@ console.log('CASH MONEY PASS: strict decimal, canonical zero, safe storage, unbo
  assert.equal(loaded.entries.length,JSON.parse(original).entries.length);assert.ok(loaded.entries.every(x=>typeof x.amount==='string'&&/^-?\d+(?:\.\d+)?$/.test(x.amount)));assert.deepEqual(fs.readFileSync(historical),original);
  console.log('R2-02c CASH DIRECT CONTRACTS PASS: fold/norm, identity HOLD, decimal, reference and import boundaries');
 }
+// R2-02f: direct report contracts, independently specified signed totals.
+{
+ const types={order:['f','p','o'],entries:{f:{name:'Фонд',documentAlias:'funds'},p:{name:'Участник',documentAlias:'participants'},o:{name:'Прочее',documentAlias:'other'}}};
+ const d={entityTypes:types,transactionTypes:catalog(['x','y','z']),participants:catalog(['p1','p2','p3'])};
+ const endpoints={F:['f','F'],F2:['f','F2'],A:['p','p1'],B:['p','p2'],O:['o','o1']};
+ const tx=(from,to,n,typeId,date,dd='Да')=>({fromTypeId:endpoints[from][0],fromId:endpoints[from][1],toTypeId:endpoints[to][0],toId:endpoints[to][1],amountMinor:n,typeId,date,dd});
+ const data=[tx('A','F',100,'x',1),tx('F','A',35,'x',2),tx('A','F',-20,'x',2),tx('B','F',0,'y',1),tx('F','B',90,'y',2),tx('B','O',200,'y',1),tx('O','F',150,'y',1),tx('F','O',-5,'y',2),tx('B','F',999,'x',1,'Нет'),tx('B','F',800,'x',0),tx('F','A',600,'x',3),tx('B','F2',400,'x',1),tx('F2','A',60,'x',2)];
+ const range={fromSerial:1,toSerial:2},expected=(cells,incoming,outgoing)=>({rows:cells.map(([id,a,b])=>({id,incoming:a,outgoing:b,balance:a-b})),incoming,outgoing,balance:incoming-outgoing});
+ const e=expected([['x',80n,35n],['y',150n,85n],['z',0n,0n]],230n,120n);
+ const t=expected([['x',480n,95n],['y',150n,85n],['z',0n,0n]],630n,180n);
+ const p=expected([['p1',80n,35n],['p2',0n,90n],['p3',0n,0n]],80n,125n);
+ const pristine=structuredClone({data,d});
+ const calc=(mode,id,cats,rows=data,documents=d)=>calculateReport(rows,{mode},id,cats,range,documents);
+ assert.deepEqual(calc('entity','F',['x','y','z']),e);assert.deepEqual(calc('entityType','f',['x','y','z']),t);assert.deepEqual(calc('participants','F',['p1','p2','p3']),p);
+ assert.deepEqual(calc('participants','F',['p3','p2','p1'],data.slice().reverse()),{...p,rows:p.rows.slice().reverse()});
+ const fallback=structuredClone(d);fallback.entityTypes.entries.p.documentAlias='other';assert.deepEqual(calc('participants','F',['p1','p2','p3'],data,fallback),p);
+ assert.deepEqual(calc('entity','F',['x','y','z'],data,{...d,entityTypes:undefined}),e);
+ assert.throws(()=>calc('unknown','F',['x','y','z']),/Неизвестный режим отчёта/);
+ for(const ids of [['x','x','z'],['x','y'],['x','y','unknown']])assert.throws(()=>calc('entity','F',ids),/Неполный или повторяющийся набор категорий/);
+ const duplicate=structuredClone(d);duplicate.transactionTypes.order.push('z');assert.throws(()=>calc('entity','F',['x','y','z'],data,duplicate),/Неполный или повторяющийся набор категорий/);
+ assert.throws(()=>calc('participants','F',['p1','p2','p3'],[{...data[0],fromId:'missing'}]),/Категория операции отсутствует в отчёте/);
+ assert.throws(()=>calc('entity','F',['x','y','z'],[{...data[0],typeId:'missing',date:99}]),/Тип операции отсутствует/);
+ assert.throws(()=>parseMinor('100000000000000'),/Сумма вне допустимого диапазона/);
+ assert.deepEqual({data,d},pristine);
+ console.log('R2-02f CASH REPORT CONTRACTS PASS: signed exact cells, three modes, participant fallback, category rejection, nonmutation');
+}
