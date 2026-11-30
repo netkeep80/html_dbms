@@ -141,6 +141,47 @@ def cash_dictionary_witness(page,frame,accept_preview):
     assert read_value(page,'/entityTypes')==types
     print('R2-02j CASH DICTIONARY CREATE, VALIDATION, ENTER, EDIT, ASSOCIATION AND EXACT REPLAY PASS',flush=True)
 
+def cash_focus_witness(page,frame,errors):
+    # A single real pointer gesture, without Playwright locator-click retries
+    # after blur has potentially replaced the intended click target.
+    def button(name):return frame.get_by_role('button',name=name,exact=True)
+    def one_click(target):
+        target.scroll_into_view_if_needed()
+        box=target.bounding_box()
+        assert box and box['width']>0 and box['height']>0
+        page.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
+    def search(value):
+        q=frame.get_by_placeholder('Поиск в транзакциях')
+        q.fill(value)
+        assert q.evaluate('e=>e===document.activeElement && e.value!==e.defaultValue')
+        return q
+    def active():return frame.locator('#cash-tabs button.active').text_content()
+    before=page.locator('#head').evaluate('e=>e.value')
+    n=len(errors)
+    button('Транзакции').click()
+    search('N3_CASH_CRUD_728193')
+    one_click(button('Операции(Фонд)'))
+    actual_tab=active()
+    tab_errors=errors[n:]
+    print('R2-02k FOCUS TAB',json.dumps({'active':actual_tab,'errors':tab_errors},ensure_ascii=False),flush=True)
+    # Reset for the independent second scenario, without counting this reset
+    # as a successful first gesture.
+    if active()!='Транзакции':button('Транзакции').click()
+    q=frame.get_by_placeholder('Поиск в транзакциях')
+    q.fill('');q.press('Tab')
+    n=len(errors)
+    search('N3_CASH_CRUD_728193')
+    one_click(button('+ Транзакция'))
+    opened=frame.locator('.form').count()==1
+    control_errors=errors[n:]
+    print('R2-02k FOCUS CONTROL',json.dumps({'opened':opened,'errors':control_errors},ensure_ascii=False),flush=True)
+    if opened:button('Отмена').click()
+    q=frame.get_by_placeholder('Поиск в транзакциях')
+    q.fill('');q.press('Tab')
+    assert page.locator('#head').evaluate('e=>e.value')==before
+    assert actual_tab=='Операции(Фонд)' and opened and not tab_errors and not control_errors,(actual_tab,opened,tab_errors,control_errors)
+    print('R2-02k SINGLE GESTURE TAB AND CONTROL PASS',flush=True)
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -456,6 +497,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(cf.locator('#cash-msg')).to_contain_text('Изменена запись')
         expect(cf.locator('tr',has_text='N3_CASH_FUND_UPDATED_728193')).to_have_count(1)
         cash_dictionary_witness(page,cf,accept_preview)
+        cash_focus_witness(page,cf,errors)
         # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.
         fill_patch(page,'[{"op":"remove","path":"/transactions/rows/720"}]')
         old=page.locator('#head').evaluate('e=>e.value')
