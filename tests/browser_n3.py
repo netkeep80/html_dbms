@@ -6,6 +6,64 @@ from browser_network import block_service_workers
 from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,save_current
 import json
 ROOT=Path(__file__).resolve().parents[1]
+def cash_report_witness(frame):
+    # Independent integer oracle over raw public synthetic fixture, not calculateReport.
+    import subprocess
+    from datetime import date
+    fixture=json.loads(subprocess.check_output(['node','examples/cash/synthetic-pages.cjs'],cwd=ROOT))
+    assert fixture['sourceSha256']==json.loads((ROOT/'examples/cash/pages-approval.json').read_text())['fixtureSha256']
+    def button(name):return frame.get_by_role('button',name=name,exact=True)
+    def money(n):return ('-' if n<0 else '')+format(abs(n)//100,',').replace(',','\u00a0')+','+str(abs(n)%100).zfill(2)+' ₽'
+    def serial(s):return (date.fromisoformat(s)-date(1899,12,30)).days
+    def check_ledger(rows):
+        inc=sum(r['amount']*100 for r in rows if r['toType']=='Фонд')
+        out=sum(r['amount']*100 for r in rows if r['fromType']=='Фонд')
+        expect(frame.locator('.ledger tbody tr')).to_have_count(len(rows))
+        assert frame.locator('.metric strong').all_text_contents()==[money(inc),money(out),money(inc-out),str(len(rows))]
+    def set_date(index,value):
+        frame.locator('input[type=date]').nth(index).evaluate('(e,v)=>{e.value=v;e.dispatchEvent(new Event("change",{bubbles:true}));}',value)
+    def choose_mode(value):frame.locator('.controls select').filter(has=frame.locator('option[value="Нарастающий"]')).select_option(value)
+    check_ledger(fixture['entries'])
+    search=frame.get_by_placeholder('Поиск в транзакциях');search.fill('Учебная операция №0001');search.dispatch_event('change');check_ledger(fixture['entries'][:1])
+    search=frame.get_by_placeholder('Поиск в транзакциях');search.fill('no-synthetic-match');search.dispatch_event('change');check_ledger([])
+    search=frame.get_by_placeholder('Поиск в транзакциях');search.fill('');search.dispatch_event('change')
+    set_date(0,'2026-03-01');set_date(1,'2026-03-31')
+    lo,hi=serial('2026-03-01'),serial('2026-03-31')
+    check_ledger([r for r in fixture['entries'] if lo<=r['date']<=hi])
+    choose_mode('Нарастающий');check_ledger([r for r in fixture['entries'] if r['date']<=hi])
+    choose_mode('По периоду')
+    reports=[('Операции(ТипСущности)','Фонд','entityType','Типы Транзакций'),('Операции(Фонд)','Фонд_F011','entity','Типы Транзакций'),('Операции(Участник)','Участник_A003','entity','Типы Транзакций'),('Операции(Поставщик)','Поставщик_B012','entity','Типы Транзакций'),('Операции(Госструктуры)','Организация_C001','entity','Типы Транзакций'),('Участники(Фонд)','Фонд_F002','participants','Участники')]
+    def check_report(tab,selector,mode,dictionary,lower,upper):
+        categories=[row[0] for row in fixture['dictionaries'][dictionary][1:]]
+        values={name:[0,0] for name in categories}
+        for r in fixture['entries']:
+            if not lower<=r['date']<=upper or r['dd']!='Да':continue
+            n=r['amount']*100
+            if mode=='participants':
+                if r['to']==selector and r['fromType']=='Участник':values[r['from']][0]+=n
+                if r['from']==selector and r['toType']=='Участник':values[r['to']][1]+=n
+            elif mode=='entityType':
+                if r['toType']==selector:values[r['type']][0]+=n
+                if r['fromType']==selector:values[r['type']][1]+=n
+            else:
+                if r['to']==selector:values[r['type']][0]+=n
+                if r['from']==selector:values[r['type']][1]+=n
+        inc=sum(x[0] for x in values.values());out=sum(x[1] for x in values.values())
+        expected=[['ИТОГО',money(inc),money(out),money(inc-out)]]+[[name,money(a),money(b),money(a-b)] for name,(a,b) in values.items()]
+        expect(frame.locator('.report h2')).to_have_text(tab+' · '+selector)
+        actual=frame.locator('.report tbody tr').evaluate_all('(rs)=>rs.map(r=>Array.from(r.cells,c=>c.textContent))')
+        assert actual==expected,(tab,selector,actual,expected)
+        assert frame.locator('.histogram svg title').all_text_contents()==[name+': '+money(a-b) for name,(a,b) in values.items()]
+        assert frame.locator('.histogram svg').get_attribute('aria-label')=='Гистограмма остатков '+tab
+    for tab,selector,mode,dictionary in reports:
+        button(tab).click();check_report(tab,selector,mode,dictionary,lo,hi)
+    button('Операции(Фонд)').click()
+    frame.locator('.controls select').first.select_option(label='Фонд_F001')
+    check_report('Операции(Фонд)','Фонд_F001','entity','Типы Транзакций',lo,hi)
+    choose_mode('Нарастающий');check_report('Операции(Фонд)','Фонд_F001','entity','Типы Транзакций',-10**9,hi)
+    button('Транзакции').click();choose_mode('По периоду');set_date(0,'2026-01-01');set_date(1,'2026-12-31');check_ledger(fixture['entries'])
+    print('R2-02g CASH SIX REPORTS, CATEGORY TOTALS, HISTOGRAMS, PERIOD AND SEARCH PASS',flush=True)
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -290,6 +348,19 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             page.wait_for_timeout(50)
         cf=children[0]
         expect(cf.locator('#cash-count')).to_contain_text('720')
+        cash_before=page.locator('#head').evaluate('e=>e.value')
+        cash_report_witness(cf)
+        assert page.locator('#head').evaluate('e=>e.value')==cash_before
+        # Invalid amount and cancel are observable no-write outcomes.
+        cf.get_by_role('button',name='+ Транзакция',exact=True).click()
+        cf.locator('input[name="amount"]').fill('1.001')
+        cf.get_by_role('button',name='Записать транзакцию').click()
+        expect(cf.locator('.form-error')).to_contain_text('Некорректная сумма')
+        assert page.locator('#tx-preview').count()==0 and page.locator('#head').evaluate('e=>e.value')==cash_before
+        cf.get_by_role('button',name='Отмена',exact=True).click()
+        expect(cf.locator('.form')).to_have_count(0)
+        expect(cf.locator('.ledger tbody tr')).to_have_count(720)
+        assert page.locator('#head').evaluate('e=>e.value')==cash_before
         cf.get_by_role('button',name='+ Транзакция',exact=True).click()
         cf.locator('input[name="amount"]').fill('12.34')
         cf.locator('textarea').fill('N3_CASH_CRUD_728193')
