@@ -238,7 +238,8 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert not verify_action('#verify-file')
         expect(page.locator('#status')).to_have_text('Выберите файл')
         # The private external container has no published head, but contains the chain.
-        page.locator('#external').set_input_files(str(site))
+        # Chromium XML inputs need the same File/DataTransfer path as container import.
+        page.locator('#external').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name));e.files=dt.files;}""",{'raw':site.read_text('utf8'),'name':site.name})
         assert verify_action('#verify-file')
         assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
         assert page.locator('#current-root').text_content()==full['head']
