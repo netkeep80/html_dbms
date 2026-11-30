@@ -164,10 +164,12 @@
     "docs/review-66/r0-requirements-29-41.json",
     "docs/review-66/r0-trace-reverse.json",
     "docs/review-66/r0-tree.json",
+    "docs/review-66/r1-analytical-retention.json",
     "docs/review-66/r1-comment-decisions.json",
     "docs/review-66/r1-help-and-comments.md",
     "docs/review-66/r1-help-dom-probe.json",
     "docs/review-66/r1-js-equivalence-dryrun.json",
+    "docs/review-66/r1-necessity-review.md",
     "docs/review-66/render-diagrams.cjs",
     "docs/review-66/verify-python-comments.py"
   ]

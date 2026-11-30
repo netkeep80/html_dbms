@@ -1,0 +1,1549 @@
+{
+  "base": "5c624bb45e9affacf70ccc9edc0163af0898776f",
+  "acceptedR0Head": "90a093d89a5fd804aa6d1d613fbd66c86cb24d09",
+  "acceptedR0Tree": "0d1b2749526d211c6e18dd697176e35b3d7da3f5",
+  "status": "preliminary retention policy, no removal authorized",
+  "count": 171,
+  "bytes": 7291322,
+  "rows": [
+    {
+      "path": "docs/review-66/analyze-js.cjs",
+      "blob": "82486da40c333f5e886a9be1c0c36391a4b65349",
+      "mode": "100644",
+      "bytes": 16325,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Reproduction research script; preserve exact version and environment in archive, no new permanent infrastructure.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/comment-equivalence.cjs",
+      "blob": "1fa0a30ce5bc944c10a34cad61665d8c04689133",
+      "mode": "100644",
+      "bytes": 3359,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Reproduction research script; preserve exact version and environment in archive, no new permanent infrastructure.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/comment-inventory.cjs",
+      "blob": "f23fe3860a6bd10ac60d04520b93de0a3b6958fa",
+      "mode": "100644",
+      "bytes": 7005,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Reproduction research script; preserve exact version and environment in archive, no new permanent infrastructure.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/call-graph-core.svg",
+      "blob": "833621a873d033772dde22c14b5e986b3f9374d4",
+      "mode": "100644",
+      "bytes": 14849,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/coverage-gaps.svg",
+      "blob": "b341668f87fb99fcbd8a4cdb3ab6051b050e62b0",
+      "mode": "100644",
+      "bytes": 5666,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/delivery-contributions.svg",
+      "blob": "dbb93f5c6958028b6415f3e3c5fadcd7ad2ee2aa",
+      "mode": "100644",
+      "bytes": 3311,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/normative-trace.svg",
+      "blob": "55a7f673484d9701e512e82f2020a550cc25b964",
+      "mode": "100644",
+      "bytes": 33808,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/pareto-components.svg",
+      "blob": "f5b70454884e8b86e034c3f9a36d18fc7c9849ac",
+      "mode": "100644",
+      "bytes": 7531,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/pareto-functions.svg",
+      "blob": "d1c9de50cc36a9cdfdb9370481ee4efec7b07589",
+      "mode": "100644",
+      "bytes": 8533,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/treemap-components-bytes.svg",
+      "blob": "6f22b59f5bbaba081b8619b057ef15606c70d7cb",
+      "mode": "100644",
+      "bytes": 8541,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/treemap-components-loc.svg",
+      "blob": "4611c7f536d2de00e3509727d3db1a7d6b51aba7",
+      "mode": "100644",
+      "bytes": 8434,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/treemap-files-bytes.svg",
+      "blob": "763d00f2f6d52493f5aa995c31115401135b5dfb",
+      "mode": "100644",
+      "bytes": 31603,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/treemap-files-loc.svg",
+      "blob": "cead2a9bb62f049b4fe8c11fb1eb2efbf70d64e8",
+      "mode": "100644",
+      "bytes": 31414,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/treemap-functions-bytes.svg",
+      "blob": "8db32d0197896e59d5863738e03f6ea0e23392d1",
+      "mode": "100644",
+      "bytes": 127942,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/figures/treemap-functions-loc.svg",
+      "blob": "f0f86ae215c562744c6a20e77d817d5137b23993",
+      "mode": "100644",
+      "bytes": 71101,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived visual evidence; archive with source data and generator.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/help-dom-probe.py",
+      "blob": "49091bcdc8301da21674666ff5a4f0faa75a40cd",
+      "mode": "100644",
+      "bytes": 3440,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Reproduction research script; preserve exact version and environment in archive, no new permanent infrastructure.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/app-blocks.json",
+      "blob": "d34f51a1bd498bd53f56ae0aa8ec766ff0622927",
+      "mode": "100644",
+      "bytes": 243962,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/app-edges.json",
+      "blob": "47d712ba5a6125f6f734106cd7a2113a9eb977c4",
+      "mode": "100644",
+      "bytes": 55933,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/app-ownership.json",
+      "blob": "dc971b1a59e014def9ebbe272ddbbd817eef1c7a",
+      "mode": "100644",
+      "bytes": 227959,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/app-summary.json",
+      "blob": "0ab7c2b084fd2204d4b43dcbd8eb6de4bad00d1d",
+      "mode": "100644",
+      "bytes": 38700,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/browser-core-blocks.json",
+      "blob": "1767fbea09fbede9418e5f71c4c2e00b71d88b80",
+      "mode": "100644",
+      "bytes": 512,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/browser-core-edges.json",
+      "blob": "a52ba80e9ee498ab9c04f71405cced513d1be604",
+      "mode": "100644",
+      "bytes": 8736,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/browser-core-ownership.json",
+      "blob": "df4327c9e346f8f565f21cec853274f0d8e49191",
+      "mode": "100644",
+      "bytes": 1068,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/browser-core-summary.json",
+      "blob": "9bf1941af3bbfe78bb12330d3614e37afc441f64",
+      "mode": "100644",
+      "bytes": 1074,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/cash-entry-blocks.json",
+      "blob": "6fafba4b4bdc8638906e7cfb7ddd13cdc09653c0",
+      "mode": "100644",
+      "bytes": 217783,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/cash-entry-edges.json",
+      "blob": "60993a6110481feb04e2115c08d9e4adad13c956",
+      "mode": "100644",
+      "bytes": 48775,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/cash-entry-ownership.json",
+      "blob": "eb5b0d4c2172a32f6916d6c35414ff981d904f33",
+      "mode": "100644",
+      "bytes": 245265,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/cash-entry-summary.json",
+      "blob": "bddcba02c2793ae4c53ed9e87cba0cbd8db8f41e",
+      "mode": "100644",
+      "bytes": 30489,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-blocks.json",
+      "blob": "9ab9a682ff10dd6ee124d7d9fe10dbfbf196dbc8",
+      "mode": "100644",
+      "bytes": 644470,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-edges.json",
+      "blob": "f13f77c0bd408871f55869312bc24b4df77080db",
+      "mode": "100644",
+      "bytes": 135148,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-node-blocks.json",
+      "blob": "024644cf15aeaa305463c7f979ef8787349c137d",
+      "mode": "100644",
+      "bytes": 992,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-node-edges.json",
+      "blob": "e7bb8d7bdb97c77c842f59440d862e3643d77299",
+      "mode": "100644",
+      "bytes": 692,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-node-ownership.json",
+      "blob": "46c66556605ecd0fd39a2f118836e35368af8fce",
+      "mode": "100644",
+      "bytes": 1365,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-node-summary.json",
+      "blob": "5de222c733bdcef63252a7db56e6ac06b6a248ff",
+      "mode": "100644",
+      "bytes": 1070,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-ownership.json",
+      "blob": "668de3acb431dc2e1ee99749e524eb29c6c09d77",
+      "mode": "100644",
+      "bytes": 611911,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/core-summary.json",
+      "blob": "845ac86276b7ef5999bc804a6488e2f22706e55c",
+      "mode": "100644",
+      "bytes": 73237,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-demo-blocks.json",
+      "blob": "6d68de5ae67310a19d46dba942456dbbbfa5919c",
+      "mode": "100644",
+      "bytes": 8721,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-demo-edges.json",
+      "blob": "4f2023bfd8adab708062eb6e4c43edcfc1e312ed",
+      "mode": "100644",
+      "bytes": 5160,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-demo-ownership.json",
+      "blob": "fd7b284186d8e086b10d01a47e2125ef4851e5f0",
+      "mode": "100644",
+      "bytes": 10512,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-demo-summary.json",
+      "blob": "aaa1334eb6eb8621cbb7de6b96c9717d34e3262e",
+      "mode": "100644",
+      "bytes": 2022,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-pages-blocks.json",
+      "blob": "f9a35df6dca50b657076fe688fd0654030677d08",
+      "mode": "100644",
+      "bytes": 10077,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-pages-edges.json",
+      "blob": "c00be91d1bdbacf22320f2cdc7c661f3974e853a",
+      "mode": "100644",
+      "bytes": 5473,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-pages-ownership.json",
+      "blob": "4b12c0694888ac6117b0dae06ea4a5f50dc927d4",
+      "mode": "100644",
+      "bytes": 12624,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__build-pages-summary.json",
+      "blob": "642bf45d4ff30fd0ddde42d79e633d4722cc9b2a",
+      "mode": "100644",
+      "bytes": 2806,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__entry-source-blocks.json",
+      "blob": "f0d9b85eb0fc0da6a9fd0c17262ecf0e3cf888fe",
+      "mode": "100644",
+      "bytes": 3167,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__entry-source-edges.json",
+      "blob": "22969c9b7175c1ea5759d61dd005433f84590ace",
+      "mode": "100644",
+      "bytes": 1414,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__entry-source-ownership.json",
+      "blob": "ea0293dccd83a263c8cc3b0fc1a77561a21c2f46",
+      "mode": "100644",
+      "bytes": 3713,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__entry-source-summary.json",
+      "blob": "3c6198a6e483d5cff6e04e908172e090d9c95f01",
+      "mode": "100644",
+      "bytes": 1361,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__import-model-blocks.json",
+      "blob": "87f46cec76828547563c4b8d17348b21397f644e",
+      "mode": "100644",
+      "bytes": 22723,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__import-model-edges.json",
+      "blob": "dcef0eddeac8177dc88fd1179d6a9d910eb5fcca",
+      "mode": "100644",
+      "bytes": 6048,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__import-model-ownership.json",
+      "blob": "20a61d341fb8dc8b9aae991f8e2ab994658fe3fd",
+      "mode": "100644",
+      "bytes": 22865,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__import-model-summary.json",
+      "blob": "17a238a201bf6ed9b6434606fec5651354173807",
+      "mode": "100644",
+      "bytes": 4268,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__synthetic-pages-blocks.json",
+      "blob": "386c051eff7dfaa712eb967808af1e3a02ee146f",
+      "mode": "100644",
+      "bytes": 9622,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__synthetic-pages-edges.json",
+      "blob": "5f12ebcf0ecbea90a82709b8feede3c9deeef8a3",
+      "mode": "100644",
+      "bytes": 4301,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__synthetic-pages-ownership.json",
+      "blob": "562952207132f57302ec023bc255bb9cfa87e575",
+      "mode": "100644",
+      "bytes": 12467,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/examples__cash__synthetic-pages-summary.json",
+      "blob": "42f3f817c2bf149bacadf825390050f8f0187905",
+      "mode": "100644",
+      "bytes": 3957,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/json-editor-blocks.json",
+      "blob": "9a667a8c232d62d8fd9620a23245849b00c3708a",
+      "mode": "100644",
+      "bytes": 192602,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/json-editor-edges.json",
+      "blob": "b2122a26bfa06e6d4e8d2c79d81d8dd1a4e94218",
+      "mode": "100644",
+      "bytes": 36085,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/json-editor-ownership.json",
+      "blob": "06a2117e58a41579445cebbaf6687c8e5da7c038",
+      "mode": "100644",
+      "bytes": 217581,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/json-editor-summary.json",
+      "blob": "64890f2c6d11ec859b7c1c47fb8ac6979062d388",
+      "mode": "100644",
+      "bytes": 33074,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/sandbox-blocks.json",
+      "blob": "88508324e85636149f0dff048b744d605eb34d8c",
+      "mode": "100644",
+      "bytes": 12818,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/sandbox-edges.json",
+      "blob": "bcf7e4f4b115fbccd632ed61749fe8e8d24e0417",
+      "mode": "100644",
+      "bytes": 3564,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/sandbox-ownership.json",
+      "blob": "984605eaf45ef96784a089ed2f3cfd356661618c",
+      "mode": "100644",
+      "bytes": 11956,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/sandbox-summary.json",
+      "blob": "4c6ab67c72a7e84d3052cfbeff2821b46dfffdec",
+      "mode": "100644",
+      "bytes": 3614,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-delivery.test-blocks.json",
+      "blob": "d5f9eb196f1a6a47cc4fc9c34493aa4883e3e20e",
+      "mode": "100644",
+      "bytes": 6861,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-delivery.test-edges.json",
+      "blob": "66cd1af34331f8d95e7e4c0389774c87bd6dcad1",
+      "mode": "100644",
+      "bytes": 3803,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-delivery.test-ownership.json",
+      "blob": "94b431602b3a368b69b5250d0e4b8498d1eea854",
+      "mode": "100644",
+      "bytes": 8661,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-delivery.test-summary.json",
+      "blob": "bdfef18491f6e33f2731cbce4e76b8874cc1fe86",
+      "mode": "100644",
+      "bytes": 2649,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-money.test-blocks.json",
+      "blob": "b10762935d9564f7a86848bd94f4feb55fcb244a",
+      "mode": "100644",
+      "bytes": 21615,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-money.test-edges.json",
+      "blob": "5f303b90bd456df7f72e8e09b87401ff6d539405",
+      "mode": "100644",
+      "bytes": 11733,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-money.test-ownership.json",
+      "blob": "35099a474e002097ac8386c33211552b6bdd9595",
+      "mode": "100644",
+      "bytes": 27662,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__cash-money.test-summary.json",
+      "blob": "1e48b8fdbe3bb219c5a67011d22c6c1c0f60ce31",
+      "mode": "100644",
+      "bytes": 5528,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58-reservation-blocks.json",
+      "blob": "5f48ceae7b96bc7ac1490bfc3ab1f19a44f67b71",
+      "mode": "100644",
+      "bytes": 19407,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58-reservation-edges.json",
+      "blob": "9548ef738cccf864e6a7115396af696d69bbb735",
+      "mode": "100644",
+      "bytes": 9256,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58-reservation-ownership.json",
+      "blob": "77a7a8f8ddcce33a6bbcc5cc288c66ffed013216",
+      "mode": "100644",
+      "bytes": 25408,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58-reservation-summary.json",
+      "blob": "13b9de33433e42919c679578ab02fce80f3f9708",
+      "mode": "100644",
+      "bytes": 6782,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58.test-blocks.json",
+      "blob": "a3af63d5a00df5bfaf11c6939719ac4de7ed54ba",
+      "mode": "100644",
+      "bytes": 129542,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58.test-edges.json",
+      "blob": "98fe2063a5f1f41e919293aca1a7e44cbc250506",
+      "mode": "100644",
+      "bytes": 54308,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58.test-ownership.json",
+      "blob": "192cc7cabeb15ad5598d06e25905cae78fc2b14d",
+      "mode": "100644",
+      "bytes": 151806,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__compact58.test-summary.json",
+      "blob": "acfc04b098d817cbb274a8cffb9e7da97ac92e80",
+      "mode": "100644",
+      "bytes": 20315,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-gate.test-blocks.json",
+      "blob": "24b2991fa10492f83ac8922a81db9aaa9d312fdd",
+      "mode": "100644",
+      "bytes": 42644,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-gate.test-edges.json",
+      "blob": "699126c94caaa7627467094b0bff1c3dbe455177",
+      "mode": "100644",
+      "bytes": 15116,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-gate.test-ownership.json",
+      "blob": "ad302bb04112b46ea8996fed60f370b7811c46f6",
+      "mode": "100644",
+      "bytes": 45001,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-gate.test-summary.json",
+      "blob": "8a4547574e965dee198d7fd17062ae3458108bd7",
+      "mode": "100644",
+      "bytes": 5702,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-structural-blocks.json",
+      "blob": "b5cc3b12e67acdb021d52c0273c8ea8ac568b606",
+      "mode": "100644",
+      "bytes": 88350,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-structural-edges.json",
+      "blob": "fb4ae99a01a36ea4560224822fce17f9a8a322d9",
+      "mode": "100644",
+      "bytes": 21107,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-structural-ownership.json",
+      "blob": "cb44fdf45eea828ff48fc553e861738a71006e11",
+      "mode": "100644",
+      "bytes": 77489,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__coverage-structural-summary.json",
+      "blob": "be0ae63d2754823095cfcfde60dfb6f54917511b",
+      "mode": "100644",
+      "bytes": 7825,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__docs-language.test-blocks.json",
+      "blob": "49118cb6c86eb83b3a185abc7dcb8982e914782a",
+      "mode": "100644",
+      "bytes": 1444,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__docs-language.test-edges.json",
+      "blob": "f6d7f544a778652208f3f5b0d498aa60ccca7f13",
+      "mode": "100644",
+      "bytes": 956,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__docs-language.test-ownership.json",
+      "blob": "1010ba14afc8422c433f33bb941a5a7f6bc42003",
+      "mode": "100644",
+      "bytes": 2064,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__docs-language.test-summary.json",
+      "blob": "71141b96f50db087066c2a9ca4516c262ecb1f4d",
+      "mode": "100644",
+      "bytes": 1084,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__dump-demo-blocks.json",
+      "blob": "051a4859560c48368ef754203f551119862374a8",
+      "mode": "100644",
+      "bytes": 11364,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__dump-demo-edges.json",
+      "blob": "96c6a5cebde6ef399170ab9741b29aaff446586e",
+      "mode": "100644",
+      "bytes": 3454,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__dump-demo-ownership.json",
+      "blob": "587b573cabadea308d4968d8766d4ce3fadd0b1e",
+      "mode": "100644",
+      "bytes": 12197,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__dump-demo-summary.json",
+      "blob": "28f2616415b4c390479ab3f6511673a4f1663469",
+      "mode": "100644",
+      "bytes": 2640,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mixed.test-blocks.json",
+      "blob": "45dd19578f9588f63c81d24de41560d975e89809",
+      "mode": "100644",
+      "bytes": 20385,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mixed.test-edges.json",
+      "blob": "4b41ef105689661391e5e8fdd2130ae0cac1801c",
+      "mode": "100644",
+      "bytes": 10214,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mixed.test-ownership.json",
+      "blob": "6734d8d3307c6fc256c772ff939c852dbdaf3095",
+      "mode": "100644",
+      "bytes": 25458,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mixed.test-summary.json",
+      "blob": "1342613758bd44d9453d44cf840190622a2acec6",
+      "mode": "100644",
+      "bytes": 3218,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mutation.test-blocks.json",
+      "blob": "9ce4a3dc5f7bf04540fe5d9c16f3e9e13747e42c",
+      "mode": "100644",
+      "bytes": 14399,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mutation.test-edges.json",
+      "blob": "a0b06a821a7a10eb209ed52fc74a13751c0d4bd2",
+      "mode": "100644",
+      "bytes": 7432,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mutation.test-ownership.json",
+      "blob": "1af38c4b1cd360d50c83779e81c0addab091e4fb",
+      "mode": "100644",
+      "bytes": 19448,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-mutation.test-summary.json",
+      "blob": "738b93e868f5d00b5d4f6a25d2b96d070c2d5500",
+      "mode": "100644",
+      "bytes": 5206,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-resources-blocks.json",
+      "blob": "534858b1f6c24c297bbc6fe0b6b841333a93aec1",
+      "mode": "100644",
+      "bytes": 128177,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-resources-edges.json",
+      "blob": "e484b7e3d55356ebb9c7c089ba6c59aaee1d953b",
+      "mode": "100644",
+      "bytes": 54629,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-resources-ownership.json",
+      "blob": "ebddc323c6f8f48bec3f90d0ce5563fdf294eb4f",
+      "mode": "100644",
+      "bytes": 151928,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60-resources-summary.json",
+      "blob": "ab6885d24d7ffa5397be1cc95a9c2f7c245f9e30",
+      "mode": "100644",
+      "bytes": 13204,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60.test-blocks.json",
+      "blob": "7eeddeca050e7d91b9e183de1505916d6176f432",
+      "mode": "100644",
+      "bytes": 103873,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60.test-edges.json",
+      "blob": "66f2fdf316537697e5c1518d53cd5d4fbab9f3ed",
+      "mode": "100644",
+      "bytes": 51082,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60.test-ownership.json",
+      "blob": "c2ab3922747d5561f18599e96b335f1e9b11d25e",
+      "mode": "100644",
+      "bytes": 130671,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__editor60.test-summary.json",
+      "blob": "5e760395a7d733bab64c04c6c48a05cab7e3ccdb",
+      "mode": "100644",
+      "bytes": 22811,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-cash-blocks.json",
+      "blob": "adb55dad0f6b938e693e0e35c09de7bea949e0c5",
+      "mode": "100644",
+      "bytes": 46820,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-cash-edges.json",
+      "blob": "a2743f54847879e518d86a3d8441507204203d7e",
+      "mode": "100644",
+      "bytes": 22102,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-cash-ownership.json",
+      "blob": "7b4089359a571b54f39636e3130ed1cba1e43652",
+      "mode": "100644",
+      "bytes": 58269,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-cash-summary.json",
+      "blob": "4c4b137bdc5c267b70b16d8d9311280a4901c0dc",
+      "mode": "100644",
+      "bytes": 7390,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-resources-blocks.json",
+      "blob": "2f3007cbe69cfee123f195cdde87c9281bb3983c",
+      "mode": "100644",
+      "bytes": 11172,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-resources-edges.json",
+      "blob": "aa4322f4d9b414b79417586fe4bea163d30377c6",
+      "mode": "100644",
+      "bytes": 4738,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-resources-ownership.json",
+      "blob": "24d3bab2029eee0d1baa2f94b4e0dcce69a2acf5",
+      "mode": "100644",
+      "bytes": 12627,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3-resources-summary.json",
+      "blob": "2f9784bfcf111ee437c7594765cd5f151ef11254",
+      "mode": "100644",
+      "bytes": 2044,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3.test-blocks.json",
+      "blob": "210c5139e51e5ecb0b04ff8b9b8ff1cd7f0ea4eb",
+      "mode": "100644",
+      "bytes": 84683,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3.test-edges.json",
+      "blob": "abce83b50028d3327944724a94a9c1978a966eef",
+      "mode": "100644",
+      "bytes": 41117,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3.test-ownership.json",
+      "blob": "1e2aeca3ad8e5c73c29577f925f127832e82d9b7",
+      "mode": "100644",
+      "bytes": 103153,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__n3.test-summary.json",
+      "blob": "25effb60ac61072b97b4bdd665cbc0a83282de94",
+      "mode": "100644",
+      "bytes": 12836,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__numeric47.test-blocks.json",
+      "blob": "2a3f6f4a342c438d8c3f01ab47e52429c18f048c",
+      "mode": "100644",
+      "bytes": 11015,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__numeric47.test-edges.json",
+      "blob": "446869e434de9a592a18319ec07a7709b5c8ae63",
+      "mode": "100644",
+      "bytes": 6171,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__numeric47.test-ownership.json",
+      "blob": "91672f765ebd1efbd3486959f87910cc9b4a0e65",
+      "mode": "100644",
+      "bytes": 14246,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__numeric47.test-summary.json",
+      "blob": "768641f2c202e3fa06eb11971a2608f34b70b75d",
+      "mode": "100644",
+      "bytes": 3148,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__pages-data.test-blocks.json",
+      "blob": "1b299b9fee4ce24718550fa50625ca59b3423aea",
+      "mode": "100644",
+      "bytes": 4738,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__pages-data.test-edges.json",
+      "blob": "e0bf70c04b29f65224de771928fd3e0417dbb0ba",
+      "mode": "100644",
+      "bytes": 3030,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__pages-data.test-ownership.json",
+      "blob": "5d3451be1738f9789b534db68d192c492dbb8be3",
+      "mode": "100644",
+      "bytes": 6079,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__pages-data.test-summary.json",
+      "blob": "118528ef631c250d29c8585aa3ff3e66d6f20e14",
+      "mode": "100644",
+      "bytes": 1729,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49-bench-blocks.json",
+      "blob": "0d304bad335583684b4581e761f79109bd34717c",
+      "mode": "100644",
+      "bytes": 16739,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49-bench-edges.json",
+      "blob": "ce9dfc6f35312053af903085b3bd0403a8e6677a",
+      "mode": "100644",
+      "bytes": 7981,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49-bench-ownership.json",
+      "blob": "b3d01b2314dbc400cde51d1a8c3ed76f6a639898",
+      "mode": "100644",
+      "bytes": 19579,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49-bench-summary.json",
+      "blob": "24447b0e3a7a0966c1ccc68e06199725f43c8e18",
+      "mode": "100644",
+      "bytes": 3205,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49.test-blocks.json",
+      "blob": "5f4e11828482d6a31f816072943fef9d2b62f43b",
+      "mode": "100644",
+      "bytes": 62027,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49.test-edges.json",
+      "blob": "dc45bdb1daaa3fde9c581779c0946d7df82332da",
+      "mode": "100644",
+      "bytes": 29474,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49.test-ownership.json",
+      "blob": "2a47e749ffa795f67cb045bab37af1ed1077cd8d",
+      "mode": "100644",
+      "bytes": 71245,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/js/tests__preview49.test-summary.json",
+      "blob": "0404ed639e7400a02c751f6a1223e7333dbd8ecf",
+      "mode": "100644",
+      "bytes": 6802,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/measure-outside-scope.cjs",
+      "blob": "1b676718acb28d36d3e52731a9edd040f1deb10a",
+      "mode": "100644",
+      "bytes": 4344,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Reproduction research script; preserve exact version and environment in archive, no new permanent infrastructure.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-call-api-error-map.json",
+      "blob": "c6a1caf904d1135873612847c7eaf6d852b0c249",
+      "mode": "100644",
+      "bytes": 110348,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-comment-summary.json",
+      "blob": "362cb67e67701ea14a553957b8297a9c359d8661",
+      "mode": "100644",
+      "bytes": 10916,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-comments.json",
+      "blob": "372fb24196d67d1860caefb1ae9d378135c12235",
+      "mode": "100644",
+      "bytes": 198352,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-completion-report.md",
+      "blob": "f9152f165e38e25af350581eaacf21e9416e939f",
+      "mode": "100644",
+      "bytes": 10225,
+      "decision": "CONSOLIDATE",
+      "role": "Accepted design/report, preserve full original in exact history and ANet; concise durable audit reference.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-completion-summary.json",
+      "blob": "254b007437641c6d6cc0a725615187eb9a89b433",
+      "mode": "100644",
+      "bytes": 1111,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-delivery-contributions.json",
+      "blob": "5abc9b27e4612b1ae16a05fe2a72a492a31ca33d",
+      "mode": "100644",
+      "bytes": 2687,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-inventory.json",
+      "blob": "749607847e0af9b8f8f9d0b3bb7c0b507a9a650d",
+      "mode": "100644",
+      "bytes": 119327,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-js-production.json",
+      "blob": "aef32205f1705648d90c0f7f079f6d6eadefb97f",
+      "mode": "100644",
+      "bytes": 213649,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-lines-0-14.json",
+      "blob": "e83222070e02f99e063d7bcc5ad22d76d87d9508",
+      "mode": "100644",
+      "bytes": 4801,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-lines-110-124.json",
+      "blob": "12253398fbfb1f80a2c594f0a1e281212f807a17",
+      "mode": "100644",
+      "bytes": 5140,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-lines-125-128.json",
+      "blob": "aa0a2a1ec55a8b09e108f0d7d5e00d363587be54",
+      "mode": "100644",
+      "bytes": 1568,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-lines-15-29.json",
+      "blob": "28fa5fb501385fef2a88e3fc62d081daa5c30c29",
+      "mode": "100644",
+      "bytes": 4770,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-lines-80-94.json",
+      "blob": "2b7cfd721dce60a5f24dbdfd5791a56ff11f4a4f",
+      "mode": "100644",
+      "bytes": 5159,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-lines-95-109.json",
+      "blob": "6e9e6605a76e8790006fadbf48c403824adf1aca",
+      "mode": "100644",
+      "bytes": 5132,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-normative-findings.json",
+      "blob": "a214d3ad520e82bf29f76e51e6fc096d048edb55",
+      "mode": "100644",
+      "bytes": 2352,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-product-lines.json",
+      "blob": "e7bce21e1e298a3548fd5bb74d306b3ec4d248c6",
+      "mode": "100644",
+      "bytes": 3739,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-requirement-function-candidates.json",
+      "blob": "03acddab20ed28ffc0a9125ae971d163f94a29ac",
+      "mode": "100644",
+      "bytes": 101014,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-requirements-1-14.json",
+      "blob": "e4a5d370f9b0bf1ae14754319a0bf31233257776",
+      "mode": "100644",
+      "bytes": 40955,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-requirements-15-28.json",
+      "blob": "6a6fa3a59c0f77370ba7559e85bf436c2453d38f",
+      "mode": "100644",
+      "bytes": 52282,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-requirements-29-41.json",
+      "blob": "fcf2cea572e25bf821dedb73af7f6a18363132b4",
+      "mode": "100644",
+      "bytes": 54358,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-trace-reverse.json",
+      "blob": "9eb09ada00c7ed4194ec739f53ca133f74719901",
+      "mode": "100644",
+      "bytes": 86102,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r0-tree.json",
+      "blob": "e0738f79cf911bf126ecdfead76b42344f04bb85",
+      "mode": "100644",
+      "bytes": 26494,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r1-comment-decisions.json",
+      "blob": "02ba6aff354b74c3e8259a03826bfff80f8afcec",
+      "mode": "100644",
+      "bytes": 258892,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r1-help-and-comments.md",
+      "blob": "09684196fee25425943a139699aa122a38d886df",
+      "mode": "100644",
+      "bytes": 22344,
+      "decision": "CONSOLIDATE",
+      "role": "Accepted design/report, preserve full original in exact history and ANet; concise durable audit reference.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r1-help-dom-probe.json",
+      "blob": "9496e982569fd4366497b5e6535ec85f59831899",
+      "mode": "100644",
+      "bytes": 753,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/r1-js-equivalence-dryrun.json",
+      "blob": "ccfb30d991eee2b98f2a6fd42718558d9f8624da",
+      "mode": "100644",
+      "bytes": 9553,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Derived quantitative R0 evidence",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/render-diagrams.cjs",
+      "blob": "dc9bf5b77fed3bd3180b6560337a2c196c4fe492",
+      "mode": "100644",
+      "bytes": 5403,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Reproduction research script; preserve exact version and environment in archive, no new permanent infrastructure.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/review-evidence-collection.json",
+      "blob": "3e3de76be8f4a631dce6a32737d7f764aa274fe1",
+      "mode": "100644",
+      "bytes": 9486,
+      "decision": "SIMPLIFY",
+      "role": "Exact traceability manifest; replace with minimal archive/index linkage if accepted by RepoGuard.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "docs/review-66/verify-python-comments.py",
+      "blob": "92ea1274a90f23a018c66379f6d1a52b2d0b74ba",
+      "mode": "100644",
+      "bytes": 1614,
+      "decision": "ARCHIVE_THEN_REMOVE_CANDIDATE",
+      "role": "Reproduction research script; preserve exact version and environment in archive, no new permanent infrastructure.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    },
+    {
+      "path": "requirements/project/HDBMS-P66-01.rg.yaml",
+      "blob": "8048dffe9b11ddda8263ac542305065616a5fc14",
+      "mode": "100644",
+      "bytes": 1787,
+      "decision": "INVESTIGATE",
+      "role": "Non-active project causal requirement; retire only with consistent RepoGuard relation changes and retained evidence.",
+      "risk": "No removal before exact accepted archive/reproduction, independent R1 approval, and RepoGuard acceptance."
+    }
+  ]
+}
