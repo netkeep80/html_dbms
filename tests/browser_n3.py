@@ -431,7 +431,13 @@ def raw_rpc_witness(ctx,kind):
         }""")
         page.locator('#launch-entry').click()
         expect(page.locator('#entry-area iframe')).to_have_count(1)
-        child=page.locator('#entry-area iframe').element_handle().content_frame()
+        # XHTML iframe tagName is lower-case; use the actual attached frame.
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1
+        child=children[0]
         expect(child.locator('#app')).to_have_text('raw-ready')
         assert child.evaluate('window.__r2RawPeer instanceof MessagePort')
         def send(i,method,payload=None):
