@@ -419,6 +419,20 @@ def raw_rpc_witness(ctx,kind):
         entry={'type':'application/javascript','source':"export function main(api,mount){mount.textContent='raw-ready';}"}
         create_database(page,json.dumps({'entry':entry,'a':1}));close_editor(page)
         initial=page.locator('#current-root').text_content()
+        # Exact physical envelopes, saved via the native UI, never a private
+        # counter or store hook. Save is invoked only after RPC has settled.
+        import re,xml.etree.ElementTree as ET
+        def snapshot():
+            with TemporaryDirectory(prefix='rpc-burst-store-') as tmp:
+                target=Path(tmp)/('store.'+kind)
+                with page.expect_download() as dl:page.locator('#save').click()
+                dl.value.save_as(target)
+                raw=target.read_text('utf8')
+                if kind=='xml':
+                    return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
+                return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
+        genesis_store=snapshot()
+        assert genesis_store['head']==initial and len(genesis_store['records'])==1
         # Observe delivery at the real host port; forward every message unchanged.
         page.evaluate("""()=>{
           const native=MessagePort.prototype.postMessage;window.__r2Replies=[];
@@ -458,6 +472,37 @@ def raw_rpc_witness(ctx,kind):
         assert reply(9003)=={'kind':'html-dbms-reply','id':9003,'ok':False,'error':'Запись уже выполняется'}
         expect(page.locator('#tx-preview')).to_have_count(1)
         assert page.locator('#current-root').text_content()==initial
+        # R2-02x: one raw native burst, not 128 sequential round trips.
+        # This bypasses only bootstrap pending.size; never alter host pendingRpc,
+        # busy, RPC replies, cryptography, scheduling, or stage/proof objects.
+        def burst(start,h,root,active_id):
+            requests=[];expected=[]
+            for j in range(128):
+                i=start+j
+                if j%4==0:
+                    m={'method':'getHead'}
+                    answer={'ok':True,'value':h}
+                elif j%4==1:
+                    m={'method':'read','payload':{'pointer':'/a'}}
+                    answer={'ok':True,'value':root['a']}
+                elif j%4==2:
+                    m={'method':'read','payload':{'pointer':''}}
+                    answer={'ok':True,'value':root}
+                else:
+                    m={'method':'patch','payload':{'operations':[{'op':'add','path':'/forbidden-'+str(i),'value':i}]}}
+                    answer={'ok':False,'error':'Запись уже выполняется'}
+                requests.append({'kind':'html-dbms-rpc','id':i,**m})
+                expected.append({'kind':'html-dbms-reply','id':i,**answer})
+            candidate=page.locator('#tx-candidate').text_content()
+            child.evaluate('ms=>{for(const m of ms)window.__r2RawPeer.postMessage(m);}',requests)
+            page.wait_for_function('end=>__r2Replies.some(m=>m.id===end)',arg=start+127)
+            actual=page.evaluate('start=>__r2Replies.filter(m=>m.id>=start&&m.id<start+128)',start)
+            assert actual==expected
+            assert not page.evaluate('i=>__r2Replies.some(m=>m.id===i)',active_id)
+            expect(page.locator('#tx-preview')).to_have_count(1)
+            assert page.locator('#tx-candidate').text_content()==candidate
+            assert page.locator('#current-root').text_content()==h
+        burst(10000,initial,{'entry':entry,'a':1},9002)
         page.locator('#tx-confirm').click()
         first=reply(9002)
         assert first['ok'] is True and first['value']['head']!=initial
@@ -465,6 +510,18 @@ def raw_rpc_witness(ctx,kind):
         expect(page.locator('#entry-area iframe')).to_have_count(1)
         send(9004,'read',{'pointer':''})
         assert reply(9004)=={'kind':'html-dbms-reply','id':9004,'ok':True,'value':{'entry':entry,'a':1,'first':2}}
+        committed_store=snapshot()
+        assert len(committed_store['records'])==2
+        assert all(committed_store['records'][k]==v for k,v in genesis_store['records'].items())
+        # Cancel a second preview after another full burst: no write, no new
+        # physical event. Its finally must release busy for the next patch.
+        send(9006,'patch',{'operations':[{'op':'add','path':'/cancelled','value':True}]})
+        expect(page.locator('#tx-preview')).to_be_visible()
+        burst(11000,first['value']['head'],{'entry':entry,'a':1,'first':2},9006)
+        page.locator('#tx-cancel').click()
+        assert reply(9006)=={'kind':'html-dbms-reply','id':9006,'ok':False,'error':'Отменено'}
+        expect(page.locator('#tx-preview')).to_have_count(0)
+        assert snapshot()==committed_store
         # Raw ID is absent from bootstrap pending map: no ACK is emitted.
         # The host must deliver committed success and revoke on its own timer.
         send(9005,'patch',{'operations':[{'op':'replace','path':'/entry','value':None}]})
@@ -475,6 +532,18 @@ def raw_rpc_witness(ctx,kind):
         expect(page.locator('#entry-area iframe')).to_have_count(0,timeout=10000)
         assert page.locator('#current-root').text_content()==second['value']['head']
         assert read_value(page)=={'entry':None,'a':1,'first':2}
+        final_store=snapshot()
+        assert len(final_store['records'])==3
+        assert all(final_store['records'][k]==v for k,v in committed_store['records'].items())
+        # Reopen the two earlier IDHs through the real core, proving the
+        # preserved slots still authenticate and materialize the exact roots.
+        for h,root in [(initial,{'entry':entry,'a':1}),
+                       (first['value']['head'],{'entry':entry,'a':1,'first':2})]:
+            page.locator('#head').fill(h);page.locator('#open-head').click()
+            expect(page.locator('#current-root')).to_have_text(h)
+            assert read_value(page)==root
+        assert snapshot()==final_store
+        print('R2-02x HOST RPC BURST 2x128 / PREVIEW COMMIT-CANCEL / EXACT HISTORY PASS',kind,flush=True)
         assert not errors,errors
         print('R2-02w RAW RPC OMITTED PAYLOAD / BUSY REFUSAL / NO-ACK REVOKE PASS',kind,flush=True)
     finally:
