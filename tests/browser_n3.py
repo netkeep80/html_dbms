@@ -100,6 +100,15 @@ def cash_dictionary_witness(page,frame,accept_preview):
     empty={'sourceSheet':'R2 projects','alias':'r2projects','entries':{},'order':[]}
     assert read_value(page,'/r2projects')==empty
     button('+ Запись').click()
+    # R2 KEEP: a real input-boundary exception without a message. The
+    # handler must report String(error), release the button and not write.
+    field('name').evaluate("e=>Object.defineProperty(e,'value',{configurable:true,get(){throw new Error()}})")
+    try:
+        reject('Добавить запись','Error')
+        expect(frame.locator('.form-error')).to_have_text('Error')
+        expect(frame.locator('#cash-msg')).to_have_text('Error')
+        expect(frame.locator('#cash-msg')).to_have_class('error')
+    finally:field('name').evaluate("e=>{delete e.value}")
     field('name').fill(' ')
     reject('Добавить запись','Название не может быть пустым')
     field('name').fill(' R2 Alpha ')
