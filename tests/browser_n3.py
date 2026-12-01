@@ -1055,6 +1055,69 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert page.locator('#head').evaluate('e=>e.value')==before
         print('R2-02p CASH DYNAMIC CATALOG REOPEN AND EXACT EMPTY DICTIONARY PASS',kind,flush=True)
         cash_reload_commit_witness(page,reopened,accept_preview)
+        # R2-02t: nullable transaction fields and launch-time reference refusal.
+        # Commit through the ordinary host editor; do not mock the cash API.
+        original=read_value(page,'/transactions/rows')
+        assert len(original)>0 and original[0]['note'] is not None
+        before=page.locator('#head').evaluate('e=>e.value')
+        fill_patch(page,json.dumps([{'op':'replace','path':'/transactions/rows/0/note','value':None}]))
+        submit_patch(page);accept_preview()
+        page.wait_for_function("h=>document.getElementById('head').value!==h",arg=before)
+        expected=[{**original[0],'note':None}]+original[1:]
+        assert read_value(page,'/transactions/rows')==expected
+        good_head=page.locator('#head').evaluate('e=>e.value')
+        page.locator('#launch-entry').click()
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1
+        good=children[0]
+        expect(good.locator('.ledger tbody tr')).to_have_count(len(expected))
+        cells=good.locator('.ledger tbody tr').first.locator('td')
+        assert cells.count()==10 and cells.nth(8).text_content()==''
+        assert cells.nth(0).text_content()==str(original[0]['n'])
+        assert page.locator('#head').evaluate('e=>e.value')==good_head
+        # A dangling type reference remains valid JSON but is not a valid cash model.
+        missing='R2_MISSING_TRANSACTION_TYPE'
+        types=read_value(page,'/transactionTypes')
+        assert missing not in types['entries']
+        fill_patch(page,json.dumps([{'op':'replace','path':'/transactions/rows/0/typeId','value':missing}]))
+        submit_patch(page);accept_preview()
+        page.wait_for_function("h=>document.getElementById('head').value!==h",arg=good_head)
+        broken_head=page.locator('#head').evaluate('e=>e.value')
+        expected[0]['typeId']=missing
+        assert read_value(page,'/transactions/rows')==expected
+        saved_before=Path(tmp)/f'cash-reference-before-{kind}.{kind}'
+        download('#save',saved_before)
+        before_store=physical(saved_before,kind)
+        page.locator('#launch-entry').click()
+        reason='Ошибка ссылок: Строка 0: typeId='+missing
+        expect(page.locator('#status')).to_have_text('entry: '+reason)
+        children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+        assert len(children)==1
+        expect(children[0].locator('#app')).to_have_text('Ошибка запуска entry: '+reason)
+        assert children[0].locator('.ledger').count()==0
+        assert page.locator('#current-root').text_content()==broken_head
+        assert page.locator('#tx-preview').count()==0
+        assert read_value(page,'/transactions/rows')==expected
+        saved_after=Path(tmp)/f'cash-reference-after-{kind}.{kind}'
+        download('#save',saved_after)
+        assert physical(saved_after,kind)==before_store
+        # Reopen the earlier valid head and launch again, without rewriting history.
+        page.locator('#head').fill(good_head);page.locator('#open-head').click()
+        expect(page.locator('#current-root')).to_have_text(good_head)
+        assert read_value(page,'/transactions/rows')==[{**original[0],'note':None}]+original[1:]
+        page.locator('#launch-entry').click()
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1
+        expect(children[0].locator('.ledger tbody tr')).to_have_count(len(original))
+        print('R2-02t CASH NULL NOTE / DANGLING REFERENCE REFUSAL / HISTORICAL REOPEN PASS',kind,flush=True)
         assert not errors,errors
         print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
     assert not network,network
