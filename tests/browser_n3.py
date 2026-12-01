@@ -401,6 +401,59 @@ def sandbox_protocol_witness(ctx,tmp):
         print('R2-02n SANDBOX CONTROLLED PEER INVALID/ORPHAN/DUPLICATE, DEFAULT EXPORT, ERROR AND PAGEHIDE PASS',flush=True)
     finally:page.close()
 
+def xml_processing_instruction_witness(ctx,tmp):
+    # A native XHTML template may contain a non-external processing
+    # instruction. Exercise the exact clean-template serializer, not a
+    # private function export or a modified implementation.
+    import re,xml.etree.ElementTree as ET
+    source=(ROOT/'dist'/'html_dbms.xml').read_text('utf8')
+    instruction='<?r2-export-witness inert-marker?>'
+    assert instruction not in source
+    source,n=re.subn(r'(<body(?:\s[^>]*)?>)',lambda m:m[0]+instruction,source,count=1)
+    assert n==1
+    ET.fromstring(source)
+    fixture=Path(tmp)/'serializer-pi.xml';fixture.write_text(source,encoding='utf8')
+    page=ctx.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:d.accept())
+    def save(button,name):
+        target=Path(tmp)/name
+        with page.expect_download() as dl:page.locator(button).click()
+        dl.value.save_as(target)
+        return target.read_text('utf8'),target
+    def xml_store(raw):
+        return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
+    try:
+        page.goto(fixture.as_uri())
+        expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
+        assert page.evaluate("""()=>Array.from(document.body.childNodes).filter(n=>n.nodeType===7).map(n=>[n.target,n.data])""")==[['r2-export-witness','inert-marker']]
+        root={'entry':None,'a':'<&>','note':'R2_PI_EXPORT'}
+        create_database(page,json.dumps(root));close_editor(page)
+        h=page.locator('#current-root').text_content()
+        page.locator('#info-toggle').click()
+        xml_before,_=save('#save','serializer-before.xml')
+        site,site_path=save('#publish-site','serializer-site.html')
+        xml_after,_=save('#save','serializer-after.xml')
+        before=xml_store(xml_before)
+        assert before['head']==h and len(before['records'])==1
+        assert xml_store(xml_after)==before
+        assert instruction in xml_before and instruction in xml_after
+        assert instruction not in site and 'r2-export-witness' not in site
+        html=json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',site,re.S)[1])
+        assert html=={**before,'head':None}
+        assert page.locator('#current-root').text_content()==h
+        assert read_value(page)==root
+        other=ctx.new_page();other.on('pageerror',lambda e:errors.append(str(e)))
+        other.on('dialog',lambda d:d.accept())
+        try:
+            other.goto(site_path.as_uri()+'#head='+h)
+            expect(other.locator('#current-root')).to_have_text(h)
+            assert read_value(other)==root
+        finally:other.close()
+        assert not errors,errors
+        print('R2-02aa NATIVE XML PROCESSING INSTRUCTION / PRIVATE HTML EXPORT / EXACT REOPEN PASS',flush=True)
+    finally:page.close()
+
 def handshake_witness(ctx,kind):
     # Hold the first real ready event at the host's native capture boundary.
     # No host listener, session, epoch or proof variable is assigned by the test.
@@ -814,6 +867,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         shell_recovery_witness(ctx,kind,tmp)
         raw_rpc_witness(ctx,kind)
         handshake_witness(ctx,kind)
+        if kind=='xml':xml_processing_instruction_witness(ctx,tmp)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
             probe_frames.append(route.request.frame)
