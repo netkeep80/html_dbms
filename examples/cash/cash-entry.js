@@ -140,8 +140,8 @@ export async function main(db,mount){
  `;document.head.appendChild(style);
  mount.innerHTML=`<div class="cash-wrap"><div class="banner"><div><h1>Касса · HTML DBMS</h1><span class="meta">Данные — независимые JSON-документы; отчёты — вычисляемые view</span></div><span class="meta" id="cash-count">Загрузка…</span></div><nav id="cash-tabs" class="tabs"></nav><section id="cash-content" class="sheet"></section><p id="cash-msg" class="meta" role="status"></p></div>`;
  const $=id=>document.getElementById(id);
- let tx=await db.read('/transactions'),docs={},catalogList=SOURCE_CATALOGS.map(x=>[...x]);for(const [alias] of catalogList)docs[alias]=await db.read('/'+ptr(alias));
- const root=await db.read('');for(const alias of Object.keys(root)){if(alias==='transactions'||docs[alias]||catalogList.some(x=>x[0]===alias))continue;const extra=await db.read('/'+ptr(alias));if(extra&&Array.isArray(extra.order)&&extra.entries&&typeof extra.entries==='object'){docs[alias]=extra;catalogList.push([alias,extra.sourceSheet||alias]);}}
+ let tx=await db.read('/transactions'),docs={},catalogList=SOURCE_CATALOGS.map(x=>[...x]);const root=await db.read('');for(const [alias] of catalogList)docs[alias]=Object.hasOwn(root,alias)?await db.read('/'+ptr(alias)):null;
+ for(const alias of Object.keys(root)){if(alias==='transactions'||docs[alias]||catalogList.some(x=>x[0]===alias))continue;const extra=await db.read('/'+ptr(alias));if(extra&&Array.isArray(extra.order)&&extra.entries&&typeof extra.entries==='object'){docs[alias]=extra;catalogList.push([alias,extra.sourceSheet||alias]);}}
  validateMoneyRows(tx.rows);
  const refs=validateReferences(tx.rows,docs);if(refs.length)throw Error('Ошибка ссылок: '+refs.slice(0,3).join('; '));
  let tab='Транзакции',dictionaryTab='funds',showCreate=false,dictForm=null,editingId=null;
@@ -174,7 +174,7 @@ export async function main(db,mount){
  }
 
  const timeRange=()=>mode==='По периоду'?{fromSerial:from,toSerial:to}:{fromSerial:-Infinity,toSerial:to};
- function renderTabs(){const nav=$('cash-tabs');nav.replaceChildren();for(const name of ['Транзакции',...REPORTS.map(r=>r.tab),'Справочники'])nav.appendChild(btn(name,()=>{tab=name;dictForm=null;editingId=null;render();},name===tab?'active':''));}
+ function renderTabs(){const nav=$('cash-tabs');nav.replaceChildren();for(const name of ['Транзакции',...REPORTS.map(r=>r.tab),'Справочники'])nav.appendChild(btn(name,()=>{tab=name;dictForm=null;editingId=null;message('');return render();},name===tab?'active':''));}
  function controlPeriod(host,refresh){const div=el('div',undefined,'controls');div.appendChild(line('Режим',choose(['По периоду','Нарастающий'],mode,x=>{mode=x;refresh();})));
   for(const [name,value,set] of [['С',from,x=>from=x],['По',to,x=>to=x]]){const inp=el('input');inp.type='date';inp.value=dateFromExcel(value);inp.addEventListener('change',()=>{if(!inp.value)return;set(dateToExcel(inp.value));refresh();});div.appendChild(line(name,inp));}
   host.appendChild(div);
@@ -196,7 +196,7 @@ export async function main(db,mount){
   toType.addEventListener('change',()=>reloadEntity(recipient,toAlias()));fromType.addEventListener('change',()=>reloadEntity(source,fromAlias()));
   selectField('dd','ДД',{order:['Да','Нет'],entries:{'Да':{name:'Да'},'Нет':{name:'Нет'}}},'Да');
   form.appendChild(grid);const note=el('textarea');note.placeholder='Текстовое значение (примечание)';form.appendChild(line('Примечание',note));
-  const buttons=el('div',undefined,'controls');const submit=el('button','Записать транзакцию','primary');submit.type='button';buttons.appendChild(submit);buttons.appendChild(btn('Отмена',()=>{showCreate=false;render();}));form.appendChild(buttons);
+  const buttons=el('div',undefined,'controls');const submit=el('button','Записать транзакцию','primary');submit.type='button';buttons.appendChild(submit);buttons.appendChild(btn('Отмена',()=>{showCreate=false;return render();}));form.appendChild(buttons);
   bindWriteAction(form,submit,async()=>{
 
     validateMoneyRows(tx.rows);
@@ -208,7 +208,7 @@ export async function main(db,mount){
  }
  // A control change must not remove the target of an in-progress pointer gesture.
  function renderTransactions(host){const results=el('div'),refresh=()=>{validateMoneyRows(tx.rows);results.replaceChildren();renderTransactionResults(results);};controlPeriod(host,refresh);const ctrl=el('div',undefined,'controls');const q=el('input');q.placeholder='Поиск в транзакциях';q.value=search;q.style.width='300px';q.addEventListener('change',()=>{search=q.value;refresh();});ctrl.appendChild(q);
-  ctrl.appendChild(btn(showCreate?'Скрыть форму':'+ Транзакция',()=>{showCreate=!showCreate;render();},'primary'));host.appendChild(ctrl);if(showCreate)transactionForm(host);host.appendChild(results);refresh();
+  ctrl.appendChild(btn(showCreate?'Скрыть форму':'+ Транзакция',()=>{showCreate=!showCreate;return render();},'primary'));host.appendChild(ctrl);if(showCreate)transactionForm(host);host.appendChild(results);refresh();
  }
  function renderTransactionResults(host){
   const period=timeRange(),needle=norm(search);
@@ -243,7 +243,13 @@ export async function main(db,mount){
   ns('text',{x:w-right,y:15,'text-anchor':'end',fill:'#567185','font-size':12},'положительный остаток →');
   plot.appendChild(svg);host.appendChild(plot);
  }
- function renderReport(host,report){const selectorDoc=docs[report.selectorAlias],results=el('div'),refresh=()=>{validateMoneyRows(tx.rows);results.replaceChildren();renderReportResults(results,report,selectorDoc);};const control=el('div',undefined,'controls');control.appendChild(line('Субъект',dropdown(selectorDoc,chosen[report.tab],id=>{chosen[report.tab]=id;refresh();})));host.appendChild(control);controlPeriod(host,refresh);host.appendChild(results);refresh();
+ function renderReport(host,report){
+  const unavailable=text=>{host.appendChild(el('p',text,'error'));throw Error(text);};
+  for(const alias of [report.selectorAlias,'entityTypes','transactionTypes',report.mode==='participants'?'participants':'transactionTypes'])if(!docs[alias])unavailable('Справочник не найден: '+alias);
+  const selectorDoc=docs[report.selectorAlias],results=el('div'),refresh=()=>{validateMoneyRows(tx.rows);results.replaceChildren();renderReportResults(results,report,selectorDoc);};
+  const control=el('div',undefined,'controls'),selector=dropdown(selectorDoc,chosen[report.tab],id=>{chosen[report.tab]=id;refresh();});control.appendChild(line('Субъект',selector));host.appendChild(control);
+  if(!selectorDoc.order.length)unavailable('Справочник пуст: '+report.selectorAlias);
+  chosen[report.tab]=selector.value;controlPeriod(host,refresh);host.appendChild(results);refresh();
  }
  function renderReportResults(host,report,selectorDoc){
   const catDoc=report.mode==='participants'?docs.participants:docs.transactionTypes;
@@ -259,7 +265,7 @@ export async function main(db,mount){
   form.appendChild(el('h2','Новый JSON-справочник'));
   const alias=el('input');alias.name='alias';alias.placeholder='например: projects';alias.required=true;grid.appendChild(line('ID документа (латиница)',alias));
   const title=el('input');title.name='title';title.placeholder='Название справочника';title.required=true;grid.appendChild(line('Название',title));
-  form.appendChild(grid);const buttons=el('div',undefined,'dict-actions'),save=el('button','Создать справочник','primary');save.type='button';buttons.appendChild(save);buttons.appendChild(btn('Отмена',()=>{dictForm=null;render();}));form.appendChild(buttons);
+  form.appendChild(grid);const buttons=el('div',undefined,'dict-actions'),save=el('button','Создать справочник','primary');save.type='button';buttons.appendChild(save);buttons.appendChild(btn('Отмена',()=>{dictForm=null;return render();}));form.appendChild(buttons);
   bindWriteAction(form,save,async()=>{
    const name=alias.value.trim(),label=title.value.trim();
    if(!/^[a-z][A-Za-z0-9_-]*$/.test(name))throw Error('ID справочника: латинские буквы, цифры, _ или -, первый символ — буква');
@@ -280,7 +286,7 @@ export async function main(db,mount){
    for(const [alias,title] of catalogList.filter(([key])=>key!=='entityTypes'&&key!=='transactionTypes'&&key!=='service')){const opt=el('option',title+' ('+alias+')');opt.value=alias;assoc.appendChild(opt);}
    assoc.value=original?.documentAlias||TYPE_DOCUMENTS[original?.name]||'';grid.appendChild(line('Справочник типа сущности',assoc));
   }
-  form.appendChild(grid);const buttons=el('div',undefined,'dict-actions'),save=el('button',id?'Сохранить изменения':'Добавить запись','primary');save.type='button';buttons.appendChild(save);buttons.appendChild(btn('Отмена',()=>{dictForm=null;editingId=null;render();}));form.appendChild(buttons);
+  form.appendChild(grid);const buttons=el('div',undefined,'dict-actions'),save=el('button',id?'Сохранить изменения':'Добавить запись','primary');save.type='button';buttons.appendChild(save);buttons.appendChild(btn('Отмена',()=>{dictForm=null;editingId=null;return render();}));form.appendChild(buttons);
   bindWriteAction(form,save,async()=>{
    const label=name.value.trim();if(!label)throw Error('Название не может быть пустым');
    if(document.order.some(key=>key!==id&&norm(document.entries[key].name)===norm(label)))throw Error('В справочнике уже есть запись с таким названием');
@@ -303,18 +309,18 @@ export async function main(db,mount){
   host.appendChild(form);
  }
  function renderDictionaries(host){
-  const nav=el('nav',undefined,'dict-nav');for(const [alias,title] of catalogList)nav.appendChild(btn(title,()=>{dictionaryTab=alias;dictForm=null;editingId=null;render();},dictionaryTab===alias?'active':''));host.appendChild(nav);
-  const actions=el('div',undefined,'dict-actions');actions.appendChild(btn('+ Справочник',()=>{dictForm=dictForm==='new-dictionary'?null:'new-dictionary';editingId=null;render();},'primary'));
-  actions.appendChild(btn('+ Запись',()=>{dictForm=dictForm==='new-entry'?null:'new-entry';editingId=null;render();},'primary'));host.appendChild(actions);
+  const nav=el('nav',undefined,'dict-nav');for(const [alias,title] of catalogList)nav.appendChild(btn(title,()=>{dictionaryTab=alias;dictForm=null;editingId=null;message('');return render();},dictionaryTab===alias?'active':''));host.appendChild(nav);
+  const actions=el('div',undefined,'dict-actions');actions.appendChild(btn('+ Справочник',()=>{dictForm=dictForm==='new-dictionary'?null:'new-dictionary';editingId=null;return render();},'primary'));
+  actions.appendChild(btn('+ Запись',()=>{dictForm=dictForm==='new-entry'?null:'new-entry';editingId=null;return render();},'primary'));host.appendChild(actions);
   if(dictForm==='new-dictionary')selectDictionaryForm(host);
-  const document=docs[dictionaryTab];if(!document){host.appendChild(el('p','Справочник не найден','error'));return;}
+  const document=docs[dictionaryTab];if(!document){host.appendChild(el('p','Справочник не найден','error'));message('Справочник не найден: '+dictionaryTab,true);return;}
   if(dictForm==='new-entry'||dictForm==='edit')dictionaryRowForm(host,document,editingId);
   host.appendChild(el('h2',(document.sourceSheet||dictionaryTab)+' · '+document.order.length+' записей'));
   const pane=el('div',undefined,'gridbox'),t=el('table',undefined,'ledger'),h=el('thead'),tr=el('tr');
   for(const col of ['ID','Название','Дополнительные сведения','Действие'])th(tr,col);
   h.appendChild(tr);t.appendChild(h);const body=el('tbody');
   for(const id of document.order){const row=document.entries[id],r=el('tr');for(const v of [id,row.name,(row.extra||[]).filter(v=>v!==null&&v!=='').join(' · ')])td(r,v);
-   const cell=el('td');cell.appendChild(btn('Изменить',()=>{dictForm='edit';editingId=id;render();}));r.appendChild(cell);body.appendChild(r);}
+   const cell=el('td');cell.appendChild(btn('Изменить',()=>{dictForm='edit';editingId=id;return render();}));r.appendChild(cell);body.appendChild(r);}
   t.appendChild(body);pane.appendChild(t);host.appendChild(pane);
  }
 

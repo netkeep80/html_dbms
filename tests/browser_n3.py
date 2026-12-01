@@ -1620,7 +1620,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(children[0].locator('.ledger tbody tr')).to_have_count(len(original))
         print('R2-02t CASH NULL NOTE / DANGLING REFERENCE REFUSAL / HISTORICAL REOPEN PASS',kind,flush=True)
         # R2-02ab: an empty ledger has no dangling row references. Exercise
-        # the cash UI with a null catalog and a genuinely empty selector.
+        # the cash UI with null, absent, empty and complete catalogs.
         # Build a separate real genesis; do not overwrite the already
         # occupied successor of the historical head reopened above.
         model=read_value(page)
@@ -1630,6 +1630,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         model['transactions']['rows']=[]
         model['funds']=None
         model['participants']=empty_participants
+        del model['suppliers']
         empty_fixture=page.evaluate("""async S=>{const db=HTML_DBMS,s=db.newStore(),r=await db.genesis(s,S,{publish:true});db.commit(s,r.stage);return db.snapshot(s)}""",model)
         page.goto(fixture_file(empty_fixture,'cash-empty-catalog').as_uri())
         empty_head=empty_fixture['head']
@@ -1638,6 +1639,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert read_value(page,'/transactions/rows')==[]
         assert read_value(page,'/funds') is None
         assert read_value(page,'/participants')==empty_participants
+        assert 'suppliers' not in read_value(page)
         types=read_value(page,'/transactionTypes')
         empty_before=Path(tmp)/f'cash-missing-catalog-before-{kind}.{kind}'
         download('#save',empty_before)
@@ -1654,17 +1656,38 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(empty_frame.locator('.ledger tbody tr')).to_have_count(0)
         empty_frame.get_by_role('button',name='Справочники',exact=True).click()
         expect(empty_frame.locator('#cash-content .error')).to_have_text('Справочник не найден')
+        expect(empty_frame.locator('#cash-msg')).to_have_text('Справочник не найден: funds')
         expect(empty_frame.locator('#cash-content .ledger')).to_have_count(0)
+        # Both a JSON null and an absent root key refuse a financial report.
+        empty_frame.evaluate("()=>{window.__r2ReportRejections=[];addEventListener('unhandledrejection',e=>__r2ReportRejections.push(String(e.reason)));}")
+        for tab,alias in [('Операции(Фонд)','funds'),('Операции(Поставщик)','suppliers')]:
+            empty_frame.get_by_role('button',name=tab,exact=True).click()
+            reason='Справочник не найден: '+alias
+            expect(empty_frame.locator('#cash-content .error')).to_have_text(reason)
+            expect(empty_frame.locator('#cash-msg')).to_have_text(reason)
+            expect(empty_frame.locator('#cash-msg')).to_have_class('error')
+            assert empty_frame.locator('.report,.histogram').count()==0
+        empty_frame.get_by_role('button',name='Справочники',exact=True).click()
         empty_frame.locator('.dict-nav').get_by_role('button',name='Участники',exact=True).click()
         expect(empty_frame.locator('#cash-content h2')).to_have_text((empty_participants.get('sourceSheet') or 'participants')+' · 0 записей')
         expect(empty_frame.locator('.ledger tbody tr')).to_have_count(0)
         empty_frame.get_by_role('button',name='Операции(Участник)',exact=True).click()
         selector=empty_frame.locator('#cash-content .controls select').first
         assert selector.evaluate('s=>({length:s.options.length,value:s.value,index:s.selectedIndex})')=={'length':0,'value':'','index':-1}
-        expect(empty_frame.locator('.report h2')).to_have_text('Операции(Участник) · ⚠ null')
+        expect(empty_frame.locator('#cash-content .error')).to_have_text('Справочник пуст: participants')
+        expect(empty_frame.locator('#cash-msg')).to_have_text('Справочник пуст: participants')
+        expect(empty_frame.locator('#cash-msg')).to_have_class('error')
+        assert empty_frame.locator('.report,.histogram').count()==0
+        # A real selected subject and complete categories permit exact zero.
+        assert any(row['name']=='Организация_C001' for row in model['agencies']['entries'].values())
+        empty_frame.get_by_role('button',name='Операции(Госструктуры)',exact=True).click()
+        expect(empty_frame.locator('.report h2')).to_have_text('Операции(Госструктуры) · Организация_C001')
+        expect(empty_frame.locator('#cash-msg')).to_have_text('')
         zero='0,00 ₽'
         expected_rows=[['ИТОГО',zero,zero,zero]]+[[types['entries'][i]['name'],zero,zero,zero] for i in types['order']]
         assert empty_frame.locator('.report tbody tr').evaluate_all('(rs)=>rs.map(r=>Array.from(r.cells,c=>c.textContent))')==expected_rows
+        assert empty_frame.locator('.histogram svg title').all_text_contents()==[r[0]+': '+zero for r in expected_rows[1:]]
+        assert empty_frame.evaluate('__r2ReportRejections')==[]
         assert page.locator('#current-root').text_content()==empty_head
         assert page.locator('#tx-preview').count()==0
         empty_after=Path(tmp)/f'cash-missing-catalog-after-{kind}.{kind}'
