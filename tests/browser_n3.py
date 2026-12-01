@@ -292,11 +292,35 @@ def shell_controls_witness(ctx,kind,tmp):
         click('new-db')
         assert len(dialogs)==1 and dialogs[0]['type']=='confirm' and head()==''
         assert physical(save('cancelled'))==empty
-        choice['accept']=True;click('new-db')
+        # R2-02ae: finish a real native encryption but invalidate only the
+        # captured shell field before genesis returns. No core/stage substitution.
+        choice['accept']=True
+        stale=page.evaluate("""async()=>{
+          const sub=crypto.subtle, original=sub.encrypt, own=Object.getOwnPropertyDescriptor(sub,'encrypt');
+          const field=document.getElementById('head'), previous=field.value;
+          let completed=0,bytes=0;
+          sub.encrypt=async function(...args){
+            const result=await original.apply(this,args);completed++;bytes=result.byteLength;
+            field.value='bad';return result;
+          };
+          try{
+            await document.getElementById('new-db').onclick();
+            return {completed,bytes,field:field.value,root:document.getElementById('current-root').textContent,
+                    status:document.getElementById('status').textContent};
+          }finally{if(own)Object.defineProperty(sub,'encrypt',own);else delete sub.encrypt;field.value=previous;}
+        }""")
+        assert stale['completed']==1 and stale['bytes']>16 and stale['field']=='bad'
+        assert stale['root']=='Не открыта' and stale['status']=='STALE_TRANSACTION: Контекст операции изменился'
+        expect(page.locator('#status')).to_have_class('notice error')
+        assert head()=='' and len(dialogs)==2 and dialogs[-1]['type']=='confirm'
+        assert physical(save('stale-genesis'))==empty
+        # The next real genesis must succeed, proving release of the stage lease.
+        click('new-db')
         expect(page.locator('#status')).to_contain_text('Genesis создан.')
         g=head();assert len(g)==64 and read_value(page)=={'entry':None}
         before_path=save('before');before=physical(before_path)
         assert before['head']==g and len(before['records'])==1
+        print('R2-02ae STALE GENESIS REFUSAL / EXACT EMPTY STORE / RETRY PASS',kind,flush=True)
         n=len(dialogs);click('new-db')
         expect(page.locator('#status')).to_contain_text('Genesis только в новом пустом контейнере')
         assert len(dialogs)==n and head()==g

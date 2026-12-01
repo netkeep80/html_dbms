@@ -68,6 +68,8 @@ def adapt(test,source,pull):
             at("        print('R2-02y CASH NUMBER FALLBACK / DISABLED EVENT / EXACT ONE COMMIT PASS',kind,flush=True)",'cash-sequence','sequence_frame',2,required=cash)
             at("        assert page.locator('#head').evaluate('e=>e.value')==good_head",'cash-null','good',2,True,cash)
             at('        assert physical(saved_after,kind)==before_store','cash-reference-error','children[0]',2,True,cash)
+        if 'R2-02ae STALE GENESIS REFUSAL' in source:
+            at("        assert physical(save('stale-genesis'))==empty",'stale-genesis','page.main_frame',2,True,required=",'src/app.js'")
         if "R2-02ab CASH MISSING CATALOG" in source:
             at("        print('R2-02ab CASH MISSING CATALOG / EMPTY SELECTOR / ZERO REPORT / EXACT STORE PASS',kind,flush=True)",'cash-empty-catalog','empty_frame',2,required=cash)
         if 'def iframe_load_witness(' in source:
