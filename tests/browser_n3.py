@@ -318,6 +318,97 @@ def empty_shell_guard_witness(ctx,kind,tmp):
         print('R2-02af EMPTY SHELL PRIVATE GUARDS / EXACT STORE PASS',kind,flush=True)
     finally:page.close()
 
+def settled_core_delivery_witness(ctx,kind,tmp):
+    # R2-02ag: hold only delivery of fulfilled, genuine core results to the
+    # trusted shell. Preserve the frozen API surface and every result object.
+    # No replacement replay, state writes, counter writes, or production edits.
+    import re,xml.etree.ElementTree as ET
+    page=ctx.new_page();errors=[];dialogs=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    def dialog(d):dialogs.append(d.type);d.accept()
+    page.on('dialog',dialog)
+    page.add_init_script("""(()=>{
+      Object.defineProperty(globalThis,'HTML_DBMS',{configurable:true,set(api){
+        let pending=null;
+        const arm=method=>{
+          if(pending)throw Error('delivery gate already armed');
+          let notify,release;
+          const ready=new Promise(r=>notify=r),hold=new Promise(r=>release=r);
+          pending={method,ready,hold,notify,release};return pending;
+        };
+        const wrap=method=>(...args)=>{
+          if(!pending||pending.method!==method)return api[method](...args);
+          const t=pending;pending=null;
+          return api[method](...args).then(async v=>{
+            t.result={status:v.status,head:v.head};
+            if(method==='openDatabase'&&v.status==='complete')t.state=api.readState(args[0],args[1],'');
+            t.notify();await t.hold;return v;
+          });
+        };
+        const surface=Object.freeze({...api,openDatabase:wrap('openDatabase'),verifyDatabase:wrap('verifyDatabase')});
+        Object.defineProperty(globalThis,'HTML_DBMS',{value:surface,writable:true,configurable:true,enumerable:true});
+        Object.defineProperty(globalThis,'__r2SettledDelivery',{value:Object.freeze({arm})});
+      }});
+    })();""")
+    def physical(name):
+        dest=Path(tmp)/f'settled-delivery-{name}.{kind}'
+        with page.expect_download() as dl:page.locator('#save').click()
+        dl.value.save_as(dest)
+        raw=dest.read_text('utf8')
+        if kind=='xml':return dest,json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
+        return dest,json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
+    try:
+        page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
+        page.locator('#info-toggle').click()
+        page.locator('#new-db').click()
+        expect(page.locator('#status')).to_have_text('Genesis создан.')
+        g=page.locator('#head').evaluate('e=>e.value')
+        original,before=physical('before');original_bytes=original.read_bytes()
+        assert len(g)==64 and before['head']==g and len(before['records'])==1
+        stale_open=page.evaluate("""async g=>{
+          const get=id=>document.getElementById(id),field=get('head'),button=get('open-head');
+          const report=get('validation-report'),status=get('status'),root=get('current-root');
+          const gate=__r2SettledDelivery.arm('openDatabase');
+          const old=button.onclick();
+          try{
+            await Promise.race([gate.ready,Promise.resolve(old).then(()=>{throw Error('open settled before delivery gate');})]);
+            const unpublished=root.textContent==='Не открыта';
+            field.value=g;await button.onclick();
+            const node=report.firstChild,text=report.textContent,diagnostic=status.textContent,cls=status.className;
+            gate.release();await old;
+            return {result:gate.result,state:gate.state,unpublished,root:root.textContent,field:field.value,
+                    report:JSON.parse(text),unchanged:node===report.firstChild&&text===report.textContent&&diagnostic===status.textContent&&cls===status.className};
+          }finally{gate.release();}
+        }""",g)
+        assert stale_open['result']=={'status':'complete','head':g} and stale_open['state']=={'entry':None}
+        assert stale_open['unpublished'] and stale_open['unchanged'] and stale_open['root']==stale_open['field']==g
+        assert stale_open['report']['status']=='complete' and stale_open['report']['head']==g
+        assert read_value(page)=={'entry':None}
+        assert physical('after-open')[1]==before
+        page.locator('#external').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name));e.files=dt.files;}""",{'raw':original_bytes.decode('utf8'),'name':original.name})
+        for action in ('verify','verify-file'):
+            outcome=page.evaluate("""async action=>{
+              const get=id=>document.getElementById(id),field=get('head'),oldField=field.value;
+              const report=get('validation-report'),status=get('status'),root=get('current-root');
+              const gate=__r2SettledDelivery.arm('verifyDatabase'),node=report.firstChild,text=report.textContent;
+              const diagnostic=status.textContent,cls=status.className,rootBefore=root.textContent;
+              const operation=get(action).onclick();
+              try{
+                await Promise.race([gate.ready,Promise.resolve(operation).then(()=>{throw Error('verify settled before delivery gate');})]);
+                field.value='bad';gate.release();await operation;
+                const unchanged=node===report.firstChild&&text===report.textContent&&diagnostic===status.textContent&&cls===status.className&&root.textContent===rootBefore;
+                field.value=oldField;await get(action).onclick();
+                return {result:gate.result,unchanged,replaced:report.firstChild!==node,report:JSON.parse(report.textContent),root:root.textContent,field:field.value};
+              }finally{gate.release();field.value=oldField;}
+            }""",action)
+            assert outcome['result']=={'status':'complete','head':g} and outcome['unchanged'] and outcome['replaced'],(action,outcome)
+            assert outcome['report']['status']=='complete' and outcome['report']['head']==g and outcome['root']==outcome['field']==g
+            assert read_value(page)=={'entry':None} and physical(action)[1]==before
+        assert original.read_bytes()==original_bytes and dialogs==['confirm'] and not errors,errors
+        print('R2-02ag FULFILLED STALE OPEN/INTERNAL/EXTERNAL VERIFY / EXACT STORE PASS',kind,flush=True)
+    finally:page.close()
+
 def shell_controls_witness(ctx,kind,tmp):
     # Isolated real container. Only the clipboard service boundary is fault-injected.
     page=ctx.new_page();errors=[];dialogs=[];choice={'accept':False}
@@ -1012,6 +1103,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     for kind in ('html','xml'):
         shell_controls_witness(ctx,kind,tmp)
         empty_shell_guard_witness(ctx,kind,tmp)
+        settled_core_delivery_witness(ctx,kind,tmp)
         shell_recovery_witness(ctx,kind,tmp)
         raw_rpc_witness(ctx,kind)
         handshake_witness(ctx,kind)
