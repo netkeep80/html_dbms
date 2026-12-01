@@ -163,8 +163,8 @@ jobs:
         run: node tests/coverage-gate.test.cjs
       - name: Prepare native Chromium for structural coverage
         run: bash tools/ci-browser.sh
-      - name: Native coverage transport completeness and loss selftest
-        run: .venv/bin/python tests/coverage-transport.test.py
+      - name: Native PULL checkpoint validation selftest
+        run: .venv/bin/python tests/coverage-browser.test.py
       - name: Measure baseline and candidate, enforce changed code coverage
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

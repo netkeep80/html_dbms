@@ -22,8 +22,8 @@ for label in base head; do
     python3 build.py
     export HDBMS_COVERAGE_NODE="$out"
     export NODE_OPTIONS="--require=$root/tests/coverage-structural.cjs"
-    # Run the known transport boundary first, once per tree. A failure
-    # stops before the expensive resource/replay suite; success runs all of it.
+    # Run native PULL checkpoints first, once per tree. On success retain
+    # every resource/replay and remaining browser obligation.
     node examples/cash/build-pages.cjs "$work/coverage-cash.html"
     export HDBMS_CASH_DEMO="$work/coverage-cash.html" HDBMS_COVERAGE_BROWSER="$out"
     "$python" "$root/tests/coverage-browser.py" tests/browser_n3.py

@@ -1,160 +1,148 @@
-"""One-way collection from instrumented test documents; no reply to a dying realm."""
-import hashlib,json,os,runpy,sys,traceback
+"""Read Istanbul counters in live documents at existing semantic boundaries.
+Only disposable structural test copies are adapted. No page-side transport.
+"""
+import hashlib,json,os,runpy,sys
+from collections import Counter
 from pathlib import Path
-from playwright.sync_api import Browser,BrowserContext,Page,Frame,Error
-DEST=Path(os.environ['HDBMS_COVERAGE_BROWSER'])
-PREFIX='HDBMS-COVERAGE/2 '
-merged={};pages={};realms={};checks=[];failures=[];events=[];backups={};sessions={}
-LIFECYCLE='HDBMS-COVERAGE-LIFECYCLE '
-def merge(sample):
-    for name,data in sample.items():
-        if name not in merged:
-            merged[name]=data
-            continue
-        dst=merged[name]
-        assert dst['hash']==data['hash']
-        for kind in ('s','f','b'):
-            assert set(dst[kind])==set(data[kind])
-            for key,val in data[kind].items():
-                if kind=='b':dst[kind][key]=[max(a,b) for a,b in zip(dst[kind][key],val,strict=True)]
-                else:dst[kind][key]=max(dst[kind][key],val)
-def accept(page,payload,via='console'):
-    data=json.loads(payload);realm=data['realm'];old=realms.get(realm)
-    digest=hashlib.sha256(payload.encode()).hexdigest() if data['reason']=='terminal' else None
-    if old and old['terminal'] and data['seq']==old['seq']:
-        assert digest and old['terminal_digest']==digest and old['page']==pages[page]['id'],('conflicting terminal duplicate',realm)
-        return
-    assert data['seq']==(old['seq']+1 if old else 1),('coverage sequence',realm,data['seq'],old)
-    assert data['reason'] in ('start','sample','terminal') and type(data['child']) is bool and data['data']
-    assert not old or (old['page']==pages[page]['id'] and old['child']==data['child'] and not old['terminal']),('coverage realm lifetime',realm,old)
-    if data['reason']=='start':
-        assert not old,('duplicate coverage start',realm)
-        if data['child']:pages[page]['starts']+=1
-    else:assert old,('missing coverage start',realm)
-    if data['reason']!='sample':
-        events.append({'page':pages[page]['id'],'event':data['reason'],'realm':realm,'child':data['child'],'seq':data['seq'],'via':via})
-    merge(data['data'])
-    realms[realm]={'page':pages[page]['id'],'child':data['child'],'seq':data['seq'],'terminal':data['reason']=='terminal'}
-    if digest:realms[realm].update(terminal_digest=digest,terminal_via=via)
-def receive(page,message):
-    try:
-        if message.text.startswith(LIFECYCLE):events.append({'page':pages[page]['id'],**json.loads(message.text[len(LIFECYCLE):])})
-        elif message.text.startswith(PREFIX):accept(page,message.text[len(PREFIX):])
-    except Exception as exc:
-        failures.append(str(exc));traceback.print_exc()
-def cdp_terminal(page,event):
-    # The independent raw CDP event can outlive Playwright's frame wrapper.
-    # Only use a real terminal packet, never synthesize counters or fill gaps.
-    try:
-        args=event['args']
-        if len(args)!=1 or not isinstance(args[0].get('value'),str):return
-        text=args[0]['value']
-        if not text.startswith(PREFIX):return
-        payload=text[len(PREFIX):];data=json.loads(payload)
-        if data['reason']!='terminal':return
-        realm=data['realm'];old=backups.get(realm)
-        assert not old or old==(page,payload),('conflicting CDP terminal',realm)
-        backups[realm]=(page,payload)
-    except Exception as exc:
-        failures.append(str(exc));traceback.print_exc()
-def reconcile(page):
-    for realm,(owner,payload) in list(backups.items()):
-        if owner!=page:continue
-        old=realms.get(realm);data=json.loads(payload)
-        if not old or data['seq']>old['seq']+1:continue # await earlier direct packets
-        accept(page,payload,'cdp')
-        del backups[realm]
-original_frame_evaluate=Frame.evaluate
-def evaluate_frame(self,*args,**kwargs):
-    # The explicit child evaluation boundary is used by the navigation witness.
-    # Attach a read-only event observer while the old target is still alive.
-    if self.parent_frame and self not in sessions:
-        page=self.page
-        shared=False
-        try:session=page.context.new_cdp_session(self)
-        except Error as exc:
-            if 'does not have a separate CDP session' not in str(exc):raise
-            shared=True;session=sessions.get(page)
-            if session is None:session=page.context.new_cdp_session(page)
-        if session not in sessions.values():
-            session.on('Runtime.consoleAPICalled',lambda event:cdp_terminal(page,event))
-            session.send('Runtime.enable')
-        if shared:sessions[page]=session
-        sessions[self]=session
-        if not self.parent_frame:raise AssertionError('frame detached during CDP observation setup')
-    return original_frame_evaluate(self,*args,**kwargs)
-Frame.evaluate=evaluate_frame
-def capture(page):
-    # Explicit snapshots must also arrive on the one-way channel. Do not silently
-    # ignore a failed evaluation or infer completeness from a partial inventory.
-    for frame in page.frames:
-        check=original_frame_evaluate(frame,"()=>{if(Object.keys(globalThis.__coverage__||{}).length&&!globalThis.__hdbmsCoverageControl)throw Error('Missing coverage transport');return globalThis.__hdbmsCoverageControl?.checkpoint()||null}")
-        if check:checks.append(check)
-original_context=Browser.new_context
-original_close=BrowserContext.close
-original_page_close=Page.close
-original_goto=Page.goto
-def register(page):
-    assert page not in pages
-    state=pages[page]={'id':len(pages)+1,'attached':0,'starts':0,'closed':False}
-    frame_ids={}
-    def lifecycle(event,frame):
-        if event=='attach':state['attached']+=1
-        if frame not in frame_ids:frame_ids[frame]=len(frame_ids)+1
-        events.append({'page':state['id'],'event':event,'frame':frame_ids[frame],'main':frame==page.main_frame,'url':frame.url[:160]})
-    page.on('frameattached',lambda frame:lifecycle('attach',frame))
-    page.on('framenavigated',lambda frame:lifecycle('navigate',frame))
-    page.on('framedetached',lambda frame:lifecycle('detach',frame))
-    page.on('console',lambda message:receive(page,message))
-def new_context(self,*args,**kwargs):
-    c=original_context(self,*args,**kwargs)
-    c.on('page',register)
-    return c
-def finish(page):
-    capture(page)
-    # Test cleanup only: native cross-document navigation drains final snapshots
-    # from both the main document and its sandbox before destroying the target.
-    original_goto(page,'about:blank')
-    state=pages[page];assert not state['closed'];state['closed']=True
-    for _ in range(50):
-        reconcile(page)
-        if state['attached']==state['starts'] and all(r['terminal'] for r in realms.values() if r['page']==state['id']):break
-        page.wait_for_timeout(20)
-    assert not failures,failures
-    assert state['attached']==state['starts'],('unobserved iframe lifetime',state)
-    assert all(r['terminal'] for r in realms.values() if r['page']==state['id']),('unobserved terminal snapshot',state,[r for r in realms.values() if r['page']==state['id'] and not r['terminal']])
-def close_context(self,*args,**kwargs):
-    for page in self.pages:finish(page)
-    return original_close(self,*args,**kwargs)
-def close_page(self,*args,**kwargs):
-    if not self.is_closed():finish(self)
-    return original_page_close(self,*args,**kwargs)
-def goto(self,*args,**kwargs):
-    capture(self)
-    result=original_goto(self,*args,**kwargs)
-    capture(self)
-    return result
-Browser.new_context=new_context
-BrowserContext.close=close_context
-Page.close=close_page
-Page.goto=goto
-test=Path(sys.argv[1]).resolve();sys.path.insert(0,str(test.parent))
-try:
-    runpy.run_path(str(test),run_name='__main__')
-except BaseException:
-    # Preserve the failed lifecycle separately; never publish partial counters.
-    DEST.mkdir(parents=True,exist_ok=True)
-    (DEST/('transport-failure-'+test.stem+'.json')).write_text(json.dumps({'events':events,'pages':list(pages.values()),'realms':realms,'checks':checks,'failures':failures}),encoding='utf8')
-    print('COVERAGE LIFECYCLE FAILURE',json.dumps({'events':events,'realms':realms}),flush=True)
-    raise
-for page in pages:reconcile(page)
-assert not backups,('unmatched CDP terminal',list(backups))
-assert not failures,failures
-assert pages and all(p['closed'] for p in pages.values()),'unfinished page lifetime'
-assert realms and merged,'no instrumented realms observed'
-for check in checks:assert realms[check['realm']]['seq']>=check['seq'],('undelivered explicit snapshot',check)
-assert all(r['terminal'] for r in realms.values()),'missing terminal coverage snapshot'
-DEST.mkdir(parents=True,exist_ok=True)
-(DEST/('browser-'+test.stem+'.json')).write_text(json.dumps(merged,ensure_ascii=False),encoding='utf8')
-(DEST/('transport-'+test.stem+'.json')).write_text(json.dumps({'pages':list(pages.values()),'realms':realms,'checks':checks}),encoding='utf8')
-print('COVERAGE TRANSPORT PASS',test.name,len(realms),'realms',sum(r['seq'] for r in realms.values()),'snapshots',flush=True)
+from playwright.sync_api import BrowserContext,Page
+
+JS="""()=>Object.fromEntries(Object.entries(globalThis.__coverage__||{}).map(([name,c])=>[name,{hash:c.hash,s:c.s,f:c.f,b:c.b}]))"""
+
+class Pull:
+    def __init__(self,maps):
+        self.maps=maps;self.merged={};self.expected=Counter();self.seen=Counter();self.receipts=[];self.reads=0
+    def take(self,frame,required=()):
+        assert not frame.is_detached(),'detached coverage checkpoint'
+        sample=frame.evaluate(JS)
+        assert set(required)<=set(sample)<=set(self.maps),('coverage sources',required,list(sample))
+        for name,c in sample.items():
+            spec=self.maps[name];assert c['hash']==spec['hash'],('coverage hash',name)
+            dst=self.merged.get(name)
+            for k in ('s','f','b'):
+                assert c[k].keys()==spec[k].keys(),('coverage inventory',name,k)
+                for key,value in c[k].items():
+                    if k=='b':assert len(value)==len(spec[k][key]),('coverage arms',name,key)
+                    values=value if k=='b' else [value]
+                    assert all(type(v) is int and v>=0 for v in values),('coverage counter',name,k,key)
+                    if dst is not None:
+                        if k=='b':dst[k][key]=[max(a,b) for a,b in zip(dst[k][key],value,strict=True)]
+                        else:dst[k][key]=max(dst[k][key],value)
+            if dst is None:self.merged[name]=c
+        if sample:self.reads+=1
+        return sample
+    def checkpoint(self,label,frame,*required):
+        assert self.seen[label]<self.expected[label],('unexpected or duplicate checkpoint',label)
+        sample=self.take(frame,required or ('src/sandbox.js',))
+        self.seen[label]+=1;self.receipts.append({'label':label,'ordinal':self.seen[label],'modules':sorted(sample)})
+    def finish(self):
+        assert self.seen==self.expected,('missing checkpoints',self.expected-self.seen)
+        assert self.merged,'no browser coverage'
+
+# Add only observations to existing test copies. Unique text anchors fail closed
+# if the underlying test changes. Counts include the existing format/entry loops.
+def adapt(test,source,pull):
+    def replace(old,new):
+        nonlocal source
+        assert source.count(old)==1,('coverage anchor',test,old,source.count(old))
+        source=source.replace(old,new)
+    def at(line,label,frame,n,after=False,required=''):
+        indent=line[:len(line)-len(line.lstrip())]
+        call=indent+f'coverage_checkpoint({label!r},{frame}{required})\n'
+        replace(line+'\n',line+'\n'+call if after else call+line+'\n')
+        assert label not in pull.expected;pull.expected[label]=n
+    cash=",'src/sandbox.js','examples/cash/cash-entry.js'"
+    if test=='browser_n3':
+        at("        assert 'FORGED' not in read_value(page)",'initial-rpc','f',2,True)
+        at("        n=len(probe_frames)",'before-navigation','child',2)
+        at("        assert not {'stale','FORGED'} & read_value(page).keys()",'replacement-rpc','children[0]',2,True)
+        replace("        children[0].locator('#app').click();accept_preview()\n","        children[0].locator('#app').click()\n        expect(page.locator('#tx-preview')).to_be_visible()\n        coverage_checkpoint('before-entry-removal',children[0])\n        accept_preview()\n")
+        pull.expected['before-entry-removal']=2
+        at('        # Generic host Patch is the /5 delete operation; cash UI has no dedicated delete button.','cash-crud','cf',2,required=cash)
+        if 'def sandbox_protocol_witness(' in source:
+            at("        assert len(received())==5 and not errors,errors",'controlled-pagehide','frame',1,True)
+            at("            expect(frame.locator('#app')).to_have_text('Ошибка запуска entry: '+error)",'protocol-error','frame',2,True)
+            at("        assert page.evaluate('__r2Handshake.starts')==0",'held-handshake','page.frames[1]',2,True)
+            at("        send(9005,'patch',{'operations':[{'op':'replace','path':'/entry','value':None}]})",'raw-rpc','child',2)
+            at("        assert page.locator('#head').evaluate('e=>e.value')==rpc_head",'rpc-limit','rpc',2,True)
+            at('        cash_reload_commit_witness(page,reopened,accept_preview)','cash-reopen','reopened',2,True,cash)
+            at("        print('R2-02y CASH NUMBER FALLBACK / DISABLED EVENT / EXACT ONE COMMIT PASS',kind,flush=True)",'cash-sequence','sequence_frame',2,required=cash)
+            at("        assert page.locator('#head').evaluate('e=>e.value')==good_head",'cash-null','good',2,True,cash)
+            at('        assert physical(saved_after,kind)==before_store','cash-reference-error','children[0]',2,True,cash)
+    elif test=='browser_preview49':
+        at('        # Actual iframe navigation while preview is waiting, not merely during prepare.','preview-navigation','f',2)
+        at("        assert value(page,'#value')['rpc']==1234 and 'forged' not in value(page,'#value')",'preview-rpc','f',2,True)
+    elif test=='browser_editor60':
+        at("                choices['stop']=True;open_editor(page);expect(page.locator('#entry-area iframe')).to_have_count(0);close_editor(page);assert page.locator('iframe').count()==0",'editor-stop','children[0]',4)
+    elif test=='browser_editor60_faults':
+        at("                        expect(children[0].locator('#app')).to_contain_text('CUSTOM_READY' if entry.get('export')=='run' else 'Ошибка запуска entry')",'editor-entry-result','children[0]',4,True)
+    elif test=='browser_compact58':
+        at('    # Trusted user starts candidate with publication choice but never confirms.','compact-rpc','p.frames[1]',1)
+        at("        decisions['stop']=True;p.locator('#compact').click();expect(p.locator('#compact-preview')).to_be_visible()",'compact-stop','p.frames[1]',1)
+        # R0 retains the original SC2 transport-specific witness. Apply only
+        # the same approved replacement present in the candidate's native test.
+        if 'SC2-A04: synchronous PULL' not in source:
+            source=adapt_sc2(source)
+        pull.expected.update({'sc2-before':2,'sc2-after':2})
+    else:assert test in ('browser_editor60_wide','browser_editor60_boundaries'),test
+    return source
+
+def adapt_sc2(source):
+    start=source.index('def sc2_isolate_coverage(p):\n');end=source.index('def sc2_native(ctx,tmp):\n',start)
+    source=source[:start]+'''def sc2_isolate_coverage(p):
+    """SC2-A04: synchronous PULL must leave the entire resource vector unchanged."""
+    if not os.environ.get('HDBMS_COVERAGE_BROWSER'):
+        assert not p.evaluate("!!globalThis.__coverage__ || !!globalThis.__hdbmsCoverageControl")
+        return None
+    before=sc2_counts(p)
+    coverage_checkpoint('sc2-before',p.main_frame,'src/app.js')
+    assert sc2_counts(p)==before
+    p.wait_for_timeout(350)
+    assert sc2_counts(p)==before
+    return before
+
+'''+source[end:]
+    start=source.index('        # The native path has no collector or pause.');end=source.index('        assert extract(dest.read_bytes(),kind)',start)
+    old=source[start:end]
+    a=old.index("            p.evaluate('sc2.prepared=sc2.last')");b=old.index('            if probe is not None:',a)
+    product=old[a:b];product=''.join(line[4:] for line in product.splitlines(keepends=True))
+    source=source[:start]+'''        probe=sc2_isolate_coverage(p)
+        counts=sc2_counts(p)
+        if probe is not None:assert counts==probe
+'''+product+'''        if probe is not None:
+            coverage_checkpoint('sc2-after',p.main_frame,'src/app.js')
+            assert sc2_counts(p)==actual
+            target=Path(os.environ['HDBMS_COVERAGE_BROWSER'])/f'sc2-a04-{kind}.json'
+            target.write_text(json.dumps({'beforeConfirm':counts,'afterConfirm':actual,'pullNoninterference':True},ensure_ascii=False,indent=2),'utf8')
+            print('SC2-A04 PULL NONINTERFERENCE PASS',kind,flush=True)
+'''+source[end:]
+    old="if(s.coverageTrace)s.coverageTrace.push({stack:new Error().stack,inSink:globalThis.__hdbmsCoverageControl?.status().inSink===true});"
+    assert source.count(old)==1,'SC2 trace anchor'
+    return source.replace(old,'')
+
+def run(test,dest):
+    meta=json.loads((dest/'meta.json').read_text());pull=Pull({k:v['coverage'] for k,v in meta['files'].items()})
+    source=test.read_text();adapted=adapt(test.stem,source,pull)
+    compile(adapted,str(test),'exec');test.write_text(adapted,encoding='utf8')
+    def capture(page):
+        for frame in page.frames:pull.take(frame)
+    close_context,close_page,goto=BrowserContext.close,Page.close,Page.goto
+    def context_close(self,*a,**kw):
+        for page in self.pages:capture(page)
+        return close_context(self,*a,**kw)
+    def page_close(self,*a,**kw):
+        if not self.is_closed():capture(self)
+        return close_page(self,*a,**kw)
+    def page_goto(self,*a,**kw):
+        capture(self)
+        return goto(self,*a,**kw)
+    BrowserContext.close,Page.close,Page.goto=context_close,page_close,page_goto
+    sys.path.insert(0,str(test.parent))
+    try:runpy.run_path(str(test),run_name='__main__',init_globals={'coverage_checkpoint':pull.checkpoint})
+    finally:BrowserContext.close,Page.close,Page.goto=close_context,close_page,goto
+    pull.finish()
+    (dest/('browser-'+test.stem+'.json')).write_text(json.dumps(pull.merged,ensure_ascii=False),encoding='utf8')
+    (dest/('checkpoints-'+test.stem+'.json')).write_text(json.dumps({'ref':meta['ref'],'testSha256':hashlib.sha256(source.encode()).hexdigest(),'adaptedSha256':hashlib.sha256(adapted.encode()).hexdigest(),'expected':pull.expected,'seen':pull.seen,'receipts':pull.receipts,'reads':pull.reads},indent=2),encoding='utf8')
+    print('COVERAGE PULL PASS',test.name,pull.reads,'live reads',sum(pull.seen.values()),'required checkpoints',flush=True)
+
+if __name__=='__main__':
+    run(Path(sys.argv[1]).resolve(),Path(os.environ['HDBMS_COVERAGE_BROWSER']))
