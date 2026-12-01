@@ -11,10 +11,13 @@
   try{const seq=++sent;emit('HDBMS-COVERAGE/2 '+JSON.stringify({realm,seq,reason,child,data}));if(reason==='terminal')terminal=true;return {realm,seq};}
   finally{inSink=false;}
  }
- const status=()=>({paused,pending:false,inSink,sent});
+ const status=()=>({paused,pending:false,inSink,sent,realm});
  // In the instrumented bootstrap this is registered AFTER its native revoke
  // handler. Synthetic pagehide is a sample, not the end of a real document.
- addEventListener('pagehide',e=>flush(true,e.isTrusted?'terminal':'sample'));
+ addEventListener('pagehide',e=>{
+  flush(true,e.isTrusted?'terminal':'sample');
+  if(e.isTrusted)console.info('HDBMS-COVERAGE-LIFECYCLE '+JSON.stringify({event:'hide-exit',realm,sent}));
+ });
  Object.defineProperty(globalThis,'__hdbmsCoverageControl',{value:Object.freeze({
   status,checkpoint(){return flush(true);},
   pause(){if(paused)throw Error('Coverage transport already paused');paused=true;return status();},

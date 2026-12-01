@@ -4,7 +4,8 @@ from pathlib import Path
 from playwright.sync_api import Browser,BrowserContext,Page
 DEST=Path(os.environ['HDBMS_COVERAGE_BROWSER'])
 PREFIX='HDBMS-COVERAGE/2 '
-merged={};pages={};realms={};checks=[];failures=[]
+merged={};pages={};realms={};checks=[];failures=[];events=[]
+LIFECYCLE='HDBMS-COVERAGE-LIFECYCLE '
 def merge(sample):
     for name,data in sample.items():
         if name not in merged:
@@ -18,6 +19,9 @@ def merge(sample):
                 if kind=='b':dst[kind][key]=[max(a,b) for a,b in zip(dst[kind][key],val,strict=True)]
                 else:dst[kind][key]=max(dst[kind][key],val)
 def receive(page,message):
+    if message.text.startswith(LIFECYCLE):
+        events.append({'page':pages[page]['id'],**json.loads(message.text[len(LIFECYCLE):])})
+        return
     if not message.text.startswith(PREFIX):return
     try:
         data=json.loads(message.text[len(PREFIX):]);realm=data['realm'];old=realms.get(realm)
@@ -28,6 +32,8 @@ def receive(page,message):
             assert not old,('duplicate coverage start',realm)
             if data['child']:pages[page]['starts']+=1
         else:assert old,('missing coverage start',realm)
+        if data['reason']!='sample':
+            events.append({'page':pages[page]['id'],'event':data['reason'],'realm':realm,'child':data['child'],'seq':data['seq']})
         merge(data['data'])
         realms[realm]={'page':pages[page]['id'],'child':data['child'],'seq':data['seq'],'terminal':data['reason']=='terminal'}
     except Exception as exc:
@@ -45,8 +51,14 @@ original_goto=Page.goto
 def register(page):
     assert page not in pages
     state=pages[page]={'id':len(pages)+1,'attached':0,'starts':0,'closed':False}
-    def attached(frame):state['attached']+=1
-    page.on('frameattached',attached)
+    frame_ids={}
+    def lifecycle(event,frame):
+        if event=='attach':state['attached']+=1
+        if frame not in frame_ids:frame_ids[frame]=len(frame_ids)+1
+        events.append({'page':state['id'],'event':event,'frame':frame_ids[frame],'main':frame==page.main_frame,'url':frame.url[:160]})
+    page.on('frameattached',lambda frame:lifecycle('attach',frame))
+    page.on('framenavigated',lambda frame:lifecycle('navigate',frame))
+    page.on('framedetached',lambda frame:lifecycle('detach',frame))
     page.on('console',lambda message:receive(page,message))
 def new_context(self,*args,**kwargs):
     c=original_context(self,*args,**kwargs)
@@ -80,7 +92,14 @@ BrowserContext.close=close_context
 Page.close=close_page
 Page.goto=goto
 test=Path(sys.argv[1]).resolve();sys.path.insert(0,str(test.parent))
-runpy.run_path(str(test),run_name='__main__')
+try:
+    runpy.run_path(str(test),run_name='__main__')
+except BaseException:
+    # Preserve the failed lifecycle separately; never publish partial counters.
+    DEST.mkdir(parents=True,exist_ok=True)
+    (DEST/('transport-failure-'+test.stem+'.json')).write_text(json.dumps({'events':events,'pages':list(pages.values()),'realms':realms,'checks':checks,'failures':failures}),encoding='utf8')
+    print('COVERAGE LIFECYCLE FAILURE',json.dumps({'events':events,'realms':realms}),flush=True)
+    raise
 assert not failures,failures
 assert pages and all(p['closed'] for p in pages.values()),'unfinished page lifetime'
 assert realms and merged,'no instrumented realms observed'

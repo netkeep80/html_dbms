@@ -51,6 +51,9 @@ function instrument(root,output,ref){
   // Install the one-way test transport AFTER original map/runtime hash.
   // The actual sandbox pagehide handler must precede its terminal snapshot.
   if(file==='src/browser-core.js'||file==='src/sandbox.js')code+='\n'+fs.readFileSync(path.join(__dirname,'coverage-transport.js'),'utf8');
+  // Temporary O1 diagnostic, not a coverage sample: distinguish a native
+  // pagehide entering the actual sandbox handler from the final snapshot.
+  if(file==='src/sandbox.js')prefix+="addEventListener('pagehide',e=>{if(e.isTrusted)console.info('HDBMS-COVERAGE-LIFECYCLE '+JSON.stringify({event:'hide-enter',realm:globalThis.__hdbmsCoverageControl?.status().realm||null}));});\n";
   fs.writeFileSync(p,prefix+code+suffix);
  }
  fs.writeFileSync(output,JSON.stringify(meta,null,2));
