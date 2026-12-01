@@ -987,6 +987,62 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert verify_action('#verify')
         assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
         print('R2-02u ZERO AUTHENTICATED DESCENDANTS RECOVERY REFUSAL PASS',kind,flush=True)
+        # R2-02v: complete recovery diagnosis has status, but no error code.
+        before_dialogs=len(dialogs)
+        page.locator('#recovery-head').fill(full['head'])
+        page.locator('#recover').evaluate('e=>e.onclick()')
+        expect(page.locator('#status')).to_have_text('RECOVERY_DENIED: Нет доказанного повреждённого хвоста: complete')
+        diagnosis=json.loads(page.locator('#validation-report').text_content())
+        assert diagnosis['status']=='complete' and diagnosis['head']==full['head'] and 'code' not in diagnosis
+        assert len(dialogs)==before_dialogs
+        assert page.locator('#current-root').text_content()==full['head']
+        unchanged=Path(tmp)/f'complete-no-recovery-{kind}.{kind}'
+        download('#save',unchanged);assert physical(unchanged,kind)==full
+        print('R2-02v COMPLETE HISTORY RECOVERY REFUSAL PASS',kind,flush=True)
+        # Current open error must surface, without deleting the physical store.
+        page.locator('#head').evaluate("(e)=>{e.value='bad';}")
+        page.locator('#open-head').evaluate('e=>e.onclick()')
+        expect(page.locator('#status')).to_have_text('INVALID_HEAD: Invalid IDH')
+        assert page.locator('#current-root').text_content()=='Не открыта'
+        # Delay an actual successful AES-GCM operation in the old open, then
+        # start a new open. Keep the second native decrypt gated long enough to
+        # inspect the UI after the old open has settled.
+        race=page.evaluate("""async heads=>{
+          const sub=crypto.subtle, original=sub.decrypt;
+          const field=document.getElementById('head'),button=document.getElementById('open-head');
+          const report=document.getElementById('validation-report'),status=document.getElementById('status');
+          const gates=Array.from({length:2},()=>{let entered,release;const ready=new Promise(r=>entered=r),hold=new Promise(r=>release=r);return {ready,entered,hold,release};});
+          let count=0;
+          sub.decrypt=async function(...args){
+            const out=await original.apply(this,args);
+            const gate=gates[count++];
+            if(gate){gate.entered();await gate.hold;}
+            return out;
+          };
+          try{
+            field.value=heads[0];const first=button.onclick();
+            await Promise.race([gates[0].ready,Promise.resolve(first).then(()=>{throw Error('old open completed before native decrypt gate');})]);
+            field.value=heads[1];const second=button.onclick();
+            const statusBefore=status.textContent,clsBefore=status.className,reportBefore=report.firstChild;
+            gates[0].release();
+            await first;
+            await Promise.race([gates[1].ready,Promise.resolve(second).then(()=>{throw Error('new open completed before native decrypt gate');})]);
+            const intermediate={root:document.getElementById('current-root').textContent,field:field.value,
+                                unchangedStatus:status.textContent===statusBefore&&status.className===clsBefore,
+                                unchangedReport:report.firstChild===reportBefore};
+            gates[1].release();await second;
+            return {intermediate,count,root:document.getElementById('current-root').textContent,field:field.value,
+                    report:JSON.parse(report.textContent)};
+          }finally{for(const gate of gates)gate.release();sub.decrypt=original;}
+        }""",[g,full['head']])
+        assert race['intermediate']=={'root':'Не открыта','field':full['head'],'unchangedStatus':True,'unchangedReport':True}
+        assert race['count']>=2 and race['root']==race['field']==full['head']
+        assert race['report']['status']=='complete' and race['report']['head']==full['head']
+        expect(page.locator('#status')).to_have_text('БД проверена и открыта.')
+        assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+        unchanged=Path(tmp)/f'competing-opens-{kind}.{kind}'
+        download('#save',unchanged);assert physical(unchanged,kind)==full
+        print('R2-02v CURRENT OPEN ERROR / STALE OPEN ISOLATION PASS',kind,flush=True)
         # An independent native GCM event with valid address/hash and impossible U is limited, not broken.
         bad=page.evaluate(r"""async data=>{
           const b64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
