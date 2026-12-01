@@ -262,6 +262,62 @@ def cash_control_identity_witness(page,frame,errors):
     assert page.locator('#tx-preview').count()==0 and len(errors)==count
     print('R2-02k RESULT REFRESH CONTROL IDENTITY, DRAFT AND NO-WRITE PASS',flush=True)
 
+def empty_shell_guard_witness(ctx,kind,tmp):
+    # R2-02af: R1-approved direct calls in a disposable native test copy.
+    # Expose only the two exact private functions; no replacement of their
+    # bodies, no private-state writes, no coverage-counter manipulation.
+    import re,xml.etree.ElementTree as ET
+    original=ROOT/'dist'/f'html_dbms.{kind}'
+    source=original.read_text('utf8')
+    anchor='init().catch(err);'
+    hook="Object.defineProperty(globalThis,'__r2EmptyShell',{value:Object.freeze({syncUrl,renderEntry})});"
+    assert source.count(anchor)==1 and '__r2EmptyShell' not in source
+    fixture=Path(tmp)/f'empty-shell-guards.{kind}'
+    fixture.write_text(source.replace(anchor,hook+'\n'+anchor),encoding='utf8')
+    page=ctx.new_page();errors=[];dialogs=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    def dialog(d):dialogs.append(d.message);d.dismiss()
+    page.on('dialog',dialog)
+    def physical(name):
+        target=Path(tmp)/f'empty-shell-guards-{name}.{kind}'
+        with page.expect_download() as dl:page.locator('#save').click()
+        dl.value.save_as(target)
+        raw=target.read_text('utf8')
+        if kind=='xml':return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
+        return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
+    try:
+        page.goto(fixture.as_uri())
+        expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
+        expect(page.locator('#current-root')).to_have_text('Не открыта')
+        page.locator('#info-toggle').click()
+        before=physical('before')
+        assert before['head'] is None and before['records']=={}
+        result=page.evaluate("""()=>{
+          const get=id=>document.getElementById(id),host=get('entry-area'),field=get('head');
+          const snapshot=()=>({field:field.value,root:get('current-root').textContent,
+            report:get('validation-report').textContent,summary:get('store-summary').textContent,
+            status:get('status').textContent,statusClass:get('status').className});
+          const old=snapshot(),base=location.href,initialEmpty=host.childNodes.length===0;
+          history.replaceState(null,'',base+'#head='+'A'.repeat(64));
+          const installed=location.hash;
+          globalThis.__r2EmptyShell.syncUrl();
+          const afterSync=snapshot(),sameUrl=location.href===base;
+          const sentinel=document.createTextNode('R2_EMPTY_SENTINEL');host.appendChild(sentinel);
+          const hadSentinel=host.firstChild===sentinel;
+          globalThis.__r2EmptyShell.renderEntry();
+          return {old,afterSync,afterRender:snapshot(),initialEmpty,installed,sameUrl,hadSentinel,
+            cleared:host.childNodes.length===0&&!sentinel.isConnected&&get('entry-area')===host,
+            noSession:!document.querySelector('#entry-area iframe')};
+        }""")
+        assert result['installed']=='#head='+'A'*64 and result['sameUrl']
+        assert result['initialEmpty'] and result['hadSentinel'] and result['cleared'] and result['noSession']
+        assert result['old']==result['afterSync']==result['afterRender']
+        assert result['old']['field']=='' and result['old']['root']=='Не открыта'
+        assert physical('after')==before
+        assert original.read_text('utf8')==source and not errors and not dialogs
+        print('R2-02af EMPTY SHELL PRIVATE GUARDS / EXACT STORE PASS',kind,flush=True)
+    finally:page.close()
+
 def shell_controls_witness(ctx,kind,tmp):
     # Isolated real container. Only the clipboard service boundary is fault-injected.
     page=ctx.new_page();errors=[];dialogs=[];choice={'accept':False}
@@ -955,6 +1011,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     sandbox_protocol_witness(ctx,tmp)
     for kind in ('html','xml'):
         shell_controls_witness(ctx,kind,tmp)
+        empty_shell_guard_witness(ctx,kind,tmp)
         shell_recovery_witness(ctx,kind,tmp)
         raw_rpc_witness(ctx,kind)
         handshake_witness(ctx,kind)
