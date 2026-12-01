@@ -754,6 +754,54 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         full=physical(owner,kind);private=physical(site,'html')
         assert private['head'] is None and private['records']==full['records'] and physical(again,kind)==full
         assert 'N3_PRIVATE_SENTINEL_728193' not in owner.read_text('utf8') and 'N3_PRIVATE_SENTINEL_728193' not in site.read_text('utf8')
+        # R2-02s: a serializer returning malformed XML (not throwing) must
+        # be rejected by the actual parser, before URL creation or delivery.
+        if kind=='xml':
+            report_before=page.locator('#validation-report').text_content()
+            downloads=[]
+            def record_export(d): downloads.append(d.suggested_filename)
+            page.on('download',record_export)
+            page.evaluate("""()=>{
+                const serializer=XMLSerializer.prototype.serializeToString,make=URL.createObjectURL;
+                const state=window.r2XML={calls:0,urls:0,realXML:false};
+                XMLSerializer.prototype.serializeToString=function(...args){
+                    const xml=serializer.apply(this,args);state.calls++;
+                    state.realXML=!!xml.includes('db-store');
+                    return xml+'<unclosed>';
+                };
+                URL.createObjectURL=function(...args){state.urls++;return make.apply(this,args);};
+                window.restoreR2XML=()=>{XMLSerializer.prototype.serializeToString=serializer;URL.createObjectURL=make;};
+            }""")
+            try:
+                page.locator('#save').evaluate('e=>e.onclick()')
+                expect(page.locator('#status')).to_have_text('Экспорт XML некорректен')
+                assert page.evaluate('r2XML')=={'calls':1,'urls':0,'realXML':True}
+                assert not downloads
+                page.locator('#compact').click()
+                expect(page.locator('#compact-preview')).to_be_visible()
+                page.locator('#compact-public').click()
+                expect(page.locator('#compact-preview')).to_have_count(0,timeout=20000)
+                expect(page.locator('#status')).to_have_text('Экспорт XML некорректен')
+                assert page.evaluate('r2XML')=={'calls':2,'urls':0,'realXML':True}
+                assert not downloads
+                assert page.locator('#current-root').text_content()==full['head']
+                assert page.locator('#validation-report').text_content()==report_before
+            finally:
+                page.evaluate('restoreR2XML()')
+                page.remove_listener('download',record_export)
+            # A second candidate must reach confirmation, proving release of
+            # the prior lease. Cancel rather than change the source database.
+            page.locator('#compact').click()
+            expect(page.locator('#compact-preview')).to_be_visible()
+            page.locator('#compact-private').click()
+            expect(page.locator('#compact-confirm')).to_be_visible(timeout=20000)
+            page.locator('#compact-cancel').click()
+            expect(page.locator('#compact-preview')).to_have_count(0)
+            stable=Path(tmp)/'xml-after-malformed-export.xml'
+            download('#save',stable)
+            assert physical(stable,kind)==full
+            assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+            print('R2-02s MALFORMED XML EXPORT REFUSED / COMPACTION LEASE RELEASE PASS',kind,flush=True)
         # Import while an explicit historical fragment is present; never switch to the published head.
         page.evaluate('h=>location.hash="head="+h',g)
         expect(page.locator('#current-root')).to_have_text(g)
