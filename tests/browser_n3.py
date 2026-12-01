@@ -401,6 +401,77 @@ def sandbox_protocol_witness(ctx,tmp):
         print('R2-02n SANDBOX CONTROLLED PEER INVALID/ORPHAN/DUPLICATE, DEFAULT EXPORT, ERROR AND PAGEHIDE PASS',flush=True)
     finally:page.close()
 
+def handshake_witness(ctx,kind):
+    # Hold the first real ready event at the host's native capture boundary.
+    # No host listener, session, epoch or proof variable is assigned by the test.
+    page=ctx.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:d.accept())
+    try:
+        page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        entry={'type':'application/javascript','source':"export async function main(api,mount){mount.textContent=JSON.stringify([await api.getHead(),await api.read('/a')]);}"}
+        root={'entry':entry,'a':7}
+        create_database(page,json.dumps(root));close_editor(page)
+        h=page.locator('#current-root').text_content()
+        page.evaluate("""()=>{
+          const state=window.__r2Handshake={held:null,good:0,wrong:0,starts:0};
+          const native=MessagePort.prototype.postMessage;
+          MessagePort.prototype.postMessage=function(m,...args){
+            if(m?.kind==='html-dbms-start')state.starts++;
+            return native.call(this,m,...args);
+          };
+          const capture=e=>{
+            if(e.data?.kind!=='html-dbms-ready'||e.ports.length!==1||!e.isTrusted)return;
+            if(!state.held){
+              state.held={source:e.source,data:e.data,port:e.ports[0]};
+              e.stopImmediatePropagation();return;
+            }
+            // These deliberately malformed synthetic boundary messages do not
+            // replace the subsequent real ready event or its transferred port.
+            const fake=new MessageChannel(),extra=new MessageChannel();
+            const cases=[
+              {source:e.source,data:{kind:'wrong-ready'},ports:[fake.port1]},
+              {source:window,data:e.data,ports:[fake.port1]},
+              {source:e.source,data:e.data,ports:[]},
+              {source:e.source,data:e.data,ports:[fake.port1,extra.port1]},
+              {source:state.held.source,data:state.held.data,ports:[state.held.port]}
+            ];
+            for(const init of cases){window.dispatchEvent(new MessageEvent('message',init));state.wrong++;}
+            fake.port1.close();fake.port2.close();extra.port1.close();extra.port2.close();
+            state.held.port.close();state.good++;
+          };
+          window.addEventListener('message',capture,true);
+          state.cleanup=()=>{window.removeEventListener('message',capture,true);MessagePort.prototype.postMessage=native;if(state.held)state.held.port.close();};
+        }""")
+        page.locator('#launch-entry').click()
+        page.wait_for_function('__r2Handshake.held!==null')
+        expect(page.locator('#entry-area iframe')).to_have_count(1)
+        assert page.evaluate('__r2Handshake.starts')==0
+        # A normal open clears the pending handshake and authenticates the
+        # same history. The old ready cannot launch an entry in the new frame.
+        page.locator('#open-head').click()
+        expect(page.locator('#status')).to_have_text('БД проверена и открыта.')
+        expect(page.locator('#entry-area iframe')).to_have_count(0)
+        expect(page.locator('#launch-entry')).to_be_visible()
+        assert page.locator('#current-root').text_content()==h
+        page.locator('#launch-entry').click()
+        page.wait_for_function('__r2Handshake.good===1')
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1
+        expect(children[0].locator('#app')).to_have_text(json.dumps([h,7],separators=(',',':')))
+        assert page.evaluate('({wrong:__r2Handshake.wrong,starts:__r2Handshake.starts})')=={'wrong':5,'starts':1}
+        assert page.locator('#current-root').text_content()==h
+        assert read_value(page)==root
+        assert not errors,errors
+        print('R2-02z NATIVE READY HOLD / STALE AND INVALID READY REFUSAL / ONE SESSION PASS',kind,flush=True)
+    finally:
+        if not page.is_closed():
+            page.evaluate("()=>{if(window.__r2Handshake)window.__r2Handshake.cleanup();}")
+            page.close()
+
 def raw_rpc_witness(ctx,kind):
     # Test-only capture of the actual bootstrap's native channel. The production
     # shell/bootstrap stay unchanged; the raw peer bypasses the public API limit.
@@ -742,6 +813,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         shell_controls_witness(ctx,kind,tmp)
         shell_recovery_witness(ctx,kind,tmp)
         raw_rpc_witness(ctx,kind)
+        handshake_witness(ctx,kind)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
             probe_frames.append(route.request.frame)
