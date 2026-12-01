@@ -542,8 +542,8 @@ def iframe_load_witness(ctx,kind):
         page.evaluate("""()=>{
           const s=window.__r2Loads={frames:[]};
           const capture=e=>{if(e.isTrusted&&e.target.localName==='iframe')s.frames.push(e.target);};
-          window.addEventListener('load',capture,true);
-          s.cleanup=()=>window.removeEventListener('load',capture,true);
+          document.addEventListener('load',capture,true);
+          s.cleanup=()=>document.removeEventListener('load',capture,true);
         }""")
         expected=json.dumps([h,29],separators=(',',':'))
         def launch(count):
