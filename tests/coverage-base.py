@@ -78,7 +78,7 @@ def fingerprint(base,head):
         browsers=chromium.parents[2]
         # Playwright's full Chromium and headless-shell are both installed.
         revision=chromium.parents[1].name.removeprefix('chromium-')
-        shells=list(browsers.glob(f'chromium_headless_shell-{revision}/**/chrome-headless-shell'))
+        shells=list(browsers.glob(f'chromium_headless_shell-{revision}/chrome-linux/headless_shell'))
         require(chromium.is_file() and len(shells)==1,'incomplete Chromium install')
         exe.update(chromium=str(chromium),headless=str(shells[0]))
     versions={k:cmd(*args).decode().strip() for k,args in {
