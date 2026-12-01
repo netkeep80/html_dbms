@@ -184,7 +184,7 @@ export async function main(db,mount){
  function transactionForm(host){const box=el('section',undefined,'form');box.appendChild(el('h2','Добавить транзакцию'));const form=el('section'),grid=el('div',undefined,'form-grid');const fields={};
   const input=(key,title,type,value)=>{const i=el('input');i.type=type;i.name=key;i.value=value;i.required=true;grid.appendChild(line(title,i));fields[key]=i;return i;};
   input('date','Дата','date',dateFromExcel(to));input('amount','Сумма, ₽','text','0').inputMode='decimal';
-  const selectField=(key,title,doc,id,onchange)=>{const s=dropdown(doc,id,onchange||(()=>{}));s.name=key;s.required=true;grid.appendChild(line(title,s));fields[key]=s;return s;};
+  const selectField=(key,title,doc,id)=>{const s=dropdown(doc,id,()=>{});s.name=key;s.required=true;grid.appendChild(line(title,s));fields[key]=s;return s;};
   const toType=selectField('toTypeId','Тип реципиента',docs.entityTypes,idByLabel(docs.entityTypes,'Фонд'));
   const toAlias=()=>entityAlias(docs,toType.value);
   const recipient=selectField('toId','Реципиент',docs[toAlias()],docs[toAlias()].order[0]);
