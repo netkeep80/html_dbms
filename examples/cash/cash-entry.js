@@ -303,7 +303,7 @@ export async function main(db,mount){
     const record={id:newId,name:label,extra:fields};if(assocAlias)record.documentAlias=assocAlias;
     ops=[{op:'add',path:path(newId),value:record},{op:'add',path:'/order/-',value:newId}];
    }
-   await db.patch(ops.map(o=>({...o,path:'/'+ptr(dictionaryTab)+o.path,...(Object.hasOwn(o,'from')?{from:'/'+ptr(dictionaryTab)+o.from}:{})})));docs[dictionaryTab]=await db.read('/'+ptr(dictionaryTab));dictForm=null;editingId=null;
+   await db.patch(ops.map(o=>({...o,path:'/'+ptr(dictionaryTab)+o.path})));docs[dictionaryTab]=await db.read('/'+ptr(dictionaryTab));dictForm=null;editingId=null;
    await render();message((id?'Изменена':'Добавлена')+' запись '+newId+' · сохраните HTML.');
   });
   host.appendChild(form);
