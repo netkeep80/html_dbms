@@ -391,7 +391,7 @@ function counts(prior,M,U,nodes,keys,A,C,norm){
  resource(c.events<=LIMITS.replayEvents&&c.reverseBytes<=LIMITS.reverseBytes&&c.bytes<=LIMITS.replayBytes&&c.nodes<=LIMITS.replayNodes&&c.work<=LIMITS.replayWork,'Normative replay budget');return c;
 }
 function baseWork(M,U,nodes,keys,A,C){return M+6*U+16*(nodes+keys)+C+(A?W+A:0);}
-function eventApply(prior,D,v,B,parsed,bytesM,local={work:0,limit:LIMITS.patchWork}){
+function eventApply(prior,D,v,B,parsed,bytesM,local){
  const {value:P,nodes,keys}=parsed;let result;
  if(!v.previous){ensure(!prior,'INVALID_EVENT','Repeated genesis');requireRoot(P);const size=measureJson(P);result={S:P,size,norm:units(size)};}
  else{ensure(prior,'INVALID_EVENT','Missing genesis');result=patchModel(prior.S,P,prior.size,local,LIMITS.replayWork-prior.counters.work-baseWork(bytesM,B.length,nodes,keys,v.A.length,v.C.length));}
