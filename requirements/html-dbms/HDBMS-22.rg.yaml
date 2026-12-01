@@ -39,3 +39,7 @@ relations:
     target: {kind: artifact, path: 'tests/coverage-builder.test.py'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/coverage-browser.test.py'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'tests/coverage-base.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/coverage-base.test.py'}
