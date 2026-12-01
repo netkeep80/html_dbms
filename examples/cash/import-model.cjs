@@ -1,6 +1,6 @@
 'use strict';
 /** Pure import stage. Runtime documents only contain source records and stable dictionary IDs. */
-const {parseMinor}=require('./cash-entry.js');
+const {parseMinor,norm}=require('./cash-entry.js');
 const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
 const {parseJson}=require('../../src/core-node.cjs');
 const fixtureDir=path.resolve(__dirname,'../../tests/fixtures'),excelFixture=path.join(fixtureDir,'cash_excel_extracted.json');
@@ -39,7 +39,7 @@ const SHEETS=Object.freeze([
  ['service','Служебный','sv']
 ]);
 const TYPE_DOCUMENTS=Object.freeze({'Участник':'participants','Поставщик':'suppliers','Покупатель':'buyers','Госструктура':'agencies','Арендатор':'tenants','Фонд':'funds','Прочее':'other'});
-const fold=value=>String(value??'').trim().toLocaleLowerCase('ru-RU');
+const fold=value=>norm(value);
 function dictDoc(sheet, alias, prefix, rows){
  const entries={}, order=[], seen=new Map();
  for(let i=1;i<rows.length;i++){
