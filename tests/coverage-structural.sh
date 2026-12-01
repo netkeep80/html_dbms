@@ -7,31 +7,12 @@ head=$(git rev-parse HEAD)
 python="$root/.venv/bin/python"
 reports="$RUNNER_TEMP/structural-coverage"
 mkdir "$reports"
-# Stable installed inputs: no generated venv bytecode or user-site packages.
-export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
-pin="${HDBMS_BASE_PIN-}"; token="${GH_TOKEN-}"
-unset HDBMS_BASE_PIN GH_TOKEN
-"$python" -m pip install --disable-pip-version-check --no-compile coverage==7.13.3
-find "$root/.venv" -type d -name __pycache__ -prune -exec rm -rf {} +
+"$python" -m pip install --disable-pip-version-check coverage==7.13.3
 "$python" "$root/tests/coverage-builder.test.py"
-"$python" "$root/tests/coverage-base.test.py"
-HDBMS_BASE_PIN="$pin" GH_TOKEN="$token" "$python" "$root/tests/coverage-base.py" prepare "$reports" "$base" "$head"
-unset pin token
 for label in base head; do
   ref="$base"; if [ "$label" = head ]; then ref="$head"; fi
   work=$(mktemp -d "$RUNNER_TEMP/coverage-$label-XXXXXX")
-  out="$reports/$label"
-  if [ "$label" = base ] && [ -f "$out/base-output.json" ]; then
-    printf 'O2 BASE VERIFY START %s\n' "$(date -u +%FT%T.%NZ)"
-    git archive "$ref" | tar -x -C "$work"
-    # Fresh original maps, not a new BASE test run. Never execute archive files.
-    node "$root/tests/coverage-structural.cjs" instrument "$work" "$work/meta-verify.json" "$ref"
-    cmp "$out/meta.json" "$work/meta-verify.json"
-    rm -rf "$work"
-    printf 'O2 BASE REUSED; ZERO BASE TEST INVOCATIONS %s\n' "$(date -u +%FT%T.%NZ)"
-    continue
-  fi
-  mkdir "$out"
+  out="$reports/$label"; mkdir "$out"
   printf 'O1 TREE START %s %s\n' "$label" "$(date -u +%FT%T.%NZ)"
   git archive "$ref" | tar -x -C "$work"
   "$python" "$root/tests/coverage-builder.py" measure "$work" "$out" "$ref"
@@ -62,9 +43,6 @@ for label in base head; do
     if [ -f tests/browser_editor60_boundaries.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60_boundaries.py; fi
     if [ -f tests/browser_compact58.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_compact58.py; fi
   )
-  if [ "$label" = base ]; then
-    "$python" "$root/tests/coverage-base.py" seal "$reports" "$base" "$head"
-  fi
   rm -rf "$work"
   printf 'O1 TREE END %s %s\n' "$label" "$(date -u +%FT%T.%NZ)"
 done
