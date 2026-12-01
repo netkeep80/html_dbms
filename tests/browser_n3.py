@@ -401,6 +401,81 @@ def sandbox_protocol_witness(ctx,tmp):
         print('R2-02n SANDBOX CONTROLLED PEER INVALID/ORPHAN/DUPLICATE, DEFAULT EXPORT, ERROR AND PAGEHIDE PASS',flush=True)
     finally:page.close()
 
+def raw_rpc_witness(ctx,kind):
+    # Test-only capture of the actual bootstrap's native channel. The production
+    # shell/bootstrap stay unchanged; the raw peer bypasses the public API limit.
+    page=ctx.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:d.accept())
+    page.add_init_script("""(()=>{
+      if(window===window.top)return;
+      const Native=window.MessageChannel;
+      window.MessageChannel=class extends Native{
+        constructor(...args){super(...args);window.__r2RawPeer=this.port1;}
+      };
+    })()""")
+    try:
+        page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        entry={'type':'application/javascript','source':"export function main(api,mount){mount.textContent='raw-ready';}"}
+        create_database(page,json.dumps({'entry':entry,'a':1}));close_editor(page)
+        initial=page.locator('#current-root').text_content()
+        # Observe delivery at the real host port; forward every message unchanged.
+        page.evaluate("""()=>{
+          const native=MessagePort.prototype.postMessage;window.__r2Replies=[];
+          MessagePort.prototype.postMessage=function(m,...args){
+            const result=native.call(this,m,...args);
+            if(m?.kind==='html-dbms-reply')window.__r2Replies.push(structuredClone(m));
+            return result;
+          };
+          window.__r2Restore=()=>{MessagePort.prototype.postMessage=native;};
+        }""")
+        page.locator('#launch-entry').click()
+        expect(page.locator('#entry-area iframe')).to_have_count(1)
+        child=page.locator('#entry-area iframe').element_handle().content_frame()
+        expect(child.locator('#app')).to_have_text('raw-ready')
+        assert child.evaluate('window.__r2RawPeer instanceof MessagePort')
+        def send(i,method,payload=None):
+            m={'kind':'html-dbms-rpc','id':i,'method':method}
+            if payload is not None:m['payload']=payload
+            child.evaluate('m=>window.__r2RawPeer.postMessage(m)',m)
+        def reply(i):
+            page.wait_for_function('i=>__r2Replies.some(m=>m.id===i)',arg=i)
+            matches=page.evaluate('i=>__r2Replies.filter(m=>m.id===i)',i)
+            assert len(matches)==1
+            return matches[0]
+        send(9001,'getHead')
+        assert reply(9001)=={'kind':'html-dbms-reply','id':9001,'ok':True,'value':initial}
+        send(9002,'patch',{'operations':[{'op':'add','path':'/first','value':2}]})
+        expect(page.locator('#tx-preview')).to_be_visible()
+        assert page.locator('#current-root').text_content()==initial
+        send(9003,'patch',{'operations':[{'op':'add','path':'/second','value':3}]})
+        assert reply(9003)=={'kind':'html-dbms-reply','id':9003,'ok':False,'error':'Запись уже выполняется'}
+        expect(page.locator('#tx-preview')).to_have_count(1)
+        assert page.locator('#current-root').text_content()==initial
+        page.locator('#tx-confirm').click()
+        first=reply(9002)
+        assert first['ok'] is True and first['value']['head']!=initial
+        assert page.locator('#current-root').text_content()==first['value']['head']
+        expect(page.locator('#entry-area iframe')).to_have_count(1)
+        send(9004,'read',{'pointer':''})
+        assert reply(9004)=={'kind':'html-dbms-reply','id':9004,'ok':True,'value':{'entry':entry,'a':1,'first':2}}
+        # Raw ID is absent from bootstrap pending map: no ACK is emitted.
+        # The host must deliver committed success and revoke on its own timer.
+        send(9005,'patch',{'operations':[{'op':'replace','path':'/entry','value':None}]})
+        expect(page.locator('#tx-preview')).to_be_visible()
+        page.locator('#tx-confirm').click()
+        second=reply(9005)
+        assert second['ok'] is True and second['value']['head']!=first['value']['head']
+        expect(page.locator('#entry-area iframe')).to_have_count(0,timeout=10000)
+        assert page.locator('#current-root').text_content()==second['value']['head']
+        assert read_value(page)=={'entry':None,'a':1,'first':2}
+        assert not errors,errors
+        print('R2-02w RAW RPC OMITTED PAYLOAD / BUSY REFUSAL / NO-ACK REVOKE PASS',kind,flush=True)
+    finally:
+        if not page.is_closed():
+            page.evaluate("()=>{if(window.__r2Restore)window.__r2Restore();}")
+            page.close()
+
 def shell_recovery_witness(ctx,kind,tmp):
     # Real verified histories built using the trusted public core; no core fault seam.
     import re,xml.etree.ElementTree as ET
@@ -591,6 +666,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     for kind in ('html','xml'):
         shell_controls_witness(ctx,kind,tmp)
         shell_recovery_witness(ctx,kind,tmp)
+        raw_rpc_witness(ctx,kind)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
             probe_frames.append(route.request.frame)
