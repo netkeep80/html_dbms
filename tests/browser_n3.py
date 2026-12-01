@@ -1314,6 +1314,63 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert page.locator('#head').evaluate('e=>e.value')==before
         print('R2-02p CASH DYNAMIC CATALOG REOPEN AND EXACT EMPTY DICTIONARY PASS',kind,flush=True)
         cash_reload_commit_witness(page,reopened,accept_preview)
+        # R2-02y: current cash numbering fallback for false/non-numeric n,
+        # and the disabled-action guard under an explicitly dispatched click.
+        from datetime import date
+        original=read_value(page,'/transactions/rows')
+        assert len(original)>2 and all(type(row['n']) is int for row in original)
+        fill_patch(page,json.dumps([
+            {'op':'replace','path':'/transactions/rows/0/n','value':0},
+            {'op':'replace','path':'/transactions/rows/1/n','value':'R2_NONNUMERIC_SEQUENCE'}]))
+        submit_patch(page);accept_preview()
+        modified=[{**original[0],'n':0},{**original[1],'n':'R2_NONNUMERIC_SEQUENCE'}]+original[2:]
+        assert read_value(page,'/transactions/rows')==modified
+        head_before=page.locator('#current-root').text_content()
+        sequence_before=Path(tmp)/f'cash-sequence-before-{kind}.{kind}'
+        download('#save',sequence_before)
+        before_store=physical(sequence_before,kind)
+        page.locator('#launch-entry').click()
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1
+        sequence_frame=children[0]
+        rows=sequence_frame.locator('.ledger tbody tr')
+        expect(rows).to_have_count(len(modified))
+        assert rows.nth(0).locator('td').first.text_content()=='0'
+        assert rows.nth(1).locator('td').first.text_content()=='R2_NONNUMERIC_SEQUENCE'
+        sequence_frame.get_by_role('button',name='+ Транзакция',exact=True).click()
+        def sequence_field(name):return sequence_frame.locator('.form [name="'+name+'"]')
+        sequence_field('amount').fill('2.34')
+        sequence_frame.locator('.form textarea').fill('R2_SEQUENCE_FALLBACK')
+        expected={'excelRow':None,'n':max([0]+[r['n'] for r in original[2:]])+1,
+                  'date':(date.fromisoformat(sequence_field('date').input_value())-date(1899,12,30)).days,
+                  'amountMinor':234,'note':'R2_SEQUENCE_FALLBACK'}
+        for name in ('toTypeId','toId','typeId','fromTypeId','fromId','dd'):
+            expected[name]=sequence_field(name).input_value()
+        button=sequence_frame.get_by_role('button',name='Записать транзакцию',exact=True)
+        button.click()
+        expect(page.locator('#tx-preview')).to_be_visible()
+        expect(button).to_be_disabled()
+        candidate=page.locator('#tx-candidate').text_content()
+        # Browser click() suppresses disabled controls. dispatchEvent is a
+        # deliberate defensive-event witness, not ordinary user reachability.
+        button.evaluate("e=>e.dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+        expect(button).to_be_disabled()
+        expect(sequence_frame.locator('.form-error')).to_have_text('')
+        assert page.locator('#tx-candidate').text_content()==candidate
+        assert page.locator('#current-root').text_content()==head_before
+        accept_preview()
+        expect(sequence_frame.locator('#cash-msg')).to_contain_text('Транзакция добавлена')
+        assert read_value(page,'/transactions/rows')==modified+[expected]
+        sequence_after=Path(tmp)/f'cash-sequence-after-{kind}.{kind}'
+        download('#save',sequence_after)
+        after_store=physical(sequence_after,kind)
+        assert len(after_store['records'])==len(before_store['records'])+1
+        assert all(after_store['records'][k]==v for k,v in before_store['records'].items())
+        print('R2-02y CASH NUMBER FALLBACK / DISABLED EVENT / EXACT ONE COMMIT PASS',kind,flush=True)
         # R2-02t: nullable transaction fields and launch-time reference refusal.
         # Commit through the ordinary host editor; do not mock the cash API.
         original=read_value(page,'/transactions/rows')
