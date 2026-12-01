@@ -935,6 +935,58 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         stable=Path(tmp)/f'external-stale-{kind}.{kind}'
         download('#save',stable);assert physical(stable,kind)==full
         print('R2-02r EXTERNAL INVALID IDH AND STALE CONTEXT / STORE ISOLATION PASS',kind,flush=True)
+        # R2-02u: stale internal verification (actual native decrypt).
+        report_before=page.locator('#validation-report').text_content()
+        stale=page.evaluate("""async()=>{
+          const sub=crypto.subtle, original=sub.decrypt;
+          const field=document.getElementById('head'), previous=field.value;
+          const report=document.getElementById('validation-report'), reportNode=report.firstChild;
+          const status=document.getElementById('status'), statusText=status.textContent, statusClass=status.className;
+          let notify,release,seen=false;
+          const entered=new Promise(r=>notify=r), hold=new Promise(r=>release=r);
+          sub.decrypt=async function(...args){
+            const out=await original.apply(this,args);
+            if(!seen){seen=true;notify();await hold;}
+            return out;
+          };
+          try{
+            const operation=document.getElementById('verify').onclick();
+            await Promise.race([entered,Promise.resolve(operation).then(()=>{throw Error('internal verification completed before native decrypt gate');})]);
+            field.value='bad';release();await operation;
+            return {seen,field:field.value,reportSame:report.firstChild===reportNode,
+                    statusSame:status.textContent===statusText&&status.className===statusClass};
+          }finally{release();sub.decrypt=original;field.value=previous;}
+        }""")
+        assert stale=={'seen':True,'field':'bad','reportSame':True,'statusSame':True}
+        assert page.locator('#current-root').text_content()==full['head']
+        assert page.locator('#validation-report').text_content()==report_before
+        assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+        print('R2-02u STALE INTERNAL VERIFICATION ISOLATION PASS',kind,flush=True)
+        # A missing initial slot produces broken/0, not a removable suffix.
+        import base64
+        def b64url(raw):return base64.urlsafe_b64encode(raw).decode('ascii').rstrip('=')
+        missing_slot=next(raw for i in range(len(full['records'])+1)
+                          if b64url(raw:=i.to_bytes(16,'big')) not in full['records'])
+        missing=b64url(missing_slot+bytes(32))
+        assert len(missing)==64 and b64url(missing_slot) not in full['records']
+        before_dialogs=len(dialogs)
+        page.locator('#head').evaluate('(e,v)=>{e.value=v;}',missing)
+        page.locator('#recovery-head').fill(full['head'])
+        page.locator('#recover').evaluate('e=>e.onclick()')
+        expect(page.locator('#status')).to_have_text('RECOVERY_DENIED: Нет доказанного повреждённого хвоста: MISSING_RECORD')
+        diagnosis=json.loads(page.locator('#validation-report').text_content())
+        assert diagnosis=={'status':'broken','code':'MISSING_RECORD',
+                           'message':'Missing physical slot '+b64url(missing_slot),
+                           'sourceHead':missing,'failedHead':missing,'authenticatedDescendants':0}
+        assert len(dialogs)==before_dialogs
+        assert page.locator('#current-root').text_content()==full['head']
+        page.locator('#head').evaluate('(e,v)=>{e.value=v;}',full['head'])
+        assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+        unchanged=Path(tmp)/f'no-recovery-tail-{kind}.{kind}'
+        download('#save',unchanged);assert physical(unchanged,kind)==full
+        assert verify_action('#verify')
+        assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
+        print('R2-02u ZERO AUTHENTICATED DESCENDANTS RECOVERY REFUSAL PASS',kind,flush=True)
         # An independent native GCM event with valid address/hash and impossible U is limited, not broken.
         bad=page.evaluate(r"""async data=>{
           const b64=b=>btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
