@@ -48,6 +48,9 @@ function instrument(root,output,ref){
    assert.equal([...code.matchAll(seam)].length,1,'cash strict-parser generated seam');
    code=code.replace(seam,"'../../src/core-coverage-original.txt'");
   }
+  // Install the one-way test transport AFTER original map/runtime hash.
+  // The actual sandbox pagehide handler must precede its terminal snapshot.
+  if(file==='src/browser-core.js'||file==='src/sandbox.js')code+='\n'+fs.readFileSync(path.join(__dirname,'coverage-transport.js'),'utf8');
   fs.writeFileSync(p,prefix+code+suffix);
  }
  fs.writeFileSync(output,JSON.stringify(meta,null,2));
@@ -217,55 +220,6 @@ function report(baseDir,headDir,output,outsideBaseDir,outsideHeadDir,full=false)
  console.log('STRUCTURAL CHANGED CODE GATE',result.pass?'PASS':'FAIL');
  if(!result.pass)process.exitCode=1;
 }
-// One-time O1 A/B check on exact same refs. Never union old hits into B.
-function compareAB(aDir,bDir,output){
- const result={trees:{},pass:true};
- for(const label of ['base','head']){
-  const a=load(path.join(aDir,label)),extra=load(path.join(aDir,label==='base'?'outside-base':'outside')),b=load(path.join(bDir,label));
-  assert.equal(a.ref,extra.ref);assert.equal(a.ref,b.ref);
-  assert.deepEqual(Object.keys(extra.files).sort(),outsideFiles.slice().sort());
-  for(const file of outsideFiles){assert.ok(!a.files[file]);a.files[file]=extra.files[file];a.observed[file]=extra.observed[file];}
-  assert.deepEqual(Object.keys(a.files).sort(),[...files,...outsideFiles].sort());
-  assert.deepEqual(Object.keys(b.files).sort(),Object.keys(a.files).sort());
-  const differences={lost:[],added:[]};
-  for(const [file,x] of Object.entries(a.files)){
-   const y=b.files[file];assert.equal(x.sha256,y.sha256);assert.equal(x.lines,y.lines);
-   assert.equal(x.sha256,sha(cp.execFileSync('git',['show',a.ref+':'+file])));
-   for(const k of ['hash','statementMap','fnMap','branchMap'])assert.deepEqual(x.coverage[k],y.coverage[k],file+' '+k);
-   assert.ok(a.observed[file]&&b.observed[file],file+' missing samples');
-   const old=elements(x.coverage),now=elements(y.coverage);
-   for(const kind of Object.keys(old)){
-    assert.equal(old[kind].length,now[kind].length);
-    for(let i=0;i<old[kind].length;i++){
-     const {hit:before,...identity}=old[kind][i],{hit:after,...actual}=now[kind][i];
-     assert.deepEqual(identity,actual);
-     if(before!==after)differences[before?'lost':'added'].push({file,kind,id:identity.id});
-    }
-   }
-  }
-  for(const file of ['builder-map.json','builder-coverage.json']){
-   const read=d=>JSON.parse(fs.readFileSync(path.join(d,label,file),'utf8'));
-   const x=read(aDir),y=read(bDir);
-   if(file==='builder-map.json')assert.deepEqual(x,y);
-   else {
-    assert.equal(Object.keys(x.files).length,1);assert.equal(Object.keys(y.files).length,1);
-    assert.deepEqual(Object.values(x.files),Object.values(y.files),'raw builder lines/arcs');
-   }
-  }
-  result.trees[label]={ref:a.ref,...differences};
-  if(differences.lost.length)result.pass=false;
- }
- const a=JSON.parse(fs.readFileSync(path.join(aDir,'report.json'),'utf8')),b=JSON.parse(fs.readFileSync(path.join(bDir,'report.json'),'utf8'));
- assert.equal(a.base,b.base);assert.equal(a.head,b.head);assert.ok(a.pass&&b.pass);
- assert.deepEqual(a.scope,b.scope);
- for(const file of a.scope)for(const kind of Object.keys(a.modules[file].metrics)){
-  const x=a.modules[file].metrics[kind],y=b.modules[file].metrics[kind];
-  assert.equal(x.changed.total,y.changed.total);assert.equal(x.changed.covered,y.changed.covered);
- }
- fs.writeFileSync(output,JSON.stringify(result,null,2));
- console.log('O1 EXACT A/B HIT IDENTITY',JSON.stringify(result));
- if(!result.pass)process.exitCode=1;
-}
 if(require.main===module){const [mode,...args]=process.argv.slice(2);
- if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else if(mode==='report-all'){assert.equal(args.length,3);report(...args,undefined,undefined,true);}else if(mode==='report-outside')reportOutside(...args);else if(mode==='compare-ab')compareAB(...args);else throw Error('coverage mode');
+ if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else if(mode==='report-all'){assert.equal(args.length,3);report(...args,undefined,undefined,true);}else if(mode==='report-outside')reportOutside(...args);else throw Error('coverage mode');
 }else module.exports={elements,hunks,report,elementKey,translate};

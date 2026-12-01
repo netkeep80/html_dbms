@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(pwd)
 base="$1"
-head="${2:-$(git rev-parse HEAD)}"
+head=$(git rev-parse HEAD)
 python="$root/.venv/bin/python"
 reports="$RUNNER_TEMP/structural-coverage"
 mkdir "$reports"

@@ -163,43 +163,12 @@ jobs:
         run: node tests/coverage-gate.test.cjs
       - name: Prepare native Chromium for structural coverage
         run: bash tools/ci-browser.sh
+      - name: Native coverage transport completeness and loss selftest
+        run: .venv/bin/python tests/coverage-transport.test.py
       - name: Measure baseline and candidate, enforce changed code coverage
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # O1 one-time paired cold experiment; A and B use identical source trees,
-          # tests, runner and dependency installation. No cache or parallel execution.
-          frozen=7977117a48651fafc787f9ac9b159f43d6810c42
-          test "$COVERAGE_BASE" = 5c624bb45e9affacf70ccc9edc0163af0898776f
-          git diff --exit-code "$frozen" HEAD -- src examples dist build.py tests/browser_n3.py
-          root="$PWD"
-          old=$(mktemp -d "$RUNNER_TEMP/o1-old-XXXXXX")
-          git worktree add --detach "$old" "$frozen"
-          trap 'git worktree remove --force "$old"' EXIT
-          ln -s "$root/.venv" "$old/.venv"
-          ln -s "$root/node_modules" "$old/node_modules"
-          mkdir "$RUNNER_TEMP/o1-a"
-          node --version; npm --version; "$root/.venv/bin/python" --version
-          uname -a; cat /etc/os-release
-          "$root/.venv/bin/python" -m pip freeze
-          printf 'O1 A START %s\n' "$(date -u +%FT%T.%NZ)"
-          a_start=$(date +%s%N)
-          (cd "$old" && RUNNER_TEMP="$RUNNER_TEMP/o1-a" bash tests/coverage-structural.sh "$COVERAGE_BASE")
-          a_end=$(date +%s%N)
-          printf 'O1 A END %s\n' "$(date -u +%FT%T.%NZ)"
-          b_start=$(date +%s%N)
-          bash tests/coverage-structural.sh "$COVERAGE_BASE" "$frozen"
-          b_end=$(date +%s%N)
-          printf 'O1 B END %s\n' "$(date -u +%FT%T.%NZ)"
-          printf '{"aNanoseconds":%s,"bNanoseconds":%s}\n' "$((a_end-a_start))" "$((b_end-b_start))" > "$RUNNER_TEMP/structural-coverage/o1-timing.json"
-          node tests/coverage-structural.cjs compare-ab "$RUNNER_TEMP/o1-a/structural-coverage" "$RUNNER_TEMP/structural-coverage" "$RUNNER_TEMP/structural-coverage/o1-compare.json"
-      - name: Preserve frozen A evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: structural-coverage-a
-          path: ${{ runner.temp }}/o1-a/structural-coverage/
-          if-no-files-found: warn
+        run: bash tests/coverage-structural.sh "$COVERAGE_BASE"
       - name: Preserve exact coverage maps and gaps
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
