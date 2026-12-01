@@ -12,16 +12,13 @@ const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 function instrument(root,output,ref){
  const meta={ref,files:{}};
  // The cash entry generator extracts the strict parser source by text.
- // Keep that generated application byte-identical to the actual release:
- // only the separate trusted core instance gets Istanbul counters.
+ // Preserve the original parser slice; the cash entry module itself is
+ // instrumented in the same pass as the trusted core.
  const originalCore=fs.readFileSync(path.join(root,'src/core.js'),'utf8');
  fs.writeFileSync(path.join(root,'src/core-coverage-original.txt'),originalCore);
- const entryPath=path.join(root,'examples/cash/entry-source.cjs'),entry=fs.readFileSync(entryPath,'utf8');
- assert.equal(entry.split('../../src/core.js').length,2,'cash strict-parser source seam');
- fs.writeFileSync(entryPath,entry.replace('../../src/core.js','../../src/core-coverage-original.txt'));
- for(const file of files){
-  const p=path.join(root,file);if(!required.includes(file)&&!fs.existsSync(p))continue;
-  const original=fs.readFileSync(p,'utf8');
+ for(const file of [...files,...outsideFiles]){
+  const p=path.join(root,file),original=fs.readFileSync(p,'utf8');
+  assert.equal(sha(original),sha(cp.execFileSync('git',['show',ref+':'+file])),'exact original source '+file);
   let input=original,prefix='',suffix='';
   if(file==='src/core.js'){
    const m=/^export \{[A-Za-z0-9_,]+\};\n?$/.exec(original.slice(original.lastIndexOf('\nexport ')+1));
@@ -44,28 +41,22 @@ function instrument(root,output,ref){
   assert.ok(hash,'Missing Istanbul runtime hash '+file);
   const coverage=tool.lastFileCoverage();coverage.hash=hash[1];
   meta.files[file]={sha256:sha(original),coverage,lines:original.split('\n').length};
+  if(file==='examples/cash/entry-source.cjs'){
+   // The map and runtime hash above describe the original generator, not
+   // the test-only path redirection to the uninstrumented parser source.
+   const seam=/(['"])\.\.\/\.\.\/src\/core\.js\1/g;
+   assert.equal([...code.matchAll(seam)].length,1,'cash strict-parser generated seam');
+   code=code.replace(seam,"'../../src/core-coverage-original.txt'");
+  }
   fs.writeFileSync(p,prefix+code+suffix);
  }
  fs.writeFileSync(output,JSON.stringify(meta,null,2));
 }
 // R2-02h: supplemental original-source observations; the existing changed-code gate is unchanged.
 const outsideFiles=['src/core-node.cjs','examples/cash/build-demo.cjs','examples/cash/build-pages.cjs','examples/cash/cash-entry.js','examples/cash/entry-source.cjs','examples/cash/import-model.cjs','examples/cash/synthetic-pages.cjs'];
-function instrumentOutside(root,output,ref){
- const meta={ref,files:{}};
- for(const file of outsideFiles){
-  const p=path.join(root,file),original=fs.readFileSync(p,'utf8');
-  assert.equal(sha(original),sha(cp.execFileSync('git',['show',ref+':'+file])),'exact original source '+file);
-  const tool=createInstrumenter({esModules:true,compact:false,preserveComments:true,coverageGlobalScope:'globalThis',coverageGlobalScopeFunc:false});
-  const code=tool.instrumentSync(original,file),match=/\b(?:var|let|const)\s+hash\s*=\s*['"]([a-f0-9]{40})['"]\s*;/.exec(code);
-  assert.ok(match,'Missing Istanbul runtime hash '+file);
-  const coverage=tool.lastFileCoverage();coverage.hash=match[1];meta.files[file]={sha256:sha(original),coverage,lines:original.split('\n').length};
-  fs.writeFileSync(p,code);
- }
- fs.writeFileSync(output,JSON.stringify(meta,null,2));
-}
 function reportOutside(dir,output){
  const data=load(dir),result={head:data.ref,method:'Supplemental original-source Istanbul samples; not full coverage gate',modules:{}};
- assert.deepEqual(Object.keys(data.files).sort(),outsideFiles.slice().sort());
+ assert.deepEqual(Object.keys(data.files).sort(),[...files,...outsideFiles].sort());
  for(const file of outsideFiles){
   const m=data.files[file];assert.equal(m.sha256,sha(cp.execFileSync('git',['show',data.ref+':'+file])));assert.ok(data.observed[file],file+' not observed');
   const byKind=elements(m.coverage),metrics={},gaps=[];
@@ -134,8 +125,13 @@ function translate(loc,map){
 }
 const sig=(loc,group,label)=>JSON.stringify([loc,group,label]);
 function elementKey(kind,x,loc=x.loc,group=x.group){return kind==='branches'?JSON.stringify([group,x.label]):sig(loc,group,x.label);}
-function report(baseDir,headDir,output,outsideBaseDir,outsideHeadDir){
+function report(baseDir,headDir,output,outsideBaseDir,outsideHeadDir,full=false){
  const base=load(baseDir),head=load(headDir),scope=[...files];
+ if(full){
+  assert.ok(!outsideBaseDir&&!outsideHeadDir,'unified gate requires one sample inventory per tree');
+  scope.push(...outsideFiles);
+  for(const data of [base,head])assert.deepEqual(Object.keys(data.files).sort(),scope.slice().sort(),'complete unified inventory');
+ }
  assert.equal(!!outsideBaseDir,!!outsideHeadDir,'both outside BASE/HEAD samples are required');
  if(outsideBaseDir){
   for(const [target,dir] of [[base,outsideBaseDir],[head,outsideHeadDir]]){
@@ -166,7 +162,7 @@ function report(baseDir,headDir,output,outsideBaseDir,outsideHeadDir){
   result.scope=[...result.scope,'build.py'];result.modules['build.py']=b;
   builderVerified=true;if(!b.pass)result.pass=false;
  }
- if(builderChanged&&!builderVerified)result.pass=false;
+ if((builderChanged||full)&&!builderVerified)result.pass=false;
  const outside=changedFiles.filter(f=>/^src\/.*\.(?:js|cjs|mjs)$|^examples\/cash\/.*\.(?:js|cjs|mjs)$|^build\.py$/.test(f)&&!scope.includes(f)&&!(f==='build.py'&&builderVerified));
  if(outside.length){result.unmeasuredChanged=outside;result.pass=false;console.error('COVERAGE SCOPE MUST BE EXTENDED',outside);}
  const exists=(ref,file)=>cp.spawnSync('git',['cat-file','-e',ref+':'+file],{stdio:'ignore'}).status===0;
@@ -221,6 +217,55 @@ function report(baseDir,headDir,output,outsideBaseDir,outsideHeadDir){
  console.log('STRUCTURAL CHANGED CODE GATE',result.pass?'PASS':'FAIL');
  if(!result.pass)process.exitCode=1;
 }
+// One-time O1 A/B check on exact same refs. Never union old hits into B.
+function compareAB(aDir,bDir,output){
+ const result={trees:{},pass:true};
+ for(const label of ['base','head']){
+  const a=load(path.join(aDir,label)),extra=load(path.join(aDir,label==='base'?'outside-base':'outside')),b=load(path.join(bDir,label));
+  assert.equal(a.ref,extra.ref);assert.equal(a.ref,b.ref);
+  assert.deepEqual(Object.keys(extra.files).sort(),outsideFiles.slice().sort());
+  for(const file of outsideFiles){assert.ok(!a.files[file]);a.files[file]=extra.files[file];a.observed[file]=extra.observed[file];}
+  assert.deepEqual(Object.keys(a.files).sort(),[...files,...outsideFiles].sort());
+  assert.deepEqual(Object.keys(b.files).sort(),Object.keys(a.files).sort());
+  const differences={lost:[],added:[]};
+  for(const [file,x] of Object.entries(a.files)){
+   const y=b.files[file];assert.equal(x.sha256,y.sha256);assert.equal(x.lines,y.lines);
+   assert.equal(x.sha256,sha(cp.execFileSync('git',['show',a.ref+':'+file])));
+   for(const k of ['hash','statementMap','fnMap','branchMap'])assert.deepEqual(x.coverage[k],y.coverage[k],file+' '+k);
+   assert.ok(a.observed[file]&&b.observed[file],file+' missing samples');
+   const old=elements(x.coverage),now=elements(y.coverage);
+   for(const kind of Object.keys(old)){
+    assert.equal(old[kind].length,now[kind].length);
+    for(let i=0;i<old[kind].length;i++){
+     const {hit:before,...identity}=old[kind][i],{hit:after,...actual}=now[kind][i];
+     assert.deepEqual(identity,actual);
+     if(before!==after)differences[before?'lost':'added'].push({file,kind,id:identity.id});
+    }
+   }
+  }
+  for(const file of ['builder-map.json','builder-coverage.json']){
+   const read=d=>JSON.parse(fs.readFileSync(path.join(d,label,file),'utf8'));
+   const x=read(aDir),y=read(bDir);
+   if(file==='builder-map.json')assert.deepEqual(x,y);
+   else {
+    assert.equal(Object.keys(x.files).length,1);assert.equal(Object.keys(y.files).length,1);
+    assert.deepEqual(Object.values(x.files),Object.values(y.files),'raw builder lines/arcs');
+   }
+  }
+  result.trees[label]={ref:a.ref,...differences};
+  if(differences.lost.length)result.pass=false;
+ }
+ const a=JSON.parse(fs.readFileSync(path.join(aDir,'report.json'),'utf8')),b=JSON.parse(fs.readFileSync(path.join(bDir,'report.json'),'utf8'));
+ assert.equal(a.base,b.base);assert.equal(a.head,b.head);assert.ok(a.pass&&b.pass);
+ assert.deepEqual(a.scope,b.scope);
+ for(const file of a.scope)for(const kind of Object.keys(a.modules[file].metrics)){
+  const x=a.modules[file].metrics[kind],y=b.modules[file].metrics[kind];
+  assert.equal(x.changed.total,y.changed.total);assert.equal(x.changed.covered,y.changed.covered);
+ }
+ fs.writeFileSync(output,JSON.stringify(result,null,2));
+ console.log('O1 EXACT A/B HIT IDENTITY',JSON.stringify(result));
+ if(!result.pass)process.exitCode=1;
+}
 if(require.main===module){const [mode,...args]=process.argv.slice(2);
- if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else if(mode==='instrument-outside')instrumentOutside(...args);else if(mode==='report-outside')reportOutside(...args);else throw Error('coverage mode');
+ if(mode==='instrument')instrument(...args);else if(mode==='report')report(...args);else if(mode==='report-all'){assert.equal(args.length,3);report(...args,undefined,undefined,true);}else if(mode==='report-outside')reportOutside(...args);else if(mode==='compare-ab')compareAB(...args);else throw Error('coverage mode');
 }else module.exports={elements,hunks,report,elementKey,translate};

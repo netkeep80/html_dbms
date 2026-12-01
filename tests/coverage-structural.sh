@@ -3,16 +3,17 @@
 set -euo pipefail
 root=$(pwd)
 base="$1"
-head=$(git rev-parse HEAD)
+head="${2:-$(git rev-parse HEAD)}"
 python="$root/.venv/bin/python"
 reports="$RUNNER_TEMP/structural-coverage"
-mkdir -p "$reports"
+mkdir "$reports"
 "$python" -m pip install --disable-pip-version-check coverage==7.13.3
 "$python" "$root/tests/coverage-builder.test.py"
 for label in base head; do
   ref="$base"; if [ "$label" = head ]; then ref="$head"; fi
   work=$(mktemp -d "$RUNNER_TEMP/coverage-$label-XXXXXX")
-  out="$reports/$label"; mkdir -p "$out"
+  out="$reports/$label"; mkdir "$out"
+  printf 'O1 TREE START %s %s\n' "$label" "$(date -u +%FT%T.%NZ)"
   git archive "$ref" | tar -x -C "$work"
   "$python" "$root/tests/coverage-builder.py" measure "$work" "$out" "$ref"
   node "$root/tests/coverage-structural.cjs" instrument "$work" "$out/meta.json" "$ref"
@@ -41,33 +42,10 @@ for label in base head; do
     if [ -f tests/browser_compact58.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_compact58.py; fi
   )
   rm -rf "$work"
+  printf 'O1 TREE END %s %s\n' "$label" "$(date -u +%FT%T.%NZ)"
 done
 builder_status=0
 "$python" tests/coverage-builder.py report "$reports/base" "$reports/head" "$reports/builder-report.json" || builder_status=$?
-# Collect the seven outside modules on distinct exact BASE/HEAD copies.
-# Apply the same changed-code and no-regression gate to their original maps.
-for label in base head; do
-ref="$base"; out="$reports/outside-base"
-if [ "$label" = head ]; then ref="$head"; out="$reports/outside"; fi
-work=$(mktemp -d "$RUNNER_TEMP/coverage-outside-XXXXXX")
-trap 'rm -rf "$work"' EXIT
-mkdir -p "$out"
-git archive "$ref" | tar -x -C "$work"
-node "$root/tests/coverage-structural.cjs" instrument-outside "$work" "$out/meta.json" "$ref"
-(
-  cd "$work"
-  python3 build.py
-  export HDBMS_COVERAGE_NODE="$out"
-  export NODE_OPTIONS="--require=$root/tests/coverage-structural.cjs"
-  node --max-old-space-size=1024 tests/cash-money.test.cjs
-  node --max-old-space-size=1024 tests/pages-data.test.cjs
-  node --max-old-space-size=1024 tests/cash-delivery.test.cjs
-  node examples/cash/build-pages.cjs "$work/coverage-cash.html"
-  export HDBMS_CASH_DEMO="$work/coverage-cash.html" HDBMS_COVERAGE_BROWSER="$out"
-  "$python" "$root/tests/coverage-browser.py" tests/browser_n3.py
-)
-rm -rf "$work"
-done
-node "$root/tests/coverage-structural.cjs" report-outside "$reports/outside" "$reports/outside-report.json"
-node tests/coverage-structural.cjs report "$reports/base" "$reports/head" "$reports/report.json" "$reports/outside-base" "$reports/outside"
+node "$root/tests/coverage-structural.cjs" report-outside "$reports/head" "$reports/outside-report.json"
+node "$root/tests/coverage-structural.cjs" report-all "$reports/base" "$reports/head" "$reports/report.json"
 exit "$builder_status"

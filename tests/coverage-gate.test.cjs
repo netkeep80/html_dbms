@@ -24,8 +24,10 @@ let caseId=0;
 function run(base,head,oldCases,newCases,options={}){
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'coverage-maps-'));
  try{
-  maps(path.join(d,'base'),base,oldCases);maps(path.join(d,'head'),head,newCases,options);
-  const output=path.join(d,'report.json'),args=[options.tool||tool,'report',path.join(d,'base'),path.join(d,'head'),output];
+  const measured=options.full?[...files,'src/json-editor.js',...outsideFiles]:undefined;
+  maps(path.join(d,'base'),base,oldCases,measured?{measured}:{});
+  maps(path.join(d,'head'),head,newCases,{...options,...(measured?{measured}:{} )});
+  const output=path.join(d,'report.json'),args=[options.tool||tool,options.full?'report-all':'report',path.join(d,'base'),path.join(d,'head'),output];
   if(options.outside){
    maps(path.join(d,'outside-base'),base,oldCases,{measured:outsideFiles});
    maps(path.join(d,'outside'),head,newCases,{measured:outsideFiles,missingSample:options.missingOutside});
@@ -33,7 +35,7 @@ function run(base,head,oldCases,newCases,options={}){
   }
   const r=cp.spawnSync(process.execPath,args,{cwd:root,encoding:'utf8'});
   assert.equal(r.status,options.pass?0:1,'case '+(++caseId)+'\n'+r.stdout+'\n'+r.stderr);
-  if(options.wrongHash||options.missingEditorMap){assert.match(r.stderr,/AssertionError/);return;}
+  if(options.wrongHash||options.missingEditorMap||options.inventoryFailure){assert.match(r.stderr,/AssertionError/);return;}
   const report=JSON.parse(fs.readFileSync(output,'utf8'));assert.equal(report.pass,!!options.pass);return report;
  }finally{fs.rmSync(d,{recursive:true,force:true});}
 }
@@ -136,5 +138,13 @@ try{
  r=run(outsideBase,outsideHead,all,[[true,true]],{outside:true});assert.ok(r.modules[cash].uncoveredChanged.some(x=>x.kind==='branches'));
  r=run(outsideBase,outsideHead,all,all,{outside:true,missingOutside:cash});assert.ok(r.modules[cash].regressions.some(x=>x.reason==='production module not observed in coverage run'));
  console.log('R2-02k OUTSIDE CHANGED SOURCE GATE SELFTEST PASS');
+ // Full production gate may not quietly omit even unchanged builder or maps.
+ fs.writeFileSync(path.join(root,'src/json-editor.js'),source);
+ fs.writeFileSync(path.join(root,'build.py'),'print(1)\n');
+ const fullRef=commit('full fixture inventory');
+ r=run(fullRef,fullRef,all,all,{full:true});
+ assert.equal(r.pass,false);assert.ok(Object.values(r.modules).every(m=>!m.uncoveredChanged.length&&!m.regressions.length));
+ run(fullRef,fullRef,all,all,{full:true,missingEditorMap:true,inventoryFailure:true});
+ console.log('O1 FULL INVENTORY AND UNCHANGED BUILDER REFUSAL PASS');
  console.log('N49-A02 COVERAGE GATE SELFTEST PASS: unchanged branch loss, compensation, implicit else, shifted coordinates, missing samples, source hash, new module');
 }finally{fs.rmSync(root,{recursive:true,force:true});}
