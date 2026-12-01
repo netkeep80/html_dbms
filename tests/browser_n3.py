@@ -6,6 +6,67 @@ from browser_network import block_service_workers
 from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,save_current
 import json
 ROOT=Path(__file__).resolve().parents[1]
+def cash_default_arguments_witness(ctx,model):
+    # R2-02ah: test the exact private default-argument behavior in an opaque
+    # iframe. Every shipped caller supplies these arguments explicitly.
+    # Expose only function references in an ephemeral module; no body changes.
+    import re
+    source_path=ROOT/'examples/cash/cash-entry.js'
+    source=source_path.read_text('utf8')
+    main=r'\bexport\s+async\s+function\s+main\s*\(\s*db\s*,\s*mount\s*\)\s*\{'
+    inner=r'\bconst\s+inner\s*='
+    assert len(re.findall(main,source))==len(re.findall(inner,source))==1 and '__r2CashDefaults' not in source
+    probe=re.sub(main,lambda m:m[0]+"\n globalThis.__r2CashDefaults={row:dictionaryRowForm};\n",source)
+    probe=re.sub(inner,lambda m:"globalThis.__r2CashDefaults.ns=ns;\n "+m[0],probe)
+    fixture={k:v for k,v in model.items() if k!='entry'}
+    page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    try:
+        page.set_content('<iframe sandbox="allow-scripts" srcdoc="&lt;div id=&quot;app&quot;&gt;&lt;/div&gt;"></iframe>')
+        assert len(page.frames)==2;frame=page.frames[1]
+        expect(frame.locator('#app')).to_have_count(1)
+        assert frame.evaluate("()=>{try{parent.document;return false}catch(e){return e.name==='SecurityError'}}")
+        frame.evaluate("""async ({source,model})=>{
+          const original=JSON.stringify(model),writes=[],rejections=[];
+          addEventListener('unhandledrejection',e=>rejections.push(String(e.reason)));
+          const db=Object.freeze({read:async p=>{
+            if(!p)return structuredClone(model);
+            const key=p.slice(1).replace(/~1/g,'/').replace(/~0/g,'~');
+            if(!Object.hasOwn(model,key))throw Error('missing fixture path');
+            return structuredClone(model[key]);
+          },patch:async p=>{writes.push(p);throw Error('unexpected write');}});
+          Object.defineProperty(globalThis,'__r2CashFixture',{value:{doc:model.agencies,writes,rejections,unchanged:()=>JSON.stringify(model)===original}});
+          const url=URL.createObjectURL(new Blob([source],{type:'application/javascript'}));
+          try{const mod=await import(url);await mod.main(db,document.querySelector('#app'));}finally{URL.revokeObjectURL(url);}
+        }""",{'source':probe,'model':fixture})
+        frame.get_by_role('button',name='Операции(Госструктуры)',exact=True).click()
+        expect(frame.locator('.report h2')).to_have_text('Операции(Госструктуры) · Организация_C001')
+        svg=frame.evaluate("""()=>{
+          const svg=document.querySelector('.histogram svg'),before=svg.outerHTML,count=svg.childNodes.length;
+          const node=__r2CashDefaults.ns('g');
+          const result={namespace:node.namespaceURI,tag:node.localName,attrs:node.attributes.length,children:node.childNodes.length,
+            appended:svg.lastChild===node&&svg.childNodes.length===count+1};node.remove();
+          return {...result,restored:svg.outerHTML===before};
+        }""")
+        assert svg=={'namespace':'http://www.w3.org/2000/svg','tag':'g','attrs':0,'children':0,'appended':True,'restored':True}
+        frame.get_by_role('button',name='Справочники',exact=True).click()
+        frame.locator('.dict-nav').get_by_role('button',name='Госструктуры',exact=True).click()
+        expect(frame.locator('#cash-content .ledger')).to_have_count(1)
+        form=frame.evaluate("""()=>{
+          const a=document.createElement('div'),b=document.createElement('div'),d=__r2CashFixture.doc;
+          __r2CashDefaults.row(a,d);__r2CashDefaults.row(b,d,null);
+          return {same:a.innerHTML===b.innerHTML,heading:a.querySelector('h2').textContent,
+            name:a.querySelector('[name=name]').value,required:a.querySelector('[name=name]').required,
+            extra:a.querySelector('[name=extra]').value,buttons:Array.from(a.querySelectorAll('button'),x=>x.textContent),
+            errors:a.querySelector('.form-error').textContent,association:a.querySelector('[name=documentAlias]')!==null,
+            detached:!a.isConnected&&!b.isConnected};
+        }""")
+        assert form=={'same':True,'heading':'Новая запись справочника','name':'','required':True,'extra':'[]',
+                      'buttons':['Добавить запись','Отмена'],'errors':'','association':False,'detached':True}
+        assert frame.evaluate('()=>__r2CashFixture.unchanged()&&__r2CashFixture.writes.length===0&&__r2CashFixture.rejections.length===0')
+        assert source_path.read_text('utf8')==source and not errors,errors
+        print('R2-02ah CASH PRIVATE DEFAULT ARGUMENTS / EXACT SVG AND FORM / ZERO WRITES PASS',flush=True)
+    finally:page.close()
+
 def cash_report_witness(frame):
     # Independent integer oracle over raw public synthetic fixture, not calculateReport.
     import subprocess
@@ -1876,6 +1937,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         download('#save',empty_after)
         assert physical(empty_after,kind)==before_store
         print('R2-02ab CASH MISSING CATALOG / EMPTY SELECTOR / ZERO REPORT / EXACT STORE PASS',kind,flush=True)
+        cash_default_arguments_witness(ctx,model)
         assert not errors,errors
         print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
     assert not network,network
