@@ -525,6 +525,64 @@ def handshake_witness(ctx,kind):
             page.evaluate("()=>{if(window.__r2Handshake)window.__r2Handshake.cleanup();}")
             page.close()
 
+def iframe_load_witness(ctx,kind):
+    # Observe the real first native load of each iframe. Then deliberately
+    # dispatch a late load on the detached old element and a second load on
+    # the current element. These last events are defensive boundary witnesses,
+    # not a claim that a real navigation beats the bootstrap pagehide revoke.
+    page=ctx.new_page();errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:d.accept())
+    try:
+        page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        entry={'type':'application/javascript','source':"export async function main(api,mount){const b=document.createElement('button');b.textContent='Read';b.onclick=async()=>{mount.querySelector('p').textContent=JSON.stringify([await api.getHead(),await api.read('/a')]);};mount.appendChild(b);mount.appendChild(document.createElement('p'));b.click();}"}
+        root={'entry':entry,'a':29}
+        create_database(page,json.dumps(root));close_editor(page)
+        h=page.locator('#current-root').text_content()
+        page.evaluate("""()=>{
+          const s=window.__r2Loads={frames:[]};
+          const capture=e=>{if(e.isTrusted&&e.target.localName==='iframe')s.frames.push(e.target);};
+          window.addEventListener('load',capture,true);
+          s.cleanup=()=>window.removeEventListener('load',capture,true);
+        }""")
+        expected=json.dumps([h,29],separators=(',',':'))
+        def launch(count):
+            page.locator('#launch-entry').click()
+            page.wait_for_function('n=>__r2Loads.frames.length===n',arg=count)
+            for _ in range(200):
+                children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+                if len(children)==1:break
+                page.wait_for_timeout(50)
+            assert len(children)==1
+            expect(children[0].locator('#app p')).to_have_text(expected)
+            return children[0]
+        launch(1)
+        page.locator('#open-head').click()
+        expect(page.locator('#status')).to_have_text('БД проверена и открыта.')
+        expect(page.locator('#entry-area iframe')).to_have_count(0)
+        child=launch(2)
+        assert page.evaluate("""()=>{
+          const [old,current]=__r2Loads.frames;
+          return old!==current&&!old.isConnected&&current.isConnected;
+        }""")
+        page.evaluate("()=>__r2Loads.frames[0].dispatchEvent(new Event('load'))")
+        expect(page.locator('#entry-area iframe')).to_have_count(1)
+        child.locator('#app p').evaluate("e=>e.textContent=''")
+        child.get_by_role('button',name='Read',exact=True).click()
+        expect(child.locator('#app p')).to_have_text(expected)
+        assert page.locator('#current-root').text_content()==h
+        page.evaluate("()=>__r2Loads.frames[1].dispatchEvent(new Event('load'))")
+        expect(page.locator('#entry-area iframe')).to_have_count(0)
+        expect(page.locator('#launch-entry')).to_be_visible()
+        assert page.locator('#current-root').text_content()==h
+        assert read_value(page)==root
+        assert not errors,errors
+        print('R2-02ac NATIVE FIRST LOAD / SYNTHETIC LATE LOAD / CURRENT REVOKE PASS',kind,flush=True)
+    finally:
+        if not page.is_closed():
+            page.evaluate("()=>{if(window.__r2Loads)window.__r2Loads.cleanup();}")
+            page.close()
+
 def raw_rpc_witness(ctx,kind):
     # Test-only capture of the actual bootstrap's native channel. The production
     # shell/bootstrap stay unchanged; the raw peer bypasses the public API limit.
@@ -867,6 +925,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         shell_recovery_witness(ctx,kind,tmp)
         raw_rpc_witness(ctx,kind)
         handshake_witness(ctx,kind)
+        iframe_load_witness(ctx,kind)
         if kind=='xml':xml_processing_instruction_witness(ctx,tmp)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
@@ -1560,6 +1619,58 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert len(children)==1
         expect(children[0].locator('.ledger tbody tr')).to_have_count(len(original))
         print('R2-02t CASH NULL NOTE / DANGLING REFERENCE REFUSAL / HISTORICAL REOPEN PASS',kind,flush=True)
+        # R2-02ab: an empty ledger has no dangling row references. Exercise
+        # the cash UI with a null catalog and a genuinely empty selector.
+        # Build a separate real genesis; do not overwrite the already
+        # occupied successor of the historical head reopened above.
+        model=read_value(page)
+        participants=model['participants']
+        assert participants['order'] and model['funds'] is not None
+        empty_participants={**participants,'order':[],'entries':{}}
+        model['transactions']['rows']=[]
+        model['funds']=None
+        model['participants']=empty_participants
+        empty_fixture=page.evaluate("""async S=>{const db=HTML_DBMS,s=db.newStore(),r=await db.genesis(s,S,{publish:true});db.commit(s,r.stage);return db.snapshot(s)}""",model)
+        page.goto(fixture_file(empty_fixture,'cash-empty-catalog').as_uri())
+        empty_head=empty_fixture['head']
+        expect(page.locator('#current-root')).to_have_text(empty_head)
+        assert len(empty_fixture['records'])==1 and empty_head!=good_head
+        assert read_value(page,'/transactions/rows')==[]
+        assert read_value(page,'/funds') is None
+        assert read_value(page,'/participants')==empty_participants
+        types=read_value(page,'/transactionTypes')
+        empty_before=Path(tmp)/f'cash-missing-catalog-before-{kind}.{kind}'
+        download('#save',empty_before)
+        before_store=physical(empty_before,kind)
+        page.locator('#launch-entry').click()
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1
+        empty_frame=children[0]
+        expect(empty_frame.locator('#cash-count')).to_contain_text('0 операций')
+        expect(empty_frame.locator('.ledger tbody tr')).to_have_count(0)
+        empty_frame.get_by_role('button',name='Справочники',exact=True).click()
+        expect(empty_frame.locator('#cash-content .error')).to_have_text('Справочник не найден')
+        expect(empty_frame.locator('#cash-content .ledger')).to_have_count(0)
+        empty_frame.locator('.dict-nav').get_by_role('button',name='Участники',exact=True).click()
+        expect(empty_frame.locator('#cash-content h2')).to_have_text((empty_participants.get('sourceSheet') or 'participants')+' · 0 записей')
+        expect(empty_frame.locator('.ledger tbody tr')).to_have_count(0)
+        empty_frame.get_by_role('button',name='Операции(Участник)',exact=True).click()
+        selector=empty_frame.locator('#cash-content .controls select').first
+        assert selector.evaluate('s=>({length:s.options.length,value:s.value,index:s.selectedIndex})')=={'length':0,'value':'','index':-1}
+        expect(empty_frame.locator('.report h2')).to_have_text('Операции(Участник) · ⚠ null')
+        zero='0,00 ₽'
+        expected_rows=[['ИТОГО',zero,zero,zero]]+[[types['entries'][i]['name'],zero,zero,zero] for i in types['order']]
+        assert empty_frame.locator('.report tbody tr').evaluate_all('(rs)=>rs.map(r=>Array.from(r.cells,c=>c.textContent))')==expected_rows
+        assert page.locator('#current-root').text_content()==empty_head
+        assert page.locator('#tx-preview').count()==0
+        empty_after=Path(tmp)/f'cash-missing-catalog-after-{kind}.{kind}'
+        download('#save',empty_after)
+        assert physical(empty_after,kind)==before_store
+        print('R2-02ab CASH MISSING CATALOG / EMPTY SELECTOR / ZERO REPORT / EXACT STORE PASS',kind,flush=True)
         assert not errors,errors
         print('N3.1 NATIVE RPC/NAVIGATION/FRAGMENT/PRIVATE/CASH PASS',kind,browser.version,flush=True);page.close()
     assert not network,network

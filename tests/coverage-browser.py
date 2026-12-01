@@ -68,6 +68,12 @@ def adapt(test,source,pull):
             at("        print('R2-02y CASH NUMBER FALLBACK / DISABLED EVENT / EXACT ONE COMMIT PASS',kind,flush=True)",'cash-sequence','sequence_frame',2,required=cash)
             at("        assert page.locator('#head').evaluate('e=>e.value')==good_head",'cash-null','good',2,True,cash)
             at('        assert physical(saved_after,kind)==before_store','cash-reference-error','children[0]',2,True,cash)
+        if "R2-02ab CASH MISSING CATALOG" in source:
+            at("        print('R2-02ab CASH MISSING CATALOG / EMPTY SELECTOR / ZERO REPORT / EXACT STORE PASS',kind,flush=True)",'cash-empty-catalog','empty_frame',2,required=cash)
+        if 'def iframe_load_witness(' in source:
+            replace("        launch(1)\n","        first_child=launch(1)\n        coverage_checkpoint('first-native-load',first_child)\n")
+            pull.expected['first-native-load']=2
+            at("        page.evaluate(\"()=>__r2Loads.frames[1].dispatchEvent(new Event('load'))\")",'current-native-load','child',2)
     elif test=='browser_preview49':
         at('        # Actual iframe navigation while preview is waiting, not merely during prepare.','preview-navigation','f',2)
         at("        assert value(page,'#value')['rpc']==1234 and 'forged' not in value(page,'#value')",'preview-rpc','f',2,True)
