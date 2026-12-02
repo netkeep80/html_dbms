@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),db=require('../src/core-node.cjs'),crypto=require('node:crypto'),cp=require('node:child_process'),fs=require('node:fs'),path=require('node:path');
 const MiB=1024*1024;
-const template={format:'html',templateBytes:150000,templateNodes:256};
+const template={templateBytes:150000,templateNodes:256};
 const code=c=>e=>e.code===c;
 async function create(api,S,publish=true){const s=api.newStore(),g=await api.genesis(s,S,{publish});api.commit(s,g.stage);return {s,h:g.head};}
 async function patch(api,s,h,P){const x=await api.preparePatch(s,h,P,{timestamp:'2026-11-29T00:00:00.000Z'});return api.commit(s,x.stage);}
@@ -99,7 +99,6 @@ async function guards(){
  await assert.rejects(db.verifyDatabase(s,h),code('STALE_TRANSACTION'));
  for(const f of [()=>db.snapshot(s),()=>db.adoptStore({}),()=>db.parseStore('{}'),()=>db.readState(s,h),()=>db.readText(s,h),()=>db.beginView(s,h),()=>db.beginDraft(s,h),()=>db.beginDiagnostic(s,{}),()=>db.entryLaunch(s,h),()=>db.publish(s,h),()=>db.unpublish(s),()=>db.writePhysical(s,'bad','bad'),()=>db.commit(s,{})])assert.throws(f,code('STALE_TRANSACTION'));
  assert.throws(()=>db.finishCompact(r.candidate,0),code('STALE_TRANSACTION'));
- assert.throws(()=>db.compactExport(r.candidate,{...template,format:'pdf'}),code('INVALID_RECORD'));
  assert.throws(()=>db.compactExport(r.candidate,{...template,templateBytes:-1}),code('RESOURCE_LIMIT'));
  assert.throws(()=>db.compactExport(r.candidate,{...template,templateNodes:-1}),code('RESOURCE_LIMIT'));
  assert.throws(()=>db.compactExport(r.candidate,{...template,templateBytes:64*MiB}),code('RESOURCE_LIMIT'));

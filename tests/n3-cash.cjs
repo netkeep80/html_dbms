@@ -61,7 +61,7 @@ function unseal(s,h){
    const r=await db.prepareCompact(source,selected,{publish:true});
    const prepareMs=performance.now()-start,counts=meter();
    assert.deepEqual(counts,{sha:4,encrypt:1,decrypt:1,headDecode:1,storeScan:0});
-   const x=db.compactExport(r.candidate,{format:'html',templateBytes:150000,templateNodes:256});
+   const x=db.compactExport(r.candidate,{templateBytes:150000,templateNodes:256});
    const done=db.measureOperations();db.finishCompact(r.candidate,x.expectedBytes);assert.deepEqual(done(),{sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0});
    db.cancelCompact(r.candidate);const target=db.adoptStore(x.data),openStart=performance.now(),v=await db.openDatabase(target,r.info.head),reopenMs=performance.now()-openStart;
    assert.equal(v.status,'complete');assert.equal(v.events,1);assert.deepEqual(db.readState(target,r.info.head),S);

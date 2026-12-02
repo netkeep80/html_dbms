@@ -1110,7 +1110,7 @@ def help_private_witness(ctx,kind,tmp,original_template_max):
     };""")
     insert(r'function createJsonEditor\s*\(db,\s*\$,\s*element,\s*host\)\s*\{\s*[\'\"]use strict[\'\"];', """globalThis.__r2HelpEditor=()=>[ctx,view,root,selected,history,draft,mode,source,generation,working,clipboard,branch,offset,events,query,matches,anchor,selectedEvent,textEdit,known,known.size,pageNodes,pageNodes.length,documentNodes,documentNodes.length,trail,trail.length];""",True)
     insert(r'^\s*init\(\)\.catch\(err\);', """globalThis.__r2HelpState=()=>{const c=globalThis.__r2HelpCore(store),g=globalThis.__r2HelpGate;return {...c,
-      refs:[...c.refs,...globalThis.__r2HelpEditor(),store,head,epoch,session,session?.port,frame,listener,busy,pendingRpc,pendingPreview,pendingPreview?.stage,pendingCompact,lastReport,exportTemplate,templateBytes,compactTemplateBytes,compactTemplateNodes,g?.calls,g?.lastBlob,location.hash,$('head').value],session:!!session};};
+      refs:[...c.refs,...globalThis.__r2HelpEditor(),store,head,epoch,session,session?.port,frame,listener,busy,pendingRpc,pendingPreview,pendingPreview?.stage,pendingCompact,lastReport,exportTemplate,templateBytes,compactTemplateNodes,g?.calls,g?.lastBlob,location.hash,$('head').value],session:!!session};};
     globalThis.__r2HelpAdmission=async T=>{
       const max=db.LIMITS.containerBytes,base=db.storeInfo(db.newStore()).bytes,result=[];
       for(const delta of [-1,0,1]){

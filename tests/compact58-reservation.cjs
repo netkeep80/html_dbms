@@ -24,7 +24,7 @@ async function run(s,h,full){
   assert.ok(trace.findIndex(x=>x.kind==='measure')>0);
   assert.ok(trace.findIndex(x=>x.kind==='strict')>trace.findIndex(x=>x.kind==='measure'));
   assert.ok(trace.findIndex(x=>x.kind==='seal')<trace.findIndex(x=>x.kind==='replay'));
-  const exportArgs={format:'html',templateBytes:150000,templateNodes:256};
+  const exportArgs={templateBytes:150000,templateNodes:256};
   if(full){assert.throws(()=>db.compactExport(r.candidate,{...exportArgs,templateBytes:8*MiB}),{code:'RESOURCE_LIMIT'});assert.ok(trace.at(-1).total>db.LIMITS.temporaryBytes);}
   const x=db.compactExport(r.candidate,exportArgs);
   const last=trace.at(-1);assert.equal(last.total,base+2*r.info.afterBytes+16+12*x.expectedBytes+4*exportArgs.templateBytes+32*exportArgs.templateNodes+db.EDITOR_LIMITS.uiBytes);

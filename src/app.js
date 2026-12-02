@@ -6,7 +6,7 @@ const db=HTML_DBMS,$=id=>document.getElementById(id);
 const HTML_NS='http://www.w3.org/1999/xhtml';
 const makeElement=tag=>document.createElement(tag);
 const SANDBOX_DOCUMENT='/* SANDBOX_DOCUMENT */';
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
@@ -228,7 +228,7 @@ async function compactCopy(){
   const publish=await choice;if(publish===null)return;check();
   priv.remove();pub.remove();appendText(box,'p','Подготовка и проверка копии…','compact-progress');
   const res=await db.prepareCompact(ctx.store,ctx.head,{publish,guard:check});candidate=res.candidate;check();
-  const data=db.compactExport(candidate,{format:'html',templateBytes:compactTemplateBytes,templateNodes:compactTemplateNodes});
+  const data=db.compactExport(candidate,{templateBytes,templateNodes:compactTemplateNodes});
   checkSize(data.expectedBytes);check();
   blob=new Blob([exportDocument(data.data)],{type:'text/html'});
   if(blob.size!==data.expectedBytes)throw Object.assign(Error('Размер компактной копии не совпадает'),{code:'COMPACTION_MISMATCH'});
@@ -240,7 +240,7 @@ async function compactCopy(){
   appendText(box,'p','События выбранной истории: '+i.events+' → 1; не перенесено: '+(i.events-1)+'; физических записей: '+i.count+' → 1; полей корня: '+i.documents,'compact-count');
   const delta=i.deltaBytes,sign=(delta>=0?'+':'')+delta;
   appendText(box,'p','Store: '+i.beforeBytes+' → '+i.afterBytes+' Б (Δ '+sign+' Б)','compact-store-size');
-  appendText(box,'p','Нормализованный экспорт текущего формата (не размер исходного файла): '+(compactTemplateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
+  appendText(box,'p','Нормализованный экспорт HTML (не размер исходного файла): '+(templateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
   appendText(box,'p','История не переносится в копию. Исходная БД и файл остаются неизменными. Старые anchors в копии не гарантируются. Размер может увеличиться; IDH может совпасть.');
   appendText(box,'p','Сохраните новый IDH отдельно. Непубликация не отзывает доступ: если IDH совпадает, прежние держатели IDH сохраняют доступ к копии.','compact-access');
   appendText(box,'p',i.head===i.sourceHead?'IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');
@@ -272,8 +272,7 @@ async function init(){
  $('help-panel').hidden=true;
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
- compactTemplateBytes=new Blob([exportDocument({})]).size-2;
- templateBytes=compactTemplateBytes;
+ templateBytes=new Blob([exportDocument({})]).size-2;
  compactTemplateNodes=1;const walker=document.createTreeWalker(exportTemplate,NodeFilter.SHOW_ALL);while(walker.nextNode())compactTemplateNodes++;
  checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
