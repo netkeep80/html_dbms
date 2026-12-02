@@ -1,4 +1,4 @@
-"""Source identity and autonomous dual build, Python stdlib only."""
+"""Source identity and autonomous HTML build, Python stdlib only."""
 from pathlib import Path
 import importlib.util
 from html.parser import HTMLParser
@@ -36,7 +36,6 @@ class Help(HTMLParser):
 expected_help=(root/'src/architecture.txt').read_bytes().decode('utf8')+'\nЛИЦЕНЗИЯ (оригинал):\n'+(root/'LICENSE').read_bytes().decode('utf8')
 help_html=Help();help_html.feed((root/'dist/html_dbms.html').read_text('utf8'));help_html.close()
 assert help_html.count==1 and help_html.hidden and help_html.text==expected_help and not help_html.inside
-assert x.find('.//*[@id="help-panel"]').get('hidden')=='hidden'
 for name in ('html',):
     raw=(root/f'dist/html_dbms.{name}').read_text('utf8')
     assert '16384' in raw and 'CompressionStream(' not in raw and 'DecompressionStream(' not in raw
