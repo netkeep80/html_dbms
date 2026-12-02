@@ -1221,7 +1221,16 @@ def help_private_witness(ctx,kind,tmp,original_template_max):
         from browser_editor_helpers import open_editor
         open_editor(page,'history');same('#ed-help','history');close_editor(page)
         open_editor(page,'debug');same('#ed-help');close_editor(page)
-        page.locator('#launch-entry').click();f=page.frame_locator('#entry-area iframe');expect(f.locator('#app')).to_have_text('ready')
+        page.locator('#launch-entry').click()
+        # Playwright frame_locator assumes uppercase HTML IFRAME tagName.
+        # Native XHTML requires resolving the actual child Frame as in N49.
+        page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
+        for _ in range(200):
+            children=[f for f in page.frames if f!=page.main_frame and not f.is_detached()]
+            if len(children)==1:break
+            page.wait_for_timeout(50)
+        assert len(children)==1,[(f.url,f.name) for f in page.frames]
+        f=children[0];expect(f.locator('#app')).to_have_text('ready')
         same('#help-toggle','session');f.locator('#app').click();expect(page.locator('#tx-preview')).to_be_visible()
         same('#tx-help','stage');page.locator('#tx-cancel').click();expect(f.locator('#app')).to_contain_text('Отменено')
         assert page.locator('#current-root').text_content()==h
