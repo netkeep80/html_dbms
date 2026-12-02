@@ -25,9 +25,8 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
+          path: subject
           persist-credentials: false
-      - name: Require separate toolchain path
-        run: test ! -e .repo-guard-toolchain && test ! -L .repo-guard-toolchain
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: netkeep80/repo-guard
@@ -44,13 +43,14 @@ jobs:
           npm ci --include=dev --ignore-scripts --no-audit --no-fund
           node -e "require('node:assert/strict').equal(require('acorn/package.json').version,'8.19.0')"
       - name: Generate advisory exact content review
+        working-directory: subject
         env:
           RG_BASE: ${{ github.event.pull_request.base.sha }}
           RG_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$RG_HEAD"
-          node .repo-guard-toolchain/dist/repo-guard.mjs --repo-root "$GITHUB_WORKSPACE" review-content --base "$RG_BASE" --head "$RG_HEAD" --format json --parser-root "$GITHUB_WORKSPACE/.repo-guard-toolchain" > "$RUNNER_TEMP/repo-guard-review-content.json"
+          node "$GITHUB_WORKSPACE/.repo-guard-toolchain/dist/repo-guard.mjs" --repo-root "$GITHUB_WORKSPACE/subject" review-content --base "$RG_BASE" --head "$RG_HEAD" --format json --parser-root "$GITHUB_WORKSPACE/.repo-guard-toolchain" > "$RUNNER_TEMP/repo-guard-review-content.json"
           node -e "JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8'))" "$RUNNER_TEMP/repo-guard-review-content.json"
       - name: Preserve advisory report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
