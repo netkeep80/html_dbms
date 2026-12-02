@@ -6,6 +6,97 @@ from browser_network import block_service_workers
 from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,save_current,help_roundtrip
 import json
 ROOT=Path(__file__).resolve().parents[1]
+
+# #48: deterministic inert-import corpus with expected decisions by construction.
+def import48_cases(packed):
+    import random
+    node='<script id="db-store" type="application/json">'+packed+'</script>'
+    cases=[('valid',True,node),
+           ('entity-id',True,node.replace('id="db-store"','id="db&#45;store"')),
+           ('nested',True,'<template><template>'+node+'</template></template>'),
+           ('absent',False,'<div>Учебный😀</div>'),
+           ('duplicate',False,node+node),
+           ('nested-duplicate',False,node+'<template><template>'+node+'</template></template>'),
+           ('wrong-type',False,node.replace('application/json','text/javascript')),
+           ('src-attribute',False,node.replace('type="application/json"','type="application/json" src="https://n48.invalid/data"')),
+           ('foreign-store',False,'<svg>'+node+'</svg>'),
+           ('wrong-element',False,'<div id="db-store">'+packed+'</div>'),
+           ('malformed-json',False,node.replace(packed,'{"format":')),
+           ('duplicate-json-key',False,node.replace(packed,packed[:-1]+',"head":null}')),
+           ('invalid-b64',False,node.replace(packed,'{"format":"HTML_DBMS/5","head":"'+('+'*64)+'","records":{}}'))]
+    rng=random.Random(486248)
+    result=[]
+    for variant in range(3):
+        shuffled=cases[:];rng.shuffle(shuffled)
+        for name,accepted,body in shuffled:
+            if variant==0:
+                prefix='<!doctype html><html><body>';suffix='</body></html>'
+            elif variant==1:
+                prefix=' \n<HTML><body><section>';suffix='</section></body></HTML>'
+            else:
+                prefix='<!DOCTYPE HTML><html><body><div>Учебный😀 &amp; &#60;</div>';suffix='</body></html>'
+            noise='<script>globalThis.__n48Executed=true;new WebSocket("wss://n48.invalid/import");</script><img src="https://n48.invalid/import">'
+            raw=prefix+body+(noise if rng.randrange(2) else '')+suffix
+            result.append((name,variant,accepted,raw,'<!doctype html><html><body>'+body+'</body></html>'))
+    return result
+
+def import48_upload(page,raw):
+    return page.locator('#input-html').evaluate('''async(e,raw)=>{
+        const dt=new DataTransfer();dt.items.add(new File([raw],'n48.html'));
+        e.files=dt.files;await e.onchange();const status=document.getElementById('status');
+        return {ok:!status.classList.contains('error') && status.textContent.includes('БД проверена'),
+                error:status.classList.contains('error'),status:status.textContent,files:e.files.length,
+                executed:globalThis.__n48Executed===true};
+    }''',raw)
+
+def import48_assert(page,raw,accepted,head):
+    result=import48_upload(page,raw)
+    assert result['ok']==accepted and result['error']==(not accepted),result
+    assert result['files']==0 and not result['executed'],result
+    expect(page.locator('#current-root')).to_have_text(head)
+    assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+
+def import48_run(page,ctx,tmp,full,physical,download,packed,network):
+    cases=import48_cases(packed)
+    before=len(network)
+    for name,variant,accepted,raw,minimal in cases:
+        try:
+            import48_assert(page,raw,accepted,full['head'])
+            target=Path(tmp)/'n48-roundtrip.html';download('#save',target)
+            assert physical(target,'html')==full,(486248,name,variant)
+            target.unlink()
+            assert len(network)==before,(486248,name,variant,'network')
+        except AssertionError as original:
+            # Remove generated wrappers/noise; retain the semantic mutation.
+            restore='<!doctype html><html><body><script id="db-store" type="application/json">'+packed+'</script></body></html>'
+            import48_upload(page,restore)
+            try:import48_assert(page,minimal,accepted,full['head'])
+            except AssertionError as reduced:raise AssertionError(('N48',486248,name,variant,'reduced',minimal)) from reduced
+            raise AssertionError(('N48',486248,name,variant,'full',raw)) from original
+    print('N48 IMPORT FUZZ PASS',json.dumps({'seed':486248,'cases':len(cases),'accepted':sum(x[2] for x in cases),'rejected':sum(not x[2] for x in cases)}),flush=True)
+    # Mutated test copy is excluded from structural coverage observations.
+    import os
+    if os.environ.get('HDBMS_COVERAGE_BROWSER'):return
+    source=(ROOT/'dist'/'html_dbms.html').read_text('utf8')
+    seam="||nodes[0].hasAttribute('src')"
+    assert source.count(seam)==1
+    target=Path(tmp)/'n48-import-mutant.html';target.write_text(source.replace(seam,''),encoding='utf8')
+    mutant=ctx.new_page();errors=[];mutant.on('pageerror',lambda e:errors.append(str(e)))
+    try:
+        mutant.goto(target.as_uri());mutant.wait_for_function('!!globalThis.HTML_DBMS && isSecureContext && !!crypto.subtle')
+        normal=next(x[4] for x in cases if x[0]=='valid')
+        bad=next(x[4] for x in cases if x[0]=='src-attribute')
+        import48_assert(mutant,normal,True,full['head'])
+        import48_assert(page,bad,False,full['head'])
+        result=import48_upload(mutant,bad)
+        assert result['ok'] and not result['error'] and result['files']==0 and not result['executed'],result
+        assert read_value(mutant,'/secret')=='N3_PRIVATE_SENTINEL_728193'
+        expect(mutant.locator('#current-root')).to_have_text(full['head'])
+        assert not errors,errors
+        assert len(network)==before,network[before:]
+        print('N48 IMPORT MUTANT KILLED src-attribute (real accepted otherwise rejected case)',flush=True)
+    finally:mutant.close()
+
 def cash_default_arguments_witness(ctx,model):
     # R2-02ah: test the exact private default-argument behavior in an opaque
     # iframe. Every shipped caller supplies these arguments explicitly.
@@ -1241,6 +1332,9 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) and r.url!=probe_url else None)
     ctx.route('http**/*',lambda r:r.abort())
     block_service_workers(ctx,network)
+    def block_websocket(ws):
+        network.append(ws.url);ws.close()
+    ctx.route_web_socket('**/*',block_websocket)
     focus_failures=[];selector_failures=[]
     sandbox_protocol_witness(ctx,tmp)
     for kind in ('html',):
@@ -1487,6 +1581,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             download('#save',stable)
             assert physical(stable,kind)==full
         print('R2-02q EMPTY FILELIST, FOREIGN SVG TEMPLATE, 10000/10001 TEMPLATE BOUNDARY AND STORE EQUIVALENCE PASS',kind,flush=True)
+        import48_run(page,ctx,tmp,full,physical,download,packed,network)
         # ANCHOR_MISSING is a thrown precondition, not a detached report status.
         # Successful verification replaces the report text node; refusal leaves it intact.
         def verify_action(button):
