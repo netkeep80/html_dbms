@@ -92,6 +92,13 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         cdp.send('Profiler.startPreciseCoverage',{'callCount':True,'detailed':True})
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
         page.wait_for_function('!!globalThis.HTML_DBMS')
+        expected_sources={}
+        for script_id in ('core-source','app-source'):
+            matches=re.findall(r'<script id="'+script_id+r'">([\s\S]*?)</script>',raw)
+            assert len(matches)==1,script_id
+            assert page.locator('#'+script_id).text_content()==matches[0]
+            expected_sources[script_id]=matches[0]
+        sandbox_sources=set()
         initial={'a':[1,2,3],'x':{'~':5,'a/b':4,'':None},'entry':None}
         create_database(page,json.dumps(initial))
         page.wait_for_function("document.getElementById('current-root').textContent.length===64")
@@ -211,6 +218,7 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         h3=confirm_preview(page);wait_head(page,h3)
         page.locator('#launch-entry').click()
         f=child_frame(page);expect(f.locator('#app')).to_have_text('ready')
+        sandbox_sources.update(f.locator('script').all_text_contents())
         f.locator('#app').click();expect(page.locator('#tx-preview')).to_be_visible()
         stage_field(page,'#tx-new-0',1234)
         # Actual iframe navigation while preview is waiting, not merely during prepare.
@@ -266,13 +274,13 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         for script in raw:
             try:source=cdp.send('Debugger.getScriptSource',{'scriptId':script['scriptId']}).get('scriptSource','')
             except Exception:continue
-            if 'Доверенная системная оболочка /5' in source or 'Единая темпоральная JSON-БД' in source or 'Bootstrap изолированного документа' in source:
+            if source and (source in expected_sources.values() or source in sandbox_sources):
                 out.append({'url':script['url'],'sha256':hashlib.sha256(source.encode()).hexdigest(),'source':source,'functions':script['functions']})
         dest=os.environ.get('HDBMS_NATIVE_COVERAGE')
         if dest:
             Path(dest).mkdir(parents=True,exist_ok=True)
             (Path(dest)/('native49-'+kind+'.json')).write_text(json.dumps(out,ensure_ascii=False),encoding='utf8')
-        assert out and any('Доверенная системная оболочка /5' in s['source'] for s in out)
+        assert all(any(row['source']==expected for row in out) for expected in expected_sources.values()),'Exact executed core/app source not observed'
         cdp.send('Profiler.stopPreciseCoverage');cdp.detach()
         assert not errors,errors
         print('N49 NATIVE EXACT PREVIEW PASS',kind,browser.version,'scripts',len(out),flush=True)
