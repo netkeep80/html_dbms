@@ -81,16 +81,16 @@ details#recovery-section summary{cursor:pointer}
  <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url">
  <button id="open-head">Открыть</button><button id="save">Сохранить</button><button id="compact" title="Компактифицировать и сохранить копию">Компактификация</button>
  <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button><button id="help-toggle">Помощь</button>
- <input id="input-html" type="file" accept=".html,.xml,text/html,application/xml" hidden>
+ <input id="input-html" type="file" accept=".html,text/html" hidden>
 </header>
 <main class="app-main">
  <div id="status" class="notice" role="status"></div>
  <section id="info-panel" class="pane" hidden><h2>Контейнер /5</h2><p id="store-summary"></p><p id="current-root"></p>
- <div class="row"><button id="import">Загрузить HTML/XML</button><button id="copy-head">Копировать IDH</button><button id="copy-link">Копировать ссылку</button><button id="publish-site">Экспорт index.html без публикации</button><button id="publish">Публиковать</button><button id="hide-head">Снять публикацию</button></div>
+ <div class="row"><button id="import">Загрузить HTML</button><button id="copy-head">Копировать IDH</button><button id="copy-link">Копировать ссылку</button><button id="publish-site">Экспорт index.html без публикации</button><button id="publish">Публиковать</button><button id="hide-head">Снять публикацию</button></div>
  <p>IDH доступа открывает всю БД и предыдущую историю. Скрытие публикации не является отзывом доступа.</p></section>
  <section id="validation-panel" class="pane" hidden><h2>Проверка истории</h2>
  <button id="verify">Проверить IDH</button><div class="row"><input id="anchor" placeholder="Исторический IDH"><button id="verify-anchor">Проверить anchor</button></div>
- <div class="row"><input id="external" type="file" accept=".html,.xml"><button id="verify-file">Проверить другой контейнер</button></div>
+ <div class="row"><input id="external" type="file" accept=".html,text/html"><button id="verify-file">Проверить другой контейнер</button></div>
  <pre id="validation-report" class="diagnostic"></pre>
  <div class="row"><input id="recovery-head" placeholder="Независимый recovery IDH"><button id="recover" class="danger">Восстановить доказанную границу</button></div></section>
  <section id="entry-area" class="entry-area"></section>

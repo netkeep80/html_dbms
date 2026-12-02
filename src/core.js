@@ -1006,7 +1006,7 @@ async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
 function compactInfo(candidate){return compactCurrent(candidate).info;}
 function compactExport(candidate,{format,templateBytes,templateNodes}){
  const t=compactCurrent(candidate);ensure(t.phase==='verified','STALE_TRANSACTION','Compact export already taken');
- ensure(format==='html'||format==='xml','INVALID_RECORD','Compact format');
+ ensure(format==='html','INVALID_RECORD','Compact format');
  resource(Number.isSafeInteger(templateBytes)&&templateBytes>=0&&Number.isSafeInteger(templateNodes)&&templateNodes>=0,'Compact template size');
  const expectedBytes=templateBytes+t.info.afterBytes;
  resource(expectedBytes<=LIMITS.containerBytes,'Compact container size');

@@ -8,8 +8,6 @@ relations:
     target: {kind: artifact, path: 'src/core.js'}
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'dist/html_dbms.html'}
-  - predicates: [implemented_by]
-    target: {kind: artifact, path: 'dist/html_dbms.xml'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/n3.test.cjs'}
   - predicates: [verified_by]

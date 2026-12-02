@@ -1,3 +1,5 @@
+> Исторический отчёт исходной приёмки. Не является результатом новой HTML-only приёмки от 2026-12-02; оригинал сохранён в Git.
+
 # #58/C1 — реализация кандидата (не независимый ACCEPT)
 
 BASE `09923db4cdf7f10daae62c3ff2918517cea93fc0`; normative C0 `04aa5a303aae29552aa4070308a01323eadb5f1d`; A01/A02 `c1667cfed142e95eac1742a304326718b3ff6838`. Draft PR #69. HDBMS-36–41 lifecycle false. Окончательные измерения, exact HEAD/TREE, CI archive IDs и SHA-256 фиксируются в отчёте PR и ANet, не в самореферентном коммите.
@@ -24,7 +26,7 @@ BASE `09923db4cdf7f10daae62c3ff2918517cea93fc0`; normative C0 `04aa5a303aae29552
 | detached: authenticated / reverse pass | extra=base+Rt, retained source/target и существующие ciphertext/M/reverse reservations; guard каждого await |
 | detached: forward pass / strictBytes / eventApply | перед decompress/parse добавлен 2*U+32*RECORD.nodes в temporary и local retained, обычные work/record/state caps |
 | prepareCompact: jsonEqual | base+Rt+replayed proof + 32*(n+n')+16*MAX_DEPTH; work <= patchWork; после возврата нет ссылок на T/replay proof в candidate |
-| compactExport / exportDocument / Blob | единая 12*Ft+4*Tfmt+32*nt+UI над base+Rt до JSON.stringify, cloneNode, HTML/XML serialization, XML parse and Blob; actual Blob.size=Ft |
+| compactExport / exportDocument / Blob | единая 12*Ft+4*Tfmt+32*nt+UI над base+Rt до JSON.stringify, cloneNode, HTML serialization and Blob; actual Blob.size=Ft |
 | dialog / dispatch / revoke | сохраняется тот же immutable Blob и physical envelope под одним lease; no competing operations, no crypto/serialization on confirm; release в finally после revoke, stale guard before dispatch |
 
 Внешний observer compact58-reservation.cjs фиксирует реально вызванные temporary, measure, strict, seal, replay; production telemetry отсутствует. Свидетель отрицательного aggregate admission использует реальные source/candidate bytes, а template bounds синтетического core-test не являются измерением DOM. Native тесты проверяют exact same-format actual Blob.
@@ -36,7 +38,7 @@ BASE `09923db4cdf7f10daae62c3ff2918517cea93fc0`; normative C0 `04aa5a303aae29552
 | HDBMS-36 | core prepareCompact; compact58.test.cjs + compact58-oracle.py (independent crypto, Python strict equality/replay, dictionary and genesis bytes), property sequences, source typed root, mutation witnesses |
 | HDBMS-37 | core source-bound snapshot; compact58.test.cjs historical/occupied/multiple slots/source unchanged, browser_compact58.py source file/save comparison |
 | HDBMS-38 | core lease/phase and app guard/finally; compact58.test.cjs guard cutoffs/stale/competing/fault, compact58-reservation.cjs real calls; browser_compact58.py cancellation/late callback |
-| HDBMS-39 | app preview and Blob dispatch; browser_compact58.py native exact HTML/XML file/HTTPS, positive/negative/zero deltas, exact identity, fault injection; separate rebuild-Blob mutant |
+| HDBMS-39 | app preview and Blob dispatch; browser_compact58.py native exact HTML file/HTTPS, positive/negative/zero deltas, exact identity, fault injection; separate rebuild-Blob mutant |
 | HDBMS-40 | app explicit private/public and editor/entry consent; browser_compact58.py private reopen, no RPC compaction, no auto-run, offline, source unchanged; published→private warning and same genesis |
 | HDBMS-41 | core reservations; compact58.test.cjs actual near-limit fixtures/full source, compact58-reservation.cjs independent observation of actual reserve calls, n3-cash.cjs 720/7200 samples, editor60-resources.cjs 20k events |
 | C1-A01/A02 | compact58.test.cjs + browser_compact58.py exact genesis slot/ciphertext/IDH, head=null separate from access revocation |
@@ -45,7 +47,7 @@ Structural coverage: original HDBMS-22 gate, unchanged thresholds, exact BASE/HE
 
 # #58/C1 — SC2 targeted witnesses (executor, no ACCEPT)
 Production code unchanged relative to accepted SC1. See independent acceptance matrix and SC1 reports. SC2 additions:
-- SC2-A01: tests/browser_compact58.py, sc2_native, native HTML/XML. Actual input/hash changes after candidate, stale callbacks, native XMLSerializer exception, retry, repeated confirmation, same Blob, exact physical-store stringify, export template clone and XML serialization counts, URL/create/revoke/dispatch counts, source bytes and unpublished head unchanged.
+- SC2-A01: tests/browser_compact58.py, sc2_native, native HTML. Actual input/hash changes after candidate, stale callbacks, serializer exception, retry, repeated confirmation, same Blob, exact physical-store stringify, export template clone and serialization counts, URL/create/revoke/dispatch counts, source bytes and unpublished head unchanged.
 - SC2-A02: tests/compact58.test.cjs resources: hash entire canonical source before/after aggregate denial, same proof/rev, real retry. tests/editor60-resources.cjs long: reuse 20,000-event fixture, independently seal a standard successor outside local writer admission, real verifier limited on 20,001 authenticated physical events, no candidate and explicit recovery denied; retry same source at admitted historical anchor, preserve whole-source SHA-256.
 - SC2-A03: tests/browser_compact58.py sc2_rpc: external MessageChannel observer installed before actual opaque-origin sandbox bootstrap, actual disallowed method on genuine transferred channel, parent DOM/API SecurityError, old genuine MessageEvent held at receiver boundary then delivered to original handler after session revoke and after relaunch; source bytes/head unchanged and zero compact download without final consent. The held callback is a test scheduling witness, not a claim that a closed browser port can still deliver messages.
 

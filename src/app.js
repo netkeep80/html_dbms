@@ -3,8 +3,8 @@
 'use strict';
 /* JSON_EDITOR */
 const db=HTML_DBMS,$=id=>document.getElementById(id);
-const XHTML_NS='http://www.w3.org/1999/xhtml',XML_CONTAINER=/\b(?:xml|xhtml\+xml)\b/i.test(document.contentType||'');
-const makeElement=tag=>XML_CONTAINER?document.createElementNS(XHTML_NS,tag):document.createElement(tag);
+const HTML_NS='http://www.w3.org/1999/xhtml';
+const makeElement=tag=>document.createElement(tag);
 const SANDBOX_DOCUMENT='/* SANDBOX_DOCUMENT */';
 let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
@@ -138,7 +138,7 @@ async function edit(ops,ctx){
  return {head,changed};
 }
 async function create(raw=''){
- if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML/XML.');
+ if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML.');
  const c=context(),value=db.parseJson(raw.trim()?raw:'{"entry":null}');
  if(!confirm('Создать новую БД из JSON object?'))return;
  const res=await db.genesis(store,value,{publish:true});let ok=false;try{guard(c);checkSize(templateBytes+res.storeBytes);head=db.commit(store,res.stage);ok=true;}finally{if(!ok)db.cancel(res.stage);}
@@ -181,51 +181,28 @@ function launch(entry){
 }
 async function containerText(file){checkSize(file.size);return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());}
 function readStoreFromDocument(raw){
- // XML declarations/entities/processing instructions могут иметь внешние эффекты.
- // Запрещаем их до парсинга, исключая буквальный текст внутри CDATA и комментариев.
- const xml=/^\s*(?:<\?xml\b|<html\b[^>]*\bxmlns\s*=)/i.test(raw);
- let scope;
- if(xml){
-  const markup=raw.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g,'');
-  if(/<!\s*(?:DOCTYPE|ENTITY)\b|<\?(?!xml\s)/i.test(markup))throw Error('Внешние XML декларации запрещены');
-  const parsed=new DOMParser().parseFromString(raw,'application/xml');
-  if(parsed.getElementsByTagName('parsererror').length||parsed.documentElement.localName!=='html'||parsed.documentElement.namespaceURI!==XHTML_NS)throw Error('Некорректный XML/XHTML контейнер');
-  scope=parsed;
- }else{
-  if(!/^\s*(?:<!doctype html\s*>|<html(?:\s|>))/i.test(raw))throw Error('Некорректный HTML контейнер');
-  // Template отдельного HTML-документа инертен: не активирует custom elements, скрипты,
-  // iframe и загрузку изображений. Это применимо и из XML-контейнера.
-  const inert=document.implementation.createHTMLDocument(''),template=inert.createElement('template');
-  template.innerHTML=raw;scope=template.content;
- }
+ if(!/^\s*(?:<!doctype html\s*>|<html(?:\s|>))/i.test(raw))throw Error('Некорректный HTML контейнер');
+ const inert=document.implementation.createHTMLDocument(''),template=inert.createElement('template');
+ template.innerHTML=raw;const scope=template.content;
  const nodes=[],pending=[scope];let templates=0;
  while(pending.length){const tree=pending.pop();for(const node of tree.querySelectorAll('[id="db-store"]')){nodes.push(node);if(nodes.length>1)throw Error('Не найден единственный валидный db-store');}for(const t of tree.querySelectorAll('template'))if(t.content){if(++templates>10000)throw Error('Слишком много вложенных template');pending.push(t.content);}}
- if(nodes.length!==1||nodes[0].localName!=='script'||nodes[0].namespaceURI!==XHTML_NS||nodes[0].getAttribute('type')!=='application/json'||nodes[0].hasAttribute('src')||nodes[0].children.length)throw Error('Не найден единственный валидный db-store');
+ if(nodes.length!==1||nodes[0].localName!=='script'||nodes[0].namespaceURI!==HTML_NS||nodes[0].getAttribute('type')!=='application/json'||nodes[0].hasAttribute('src')||nodes[0].children.length)throw Error('Не найден единственный валидный db-store');
  return db.parseStore(nodes[0].textContent);
 }
-// В HTML преобразуется чистый XHTML-шаблон, а не рабочий DOM.
-function htmlSerialize(node){if(node.nodeType===3||node.nodeType===4)return node.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');if(node.nodeType===8)return '<!--'+node.data+'-->';if(node.nodeType!==1)return '';const tag=node.localName;const attrs=Array.from(node.attributes).filter(a=>a.name!=='xmlns').map(a=>' '+a.name+'="'+a.value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'"').join('');const start='<'+tag+attrs+'>';if(/^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(tag))return start;const content=tag==='script'?node.textContent.replace(/<\/script/gi,'<\\/script'):tag==='style'?node.textContent:Array.from(node.childNodes).map(htmlSerialize).join('');return start+content+'</'+tag+'>';}
-function exportDocument(data,asXML=XML_CONTAINER){
+function exportDocument(data){
   const doc=exportTemplate.cloneNode(true);
   const storeNode=doc.querySelector('#db-store');
   // Сериализатор получает textContent физического хранилища в чистой копии;
   // iframe, вывод диагностики и расшифрованный DOM не попадают в файл.
   storeNode.textContent=JSON.stringify(data).replace(/</g,'\\u003c')
     .replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
-  if(asXML){
-    const xml='<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(doc);
-    // Повторный парсинг: некорректный XML не экспортируется.
-    const parsed=new DOMParser().parseFromString(xml,'application/xml');
-    if(parsed.getElementsByTagName('parsererror').length)throw Error('Экспорт XML некорректен');
-    return xml;
-  }
-  return '<!doctype html>\n'+(XML_CONTAINER?htmlSerialize(doc):doc.outerHTML);
+  return '<!doctype html>\n'+doc.outerHTML;
 }
 
 function save(site=false){
  if(editor.isOpen()&&!editor.close())return;
- checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site);checkSize(output.length);const blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
- const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
+ checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data);checkSize(output.length);const blob=new Blob([output],{type:'text/html'});checkSize(blob.size);
+ const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
 }
 
 function abortCompact(){if(pendingCompact)pendingCompact.abort();}
@@ -251,9 +228,9 @@ async function compactCopy(){
   const publish=await choice;if(publish===null)return;check();
   priv.remove();pub.remove();appendText(box,'p','Подготовка и проверка копии…','compact-progress');
   const res=await db.prepareCompact(ctx.store,ctx.head,{publish,guard:check});candidate=res.candidate;check();
-  const data=db.compactExport(candidate,{format:XML_CONTAINER?'xml':'html',templateBytes:compactTemplateBytes,templateNodes:compactTemplateNodes});
+  const data=db.compactExport(candidate,{format:'html',templateBytes:compactTemplateBytes,templateNodes:compactTemplateNodes});
   checkSize(data.expectedBytes);check();
-  blob=new Blob([exportDocument(data.data)],{type:XML_CONTAINER?'application/xml':'text/html'});
+  blob=new Blob([exportDocument(data.data)],{type:'text/html'});
   if(blob.size!==data.expectedBytes)throw Object.assign(Error('Размер компактной копии не совпадает'),{code:'COMPACTION_MISMATCH'});
   check();const i=db.compactInfo(candidate);
   $('compact-progress').remove();
@@ -272,7 +249,7 @@ async function compactCopy(){
   const accepted=new Promise(resolve=>{resolveConfirm=resolve;yes.onclick=()=>resolve(true);});no.focus();
   if(!await accepted)return;check();db.finishCompact(candidate,blob.size);
   delivering=true;
-  url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);
+  url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.html';document.body.appendChild(a);
   try{a.click();}catch(e){a.remove();throw e;}
   try{a.remove();box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);}catch(e){console.error('Compact download initiated',e);}
   await new Promise(resolve=>setTimeout(resolve,2000));
@@ -295,8 +272,8 @@ async function init(){
  $('help-panel').hidden=true;
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
- compactTemplateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;
- templateBytes=Math.max(compactTemplateBytes,new Blob([exportDocument({},false)]).size-2);
+ compactTemplateBytes=new Blob([exportDocument({})]).size-2;
+ templateBytes=compactTemplateBytes;
  compactTemplateNodes=1;const walker=document.createTreeWalker(exportTemplate,NodeFilter.SHOW_ALL);while(walker.nextNode())compactTemplateNodes++;
  checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
