@@ -13,6 +13,7 @@ SOURCE = ROOT / 'src'
 DIST = ROOT / 'dist'
 XHTML = 'http://www.w3.org/1999/xhtml'
 SCRIPTS = {'/* CORE_JS */': 'core.js', '/* APP_JS */': 'app.js'}
+HELP_MARKER = '<!-- ARCHITECTURE_TEXT -->'
 VOID = frozenset('area base br col embed hr img input link meta param source track wbr'.split())
 
 
@@ -54,11 +55,10 @@ def compile_sources():
     sandbox = replace_once(read('sandbox.html'), '/* SANDBOX_JS */', read('sandbox.js').rstrip('\n'))
     app = replace_once(read('app.js'), "'/* SANDBOX_DOCUMENT */'", literal(sandbox))
     app = replace_once(app, '/* JSON_EDITOR */', read('json-editor.js').rstrip('\n'))
-    architecture = read('architecture.txt') + '\nЛИЦЕНЗИЯ (оригинал):\n' + (ROOT / 'LICENSE').read_text(encoding='utf-8')
-    if '--' in architecture or architecture.endswith('-'):
-        raise ValueError('Invalid architectural XML comment')
-    template = replace_once(read('index.html'), '<!-- ARCHITECTURE_TEXT -->', '<!--\n' + architecture + '-->')
-    return {'template': template, 'app.js': app.strip(), 'core.js': core.strip()}
+    architecture = (SOURCE / 'architecture.txt').read_bytes().decode('utf-8') + '\nЛИЦЕНЗИЯ (оригинал):\n' + (ROOT / 'LICENSE').read_bytes().decode('utf-8')
+    if re.search(r'[\x00-\x08\x0b-\x1f\ud800-\udfff\ufffe\uffff]', architecture):
+        raise ValueError('Invalid help text XML character or CR')
+    return {'template': read('index.html'), 'app.js': app.strip(), 'core.js': core.strip(), 'help': escape(architecture, quote=False)}
 
 
 def sources(compiled):
@@ -155,10 +155,12 @@ def build():
         if xml.count(placeholder) != 1:
             raise ValueError('XML insertion marker must occur exactly once: ' + name)
         xml = xml.replace(placeholder, cdata(code))
-    ET.fromstring(xml)
     html = sources(compiled)
     if any(marker in html or marker in xml for marker in SCRIPTS):
         raise ValueError('Unexpanded source marker')
+    html = replace_once(html, HELP_MARKER, compiled['help'])
+    xml = replace_once(xml, HELP_MARKER, compiled['help'])
+    ET.fromstring(xml)
     DIST.mkdir(exist_ok=True)
     (DIST / 'html_dbms.html').write_text(html, encoding='utf-8')
     (DIST / 'html_dbms.xml').write_text(xml, encoding='utf-8')

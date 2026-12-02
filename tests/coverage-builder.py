@@ -58,10 +58,46 @@ def witnesses(root, b):
         fail(b.compile_sources,'Unsupported core module boundary')
     with change(browser, "import {NonexistentExport} from './core.js';\n"):
         fail(b.compile_sources,'Unsupported core module boundary')
-    with change(src/'architecture.txt','--'):
-        fail(b.compile_sources,'Invalid architectural XML comment')
-    with change(root/'LICENSE','end-'):
-        fail(b.compile_sources,'Invalid architectural XML comment')
+    if 'help' not in compiled:
+        # The unchanged R0 builder is measured with its original semantics.
+        with change(src/'architecture.txt','--'):
+            fail(b.compile_sources,'Invalid architectural XML comment')
+        with change(root/'LICENSE','end-'):
+            fail(b.compile_sources,'Invalid architectural XML comment')
+    else:
+        from html.parser import HTMLParser
+        import xml.etree.ElementTree as ET
+        class Help(HTMLParser):
+            def __init__(self):
+                super().__init__(convert_charrefs=True);self.inside=False;self.count=0;self.text=''
+            def handle_starttag(self,tag,attrs):
+                assert not self.inside,'help must contain text only'
+                if dict(attrs).get('id')=='help-text':
+                    assert tag=='div';self.inside=True;self.count+=1
+            def handle_endtag(self,tag):
+                if self.inside:assert tag=='div';self.inside=False
+            def handle_data(self,data):
+                if self.inside:self.text+=data
+        adversarial='\n-- <&> ]]>'+' <script>globalThis.BAD=1</script><iframe src="https://help.invalid/"> </iframe>\n/* CORE_JS */ /* APP_JS */ <!-- ARCHITECTURE_TEXT -->\n😀\t\nend-'
+        with change(src/'architecture.txt',adversarial),change(root/'LICENSE','end-'):
+            b.build()
+            expected=adversarial+'\nЛИЦЕНЗИЯ (оригинал):\nend-'
+            h=Help();h.feed((root/'dist/html_dbms.html').read_text('utf8'));h.close()
+            assert h.count==1 and h.text==expected and not h.inside
+            x=ET.parse(root/'dist/html_dbms.xml').getroot();els=x.findall('.//*[@id="help-text"]')
+            assert len(els)==1 and els[0].text==expected and not list(els[0])
+            assert x.find('.//*[@id="help-panel"]').get('hidden')=='hidden'
+        for bad in ('\x00','\r','\x0b','\ufffe','\uffff'):
+            with change(src/'architecture.txt',bad):
+                fail(b.compile_sources,'Invalid help text XML character or CR')
+        file=src/'architecture.txt';old=file.read_bytes()
+        try:
+            file.write_bytes(b'\xff');fail(b.compile_sources,'invalid start byte')
+        finally:file.write_bytes(old)
+        index=src/'index.html';text=index.read_text('utf8');marker='<!-- ARCHITECTURE_TEXT -->'
+        for bad in ('',marker+marker):
+            with change(index,text.replace(marker,bad)):
+                fail(b.build,'exactly one marker')
     if (src/'json-editor.js').exists():
         app = src/'app.js'
         text = app.read_text('utf8')

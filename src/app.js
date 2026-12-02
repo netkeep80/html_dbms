@@ -81,6 +81,7 @@ function trustedPreview(stage,ctx){
   pendingPreview={stage,finish};
   try{
    appendText(box,'h2','Точный предпросмотр атомарной транзакции','tx-title');
+   appendText(box,'button','Помощь','tx-help').onclick=toggleHelp;
    appendText(box,'p','Исходный IDH: '+info.sourceHead,'tx-source');
    appendText(box,'p','IDH кандидата: '+info.head,'tx-candidate');
    appendText(box,'p','Физическое хранилище: '+info.beforeBytes+' → '+info.afterBytes+' Б (Δ '+(info.deltaBytes>=0?'+':'')+info.deltaBytes+' Б)','tx-size');
@@ -284,7 +285,14 @@ async function compactCopy(){
 }
 
 function toggle(which){for(const n of ['info','validation']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}}
+let helpTrigger=null;
+function toggleHelp(e){
+ const panel=$('help-panel');
+ if(panel.hidden){helpTrigger=e.currentTarget;panel.hidden=false;$('help-close').focus();}
+ else{panel.hidden=true;helpTrigger.focus();helpTrigger=null;}
+}
 async function init(){
+ $('help-panel').hidden=true;
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
  compactTemplateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;
@@ -313,6 +321,7 @@ async function openEditor(mode='data'){
  }
  await editor.open(context(),mode);
 }
+$('help-toggle').onclick=$('ed-help').onclick=$('help-close').onclick=toggleHelp;
 $('editor-toggle').onclick=()=>run(()=>openEditor());
 $('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);

@@ -7,7 +7,7 @@ from threading import Thread
 import json,os,re,ssl,subprocess
 from playwright.sync_api import sync_playwright,expect
 from browser_network import block_service_workers
-from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value,select_value
+from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value,select_value,help_roundtrip
 
 ROOT=Path(__file__).resolve().parents[1]
 def input_json(page,name,raw):
@@ -97,6 +97,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 # Dirty Save: cancel preserves draft, explicit discard saves committed data.
                 append_raw(page,[{'op':'add','path':'/secret','value':'N60_UNCOMMITTED_SENTINEL'}])
                 selected(page,'/secret');assert exact_value(page)=='N60_UNCOMMITTED_SENTINEL'
+                help_roundtrip(page,'#ed-help');assert exact_value(page)=='N60_UNCOMMITTED_SENTINEL'
                 choices['discard']=False;before=len(downloads);page.locator('#ed-save').click()
                 expect(page.locator('#json-editor')).to_be_visible();assert len(downloads)==before and page.locator('#current-root').text_content()==g
                 choices['discard']=True
@@ -129,6 +130,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 page.locator('#ed-stop').click()
                 assert page.locator('#current-root').text_content()==g
                 page.locator('#ed-apply').click();expect(page.locator('#tx-ordinal')).to_have_text('1 / 4')
+                help_roundtrip(page,'#tx-help')
                 h=commit(page);close_editor(page)
                 expected={'entry':None,'doc':{'':None,'a/b':'changed😀','~':1.5,'__proto__':malicious,'array':[2,3,1],'text':long,'copied':'changed😀'}}
                 assert read_value(page)==expected
@@ -137,6 +139,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 open_editor(page,'history')
                 page.locator('#ed-documents').get_by_role('button',name=re.compile(r'^0 · genesis')).click()
                 expect(page.locator('#ed-exact')).to_be_visible();assert exact_value(page)['payload']=={'entry':None}
+                help_roundtrip(page,'#ed-help');assert exact_value(page)['payload']=={'entry':None}
                 page.locator('#ed-documents').get_by_role('button',name='Открыть снимок всей БД').click()
                 expect(page.locator('#current-root')).to_have_text(g);assert read_value(page)=={'entry':None}
                 page.locator('#head').fill(h);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(h)

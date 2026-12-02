@@ -99,3 +99,27 @@ def set_head_during_preview(page,h):
 
 def save_current(page):
     page.locator('#ed-save' if page.locator('#json-editor').is_visible() else '#save').click()
+
+
+def help_roundtrip(page, trigger='#help-toggle'):
+    panel=page.locator('#help-panel');expect(panel).to_be_hidden()
+    snapshot="""()=>{const $=id=>document.getElementById(id);return {
+      head:$('head').value,root:$('current-root').textContent,store:$('store-summary').textContent,
+      report:$('validation-report').textContent,status:$('status').textContent,hash:location.hash,
+      edHidden:$('json-editor').hidden,edInert:$('json-editor').inert,
+      mainInert:document.querySelector('main').inert,headerInert:document.querySelector('header').inert,
+      location:$('ed-location').textContent,message:$('ed-message').textContent,patch:$('patch-text').value,
+      pointer:$('ed-pointer').value,mode:$('ed-mode').value,
+      preview:$('tx-preview')?.textContent??null,compact:$('compact-preview')?.textContent??null};}"""
+    before=page.evaluate(snapshot)
+    handles=page.evaluate_handle("()=>['help-text','json-editor','tx-preview','compact-preview'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe'))")
+    try:
+        page.locator(trigger).click();expect(panel).to_be_visible()
+        assert page.evaluate("document.activeElement.id")=='help-close'
+        assert page.locator('#help-text').evaluate('e=>e.childNodes.length===1&&e.firstChild.nodeType===3')
+        assert page.evaluate(snapshot)==before
+        page.locator('#help-close').click();expect(panel).to_be_hidden()
+        assert page.evaluate('document.activeElement.id')==trigger[1:]
+        assert page.evaluate(snapshot)==before
+        assert page.evaluate("old=>['help-text','json-editor','tx-preview','compact-preview'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe')).every((n,i)=>n===old[i])",handles)
+    finally:handles.dispose()

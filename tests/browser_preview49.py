@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright, expect
 from tempfile import TemporaryDirectory
 import json, re, os, hashlib
 from browser_network import block_service_workers
-from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,import_draft,apply_import,set_head_during_preview
+from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,import_draft,apply_import,set_head_during_preview,help_roundtrip
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -218,8 +218,9 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         expect(page.locator('#tx-preview')).to_have_count(0);expect(page.locator('#entry-area iframe')).to_have_count(0)
         assert head(page)==h3 and 'rpc' not in value(page,'#value')
         page.locator('#launch-entry').click();f=child_frame(page)
-        expect(f.locator('#app')).to_have_text('ready');f.locator('#app').click()
+        expect(f.locator('#app')).to_have_text('ready');help_roundtrip(page);f.locator('#app').click()
         expect(page.locator('#tx-preview')).to_be_visible();stage_field(page,'#tx-new-0',1234)
+        help_roundtrip(page,'#tx-help')
         h4=confirm_preview(page);wait_head(page,h4);expect(f.locator('#app')).to_have_text('done')
         assert value(page,'#value')['rpc']==1234 and 'forged' not in value(page,'#value')
         # JSON import uses the same preview, including escaping and replacement.

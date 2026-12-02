@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright,expect
 from browser_network import block_service_workers
-from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,save_current
+from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,save_current,help_roundtrip
 import json
 ROOT=Path(__file__).resolve().parents[1]
 def cash_default_arguments_witness(ctx,model):
@@ -1153,6 +1153,46 @@ def cash_reload_commit_witness(page,frame,accept_preview):
         recipient.dispose();source.dispose()
     print('R2-02p LIVE SELECT IDENTITY, EMPTY CATALOG REFUSAL AND DEFAULT-ID EXACT COMMIT PASS',flush=True)
 
+def help_shell_witness(ctx,kind,tmp):
+    page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.type),d.accept()))
+    H=(ROOT/'src/architecture.txt').read_bytes().decode('utf8')+'\nЛИЦЕНЗИЯ (оригинал):\n'+(ROOT/'LICENSE').read_bytes().decode('utf8')
+    def save(button,name):
+        # Invoking the genuine command while the help overlays it tests export
+        # isolation; it does not pretend the obscured button is clickable.
+        with page.expect_download() as dl:page.locator(button).evaluate('e=>e.click()')
+        dest=Path(tmp)/f'help-{name}-{kind}';dl.value.save_as(dest);return dest.read_bytes()
+    def verify(raw,fmt,publication):
+        result=page.evaluate("""({raw,fmt,H})=>{const d=new DOMParser().parseFromString(raw,fmt==='xml'?'application/xml':'text/html'),n=d.querySelectorAll('#help-text'),p=d.getElementById('help-panel');return {exact:n.length===1&&n[0].textContent===H&&n[0].childNodes.length===1&&n[0].firstChild.nodeType===3,closed:p.hasAttribute('hidden'),error:!!d.querySelector('parsererror'),head:JSON.parse(d.getElementById('db-store').textContent).head};}""",{'raw':raw.decode('utf8'),'fmt':fmt,'H':H})
+        assert result=={'exact':True,'closed':True,'error':False,'head':publication},result
+    try:
+        page.set_viewport_size({'width':360,'height':640});page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
+        assert page.evaluate('isSecureContext&&!!crypto.subtle')
+        expect(page.locator('#help-panel')).to_be_hidden();assert page.locator('#help-text').text_content()==H
+        page.locator('#help-toggle').focus();page.keyboard.press('Enter');expect(page.locator('#help-panel')).to_be_visible()
+        assert page.evaluate('document.activeElement.id')=='help-close'
+        assert page.locator('#help-text').evaluate('e=>e.scrollHeight>e.clientHeight&&e.scrollWidth<=e.clientWidth+1')
+        page.locator('#help-close').click();assert page.evaluate('document.activeElement.id')=='help-toggle'
+        help_roundtrip(page);empty=save('#save','empty');verify(empty,kind,None)
+        page.set_viewport_size({'width':1440,'height':900});page.locator('#new-db').click();expect(page.locator('#status')).to_have_text('Genesis создан.')
+        g=page.locator('#current-root').text_content();assert len(g)==64
+        page.locator('#info-toggle').click();expect(page.locator('#publish-site')).to_be_visible()
+        before=save('#save','before');verify(before,kind,g)
+        site=save('#publish-site','site-before');verify(site,'html',None)
+        help_roundtrip(page);page.locator('#help-toggle').click();expect(page.locator('#help-panel')).to_be_visible()
+        assert save('#save','during')==before and save('#publish-site','site-during')==site
+        page.locator('#help-close').click();assert save('#save','after')==before and save('#publish-site','site-after')==site
+        # Reopen the private HTML export from either original format by IDH.
+        target=Path(tmp)/f'help-site-reopen-{kind}.html';target.write_bytes(site)
+        other=ctx.new_page();other.on('pageerror',lambda e:errors.append(str(e)))
+        try:
+            other.goto(target.as_uri()+'#head='+g);expect(other.locator('#current-root')).to_have_text(g)
+            help_roundtrip(other);assert read_value(other)=={'entry':None}
+        finally:other.close()
+        assert not errors,errors
+        print('R2 HELP SHELL KEYBOARD/NARROW/EXACT TEXT/PRIVATE EXPORT PASS',kind,flush=True)
+    finally:page.close()
+
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(accept_downloads=True);network=[];probe_url='https://n31.invalid/replacement';probe_frames=[]
@@ -1162,6 +1202,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     focus_failures=[];selector_failures=[]
     sandbox_protocol_witness(ctx,tmp)
     for kind in ('html','xml'):
+        help_shell_witness(ctx,kind,tmp)
         shell_controls_witness(ctx,kind,tmp)
         empty_shell_guard_witness(ctx,kind,tmp)
         settled_core_delivery_witness(ctx,kind,tmp)

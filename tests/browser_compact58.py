@@ -8,7 +8,7 @@ import hashlib,json,os,re,ssl,subprocess,time
 import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright,expect
 from browser_network import block_service_workers
-from browser_editor_helpers import create_database,close_editor,fill_patch,submit_patch,read_value,open_editor
+from browser_editor_helpers import create_database,close_editor,fill_patch,submit_patch,read_value,open_editor,help_roundtrip
 ROOT=Path(__file__).resolve().parents[1]
 def extract(raw,kind):
     if kind=='xml':
@@ -143,10 +143,14 @@ def sc2_native(ctx,tmp):
         counts=sc2_counts(p)
         if probe is not None:assert counts==probe
         p.evaluate('sc2.prepared=sc2.last')
+        help_roundtrip(p);assert sc2_counts(p)==counts and p.evaluate('sc2.prepared===sc2.last')
+        p.locator('#help-toggle').click();expect(p.locator('#help-panel')).to_be_visible()
         # Two confirm clicks in one task, then another stale callback after removal.
         with p.expect_download() as d:
             p.evaluate("""()=>{const yes=window.sc2Yes=document.getElementById('compact-confirm');yes.click();yes.click()}""")
         dest=tmp/f'sc2-double-{kind}.{kind}';d.value.save_as(dest)
+        assert p.evaluate("""({raw,kind})=>{const d=new DOMParser().parseFromString(raw,kind==='xml'?'application/xml':'text/html'),n=d.querySelectorAll('#help-text');return !d.querySelector('parsererror')&&d.getElementById('help-panel').hasAttribute('hidden')&&n.length===1&&n[0].textContent===document.getElementById('help-text').textContent;}""",{'raw':dest.read_text('utf8'),'kind':kind})
+        p.locator('#help-close').click()
         expect(p.locator('#compact-preview')).to_have_count(0);p.evaluate('sc2Yes.click()')
         p.wait_for_function('n=>sc2.revokes===n+1',arg=counts['revokes'])
         actual=sc2_counts(p);expected={**counts,'dispatch':counts['dispatch']+1,'urls':counts['urls']+1,'revokes':counts['revokes']+1}
@@ -332,6 +336,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
         install_hooks(p)
         # cancellation during native await; retry must succeed
         p.evaluate('c58.hold=true');p.locator('#compact').click();p.locator('#compact-private').click();p.wait_for_function('c58.entered')
+        held=p.evaluate('c58.crypto');help_roundtrip(p);assert p.evaluate('c58.crypto')==held
         cancel(p);p.evaluate('c58.release()');p.wait_for_function("document.getElementById('status').textContent.includes('STALE_TRANSACTION')")
         assert not downloads
         # superseding open while waiting for confirmation

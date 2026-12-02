@@ -22,9 +22,27 @@ for name in ('core','app'):
     expected=build.html_script_safe(compiled[name+'.js'])
     assert h.values[name+'-source']==expected==xml[name+'-source'],name
 assert h.values['db-store']==xml['db-store']=='{"format":"HTML_DBMS/5","head":null,"records":{}}'
+# The canonical documentation and original license are one inert text node.
+class Help(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True);self.inside=False;self.count=0;self.text='';self.hidden=False
+    def handle_starttag(self,tag,attrs):
+        assert not self.inside,'help must contain text only'
+        a=dict(attrs)
+        if a.get('id')=='help-panel':self.hidden='hidden' in a
+        if a.get('id')=='help-text':assert tag=='div';self.inside=True;self.count+=1
+    def handle_endtag(self,tag):
+        if self.inside:assert tag=='div';self.inside=False
+    def handle_data(self,data):
+        if self.inside:self.text+=data
+expected_help=(root/'src/architecture.txt').read_bytes().decode('utf8')+'\nЛИЦЕНЗИЯ (оригинал):\n'+(root/'LICENSE').read_bytes().decode('utf8')
+help_html=Help();help_html.feed((root/'dist/html_dbms.html').read_text('utf8'));help_html.close()
+assert help_html.count==1 and help_html.hidden and help_html.text==expected_help and not help_html.inside
+help_xml=x.findall('.//*[@id="help-text"]')
+assert len(help_xml)==1 and help_xml[0].text==expected_help and not list(help_xml[0])
+assert x.find('.//*[@id="help-panel"]').get('hidden')=='hidden'
 for name in ('html','xml'):
     raw=(root/f'dist/html_dbms.{name}').read_text('utf8')
-    assert (root/'LICENSE').read_text('utf8') in raw
     assert '16384' in raw and 'CompressionStream(' not in raw and 'DecompressionStream(' not in raw
     assert 'publicHeads' not in raw and 'createDocument' not in raw and 'patchDocument' not in raw
 print('N3 SOURCE IDENTITY PASS: HTML/XML, exact readable core/app, license, one store and no obsolete runtime')

@@ -39,6 +39,9 @@ input{min-width:0}
 .diagnostic{white-space:pre-wrap; overflow:auto; max-height:55vh; padding:12px; background:#07111c; color:#c4e1e8; border-radius:6px; font:12px/1.45 ui-monospace,Consolas,monospace}
 .pane h2{font-size:15px; margin:0 0 9px}
 .pane p{margin:8px 0}
+#help-panel{position:fixed;inset:8px;z-index:30;background:#142338;border:1px solid #34506a;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+#help-panel h2{margin:0;font-size:15px}
+#help-text{flex:1;min-height:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 #compact-preview p{overflow-wrap:anywhere}
 #compact-preview button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .pane .row{margin:8px 0}
@@ -78,7 +81,7 @@ details#recovery-section summary{cursor:pointer}
  <strong class="brand">HTML DBMS</strong><span class="version">5.0.0</span>
  <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url" />
  <button id="open-head">Открыть</button><button id="save">Сохранить</button><button id="compact" title="Компактифицировать и сохранить копию">Компактификация</button>
- <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button>
+ <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button><button id="help-toggle">Помощь</button>
  <input id="input-html" type="file" accept=".html,.xml,text/html,application/xml" hidden="hidden" />
 </header>
 <main class="app-main">
@@ -94,7 +97,7 @@ details#recovery-section summary{cursor:pointer}
  <section id="entry-area" class="entry-area"></section>
 </main>
 <section id="json-editor" role="dialog" aria-label="Системный JSON-редактор" hidden="hidden">
- <div class="row"><h2>JSON-редактор</h2><button id="ed-close">Свернуть</button><button id="ed-save">Сохранить контейнер</button>
+ <div class="row"><h2>JSON-редактор</h2><button id="ed-close">Свернуть</button><button id="ed-save">Сохранить контейнер</button><button id="ed-help">Помощь</button>
  <select id="ed-mode" aria-label="Режим"><option value="data">Данные</option><option value="history">История</option><option value="debug">Отладка</option></select></div>
  <div id="ed-location" class="meta"></div>
  <div class="row"><input id="ed-pointer" aria-label="JSON Pointer" placeholder="JSON Pointer (пустой — корень)" maxlength="8388608" /><button id="ed-read">Выбрать</button><input id="ed-search" aria-label="Поиск" maxlength="256" placeholder="Поиск" /><button id="ed-find">Найти</button><button id="ed-stop">Стоп</button></div>
@@ -104,26 +107,25 @@ details#recovery-section summary{cursor:pointer}
  <div id="ed-message" role="status"></div>
  <div class="ed-grid"><section id="ed-documents" aria-label="Документы и события"></section><section id="ed-tree" aria-label="Дерево JSON"></section><section id="ed-properties" aria-label="Свойства"></section></div>
 </section>
-<!--
-HTML DBMS/5 — автономная темпоральная JSON-БД. Принятая архитектура N3.1, доверенный preview #49 и редактор #60.
+<section id="help-panel" role="region" aria-labelledby="help-title" hidden="hidden"><div class="row"><h2 id="help-title">Встроенная помощь</h2><button id="help-close">Закрыть</button></div><div id="help-text">HTML DBMS/5 — автономная темпоральная JSON-БД. Принятая архитектура N3.1, доверенный preview #49 и редактор #60.
 Один контейнер, одна БД, один корневой JSON object, одна криптографическая цепочка,
 один байтовый FIFO словарь 16384 Б. Поля корня являются обычными JSON-документами.
 Один непустой RFC 6902 Patch на транзакцию, глобальные RFC 6901 Pointer.
 Никаких старых протоколов, миграторов или режимов сжатия.
 
-Store: format=HTML_DBMS/5, head=null либо IDH64, records=ID22 -> Base64url ciphertext+tag.
+Store: format=HTML_DBMS/5, head=null либо IDH64, records=ID22 -&gt; Base64url ciphertext+tag.
 Genesis M=00 || n:u8 || A[n] || C.
 Patch M=01 || предыдущий IDH raw48 || ASCII24 ISO UTC || n:u8 || A[n] || C.
 H=SHA-256(M), K=H, ID genesis=first16(SHA-256(H)), ID successor=first16(SHA-256(prev IDH)).
 IV первые 12 байт ID, AES-256-GCM tag16, без AAD. IDH=ID16||H32, Base64url 64 символа.
 Словарь изначально пуст, A до64 байт, D'=tail16384(D||A), применяется до распаковки.
-C=u32 BE длина выхода, затем Literal: t<128, t+1 байт; Match: t>=128,
+C=u32 BE длина выхода, затем Literal: t&lt;128, t+1 байт; Match: t&gt;=128,
 длина t-125, distance u16 BE, 1..65535; копирование из D'||выход с перекрытием.
 Точный EOF без лишних байтов. Writer выбирает самый длинный из двух последних
 совпадений bucket h3, равенство ближайший, match от4. 4096 buckets. Хеш тройки
 ((a*251+b)*251+c) mod4096. Вставляются потреблённые позиции, literal максимум128.
-Детерминированное обучение: n=min(64,floor(B/3)), n<12 пусто; иначе префикс до24
-если отсутствует, suffix если n>=24 и отсутствует 12-байтовый якорь, затем middle
+Детерминированное обучение: n=min(64,floor(B/3)), n&lt;12 пусто; иначе префикс до24
+если отсутствует, suffix если n&gt;=24 и отсутствует 12-байтовый якорь, затем middle
 min(32,n) от floor(B/3) с якорем min(12,floor(m/2)). Одна операция добавления.
 Точный writer описан в читаемом core.js; reader принимает всю допустимую grammar.
 Не пересжимать историю. GCM и SHA исходного M перед заголовком/распаковкой.
@@ -201,8 +203,8 @@ OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
-For more information, please refer to <https://unlicense.org>
--->
+For more information, please refer to &lt;https://unlicense.org&gt;
+</div></section>
 <script id="db-store" type="application/json"><![CDATA[{"format":"HTML_DBMS/5","head":null,"records":{}}]]></script>
 <script id="core-source"><![CDATA[(function(){
 'use strict';
@@ -1570,6 +1572,7 @@ function trustedPreview(stage,ctx){
   pendingPreview={stage,finish};
   try{
    appendText(box,'h2','Точный предпросмотр атомарной транзакции','tx-title');
+   appendText(box,'button','Помощь','tx-help').onclick=toggleHelp;
    appendText(box,'p','Исходный IDH: '+info.sourceHead,'tx-source');
    appendText(box,'p','IDH кандидата: '+info.head,'tx-candidate');
    appendText(box,'p','Физическое хранилище: '+info.beforeBytes+' → '+info.afterBytes+' Б (Δ '+(info.deltaBytes>=0?'+':'')+info.deltaBytes+' Б)','tx-size');
@@ -1773,7 +1776,14 @@ async function compactCopy(){
 }
 
 function toggle(which){for(const n of ['info','validation']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}}
+let helpTrigger=null;
+function toggleHelp(e){
+ const panel=$('help-panel');
+ if(panel.hidden){helpTrigger=e.currentTarget;panel.hidden=false;$('help-close').focus();}
+ else{panel.hidden=true;helpTrigger.focus();helpTrigger=null;}
+}
 async function init(){
+ $('help-panel').hidden=true;
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
  compactTemplateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;
@@ -1802,6 +1812,7 @@ async function openEditor(mode='data'){
  }
  await editor.open(context(),mode);
 }
+$('help-toggle').onclick=$('ed-help').onclick=$('help-close').onclick=toggleHelp;
 $('editor-toggle').onclick=()=>run(()=>openEditor());
 $('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);
