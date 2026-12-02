@@ -1,4 +1,4 @@
-"""Native error/state and cancellation witnesses on exact HTML/XML containers.
+"""Native error/state and cancellation witnesses on exact HTML containers.
 Fault injection affects only WebCrypto or browser host services, not production
 code, store, proof or editor internals. Trusted DOM stale callbacks are tested
 separately from ordinary visible user actions.
@@ -55,7 +55,7 @@ with TemporaryDirectory(prefix='n60-faults-') as td,sync_playwright() as pw:
     ctx.on('request',lambda r:requests.append(r.url) if r.url.startswith(('http:','https:')) else None)
     ctx.route('http**/*',lambda r:r.abort());block_service_workers(ctx,requests)
     try:
-        for kind in ('html','xml'):
+        for kind in ('html',):
             page=ctx.new_page();refuse={'text':None};errors=[];downloads=[]
             def dialog(d):
                 if refuse['text'] and refuse['text'] in d.message:d.dismiss()

@@ -1,10 +1,10 @@
-"""Trusted #49 UI: native HTML/XML; explicit user actions and exact stage witnesses."""
+"""Trusted #49 UI: native HTML; explicit user actions and exact stage witnesses."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from tempfile import TemporaryDirectory
 import json, re, os, hashlib
 from browser_network import block_service_workers
-from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,import_draft,apply_import,set_head_during_preview
+from browser_editor_helpers import create_database,fill_patch,submit_patch,read_value,debug_value,close_editor,import_draft,apply_import,set_head_during_preview,help_roundtrip
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -67,7 +67,7 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
     ctx.route('http**/*',lambda r:r.abort())
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) else None)
     block_service_workers(ctx,network)
-    for kind in ('html','xml'):
+    for kind in ('html',):
         # Invalid initial store: no proof/store exists, explicit open must refuse.
         invalid=Path(tmp)/('invalid-'+kind+'.'+kind)
         raw=(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8')
@@ -92,6 +92,13 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         cdp.send('Profiler.startPreciseCoverage',{'callCount':True,'detailed':True})
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
         page.wait_for_function('!!globalThis.HTML_DBMS')
+        expected_sources={}
+        for script_id in ('core-source','app-source'):
+            matches=re.findall(r'<script id="'+script_id+r'">([\s\S]*?)</script>',raw)
+            assert len(matches)==1,script_id
+            assert page.locator('#'+script_id).text_content()==matches[0]
+            expected_sources[script_id]=matches[0]
+        sandbox_sources=set()
         initial={'a':[1,2,3],'x':{'~':5,'a/b':4,'':None},'entry':None}
         create_database(page,json.dumps(initial))
         page.wait_for_function("document.getElementById('current-root').textContent.length===64")
@@ -211,6 +218,7 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         h3=confirm_preview(page);wait_head(page,h3)
         page.locator('#launch-entry').click()
         f=child_frame(page);expect(f.locator('#app')).to_have_text('ready')
+        sandbox_sources.update(f.locator('script').all_text_contents())
         f.locator('#app').click();expect(page.locator('#tx-preview')).to_be_visible()
         stage_field(page,'#tx-new-0',1234)
         # Actual iframe navigation while preview is waiting, not merely during prepare.
@@ -218,8 +226,9 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         expect(page.locator('#tx-preview')).to_have_count(0);expect(page.locator('#entry-area iframe')).to_have_count(0)
         assert head(page)==h3 and 'rpc' not in value(page,'#value')
         page.locator('#launch-entry').click();f=child_frame(page)
-        expect(f.locator('#app')).to_have_text('ready');f.locator('#app').click()
+        expect(f.locator('#app')).to_have_text('ready');help_roundtrip(page);f.locator('#app').click()
         expect(page.locator('#tx-preview')).to_be_visible();stage_field(page,'#tx-new-0',1234)
+        help_roundtrip(page,'#tx-help')
         h4=confirm_preview(page);wait_head(page,h4);expect(f.locator('#app')).to_have_text('done')
         assert value(page,'#value')['rpc']==1234 and 'forged' not in value(page,'#value')
         # JSON import uses the same preview, including escaping and replacement.
@@ -265,13 +274,13 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
         for script in raw:
             try:source=cdp.send('Debugger.getScriptSource',{'scriptId':script['scriptId']}).get('scriptSource','')
             except Exception:continue
-            if 'Доверенная системная оболочка /5' in source or 'Единая темпоральная JSON-БД' in source or 'Bootstrap изолированного документа' in source:
+            if source and (source in expected_sources.values() or source in sandbox_sources):
                 out.append({'url':script['url'],'sha256':hashlib.sha256(source.encode()).hexdigest(),'source':source,'functions':script['functions']})
         dest=os.environ.get('HDBMS_NATIVE_COVERAGE')
         if dest:
             Path(dest).mkdir(parents=True,exist_ok=True)
             (Path(dest)/('native49-'+kind+'.json')).write_text(json.dumps(out,ensure_ascii=False),encoding='utf8')
-        assert out and any('Доверенная системная оболочка /5' in s['source'] for s in out)
+        assert all(any(row['source']==expected for row in out) for expected in expected_sources.values()),'Exact executed core/app source not observed'
         cdp.send('Profiler.stopPreciseCoverage');cdp.detach()
         assert not errors,errors
         print('N49 NATIVE EXACT PREVIEW PASS',kind,browser.version,'scripts',len(out),flush=True)

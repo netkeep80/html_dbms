@@ -35,7 +35,6 @@ const db=require('./src/core-node.cjs');
 def container(path,kind,data):
     raw=(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8')
     store=json.dumps(data,separators=(',',':'))
-    if kind=='xml':store='<![CDATA['+store+']]>'
     changed,n=re.subn(r'(<script id="db-store" type="application/json">).*?(</script>)',lambda m:m[1]+store+m[2],raw,flags=re.S)
     assert n==1
     path.write_text(changed,encoding='utf8')
@@ -56,7 +55,7 @@ with TemporaryDirectory(prefix='n60-boundary-') as td,sync_playwright() as pw:
     try:
         for mode in ('history','search','detail','replay-limit'):
             data=json.loads(subprocess.check_output(['node','-e',GEN,mode],cwd=ROOT,text=True))
-            for kind in ('html','xml'):
+            for kind in ('html',):
                 path=Path(td)/f'{mode}.{kind}';container(path,kind,data['store'])
                 page=ctx.new_page();prompts=[];errors=[]
                 def dialog(d):

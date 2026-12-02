@@ -1,0 +1,10 @@
+{
+  "schema": "repo-guard/resource-collection/v0",
+  "members": [
+    "docs/review-66/analyze-js.cjs",
+    "docs/review-66/comment-equivalence.cjs",
+    "docs/review-66/comment-inventory.cjs",
+    "docs/review-66/r1-final-review.md",
+    "docs/review-66/verify-python-comments.py"
+  ]
+}

@@ -34,7 +34,7 @@ async function accounting(api){
  const cases=[
   ['pointer',pointer,".replace(/~1/g,'/').replace(/~0/g,'~')",".replace(/~0/g,'~').replace(/~1/g,'/')"],
   ['move',move,"if(op.op==='move')change(src,null,null,'remove','from');","if(op.op==='move'){}"],
-  ['stale',stale,"const v=activeView();if(views.get(v)?.draft===draft)endView(v);\n // После всех проверок","const v=activeView();\n // После всех проверок"],
+  ['stale',stale,"spend(t.work,16*G.length);\n const v=activeView();if(views.get(v)?.draft===draft)endView(v);","spend(t.work,16*G.length);\n const v=activeView();"],
   ['operation-cap',cap,"resource(count<=MAX_PATCH,'Draft operation count');","resource(true,'Draft operation count');"],
   ['failed-work',accounting,"parent:t.work,retained:proofReservation(t.proof)+old","parent:{work:0,limit:LIMITS.patchWork},retained:proofReservation(t.proof)+old"]
  ];

@@ -1,0 +1,16 @@
+format: repo-guard/requirement-v1
+id: HDBMS-P66-01
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-P66-01 — Проектный кандидат: доказательный пакет ревью #66/R0–R1
+  Основание — уже утверждённый владельцем проектный gate Issue #66 и HDBMS-22. В отдельном аналитическом пакете должны быть воспроизводимые измерения точного неизменного BASE, инвентарь, исходные таблицы, анализаторы, трассировка, ограничения доказательств, предложения R1 и независимые проверки. Не объявлять кандидата принятым, не менять production или действующие HDBMS-01–41 на R0/R1, не начинать R2 до независимого ACCEPT R1. Данная запись задаёт причинную область артефактов ревью, не является новой действующей продуктовой нормой или самостоятельным разрешением R2.
+relations:
+  - predicates: [derives_from]
+    target: {kind: requirement, id: HDBMS-22}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/review-66/review-evidence-collection.json'}
+    collection: true
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'docs/review-66/comment-equivalence.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'docs/review-66/verify-python-comments.py'}

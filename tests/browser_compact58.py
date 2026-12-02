@@ -1,19 +1,15 @@
-"""C1 real native HTML/XML file and HTTPS, exact download and independent fault witnesses."""
+"""C1 real native HTML file and HTTPS, exact download and independent fault witnesses."""
 from functools import partial
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import hashlib,json,os,re,ssl,subprocess,time
-import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright,expect
 from browser_network import block_service_workers
-from browser_editor_helpers import create_database,close_editor,fill_patch,submit_patch,read_value,open_editor
+from browser_editor_helpers import create_database,close_editor,fill_patch,submit_patch,read_value,open_editor,help_roundtrip
 ROOT=Path(__file__).resolve().parents[1]
 def extract(raw,kind):
-    if kind=='xml':
-        node=ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]')
-        return json.loads(node.text)
     m=re.search(rb'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)
     assert m
     return json.loads(m.group(1))
@@ -65,14 +61,14 @@ def install_hooks(p):
 
 def install_sc2_export_hooks(p):
     p.evaluate("""()=>{
-        const s=window.sc2={exports:0,stringifies:0,envelopeSizes:0,allStringifies:0,xmlSerializations:0,blobs:0,dispatch:0,urls:0,revokes:0,failXML:false};
-        const clone=Node.prototype.cloneNode,stringify=JSON.stringify,serialize=XMLSerializer.prototype.serializeToString,NativeBlob=Blob;
+        const s=window.sc2={exports:0,stringifies:0,envelopeSizes:0,allStringifies:0,serializations:0,blobs:0,dispatch:0,urls:0,revokes:0,failSerialize:false};
+        const clone=Node.prototype.cloneNode,stringify=JSON.stringify,outer=Object.getOwnPropertyDescriptor(Element.prototype,'outerHTML'),NativeBlob=Blob;
         const url=URL.createObjectURL,revoke=URL.revokeObjectURL,click=HTMLAnchorElement.prototype.click,tracked=new Set();
         Node.prototype.cloneNode=function(...a){if(this.nodeType===1&&this.localName==='html'&&this.querySelector('#db-store'))s.exports++;return clone.apply(this,a)};
         // envelopeBytes() serializes empty records only for fixed envelope sizing.
         // Distinguish that constant-size calculation from export of physical slots.
-        JSON.stringify=function(v,...a){s.allStringifies++;if(s.coverageTrace)s.coverageTrace.push({stack:new Error().stack,inSink:globalThis.__hdbmsCoverageControl?.status().inSink===true});if(v&&v.format==='HTML_DBMS/5'&&v.records){if(Object.keys(v.records).length)s.stringifies++;else s.envelopeSizes++;}return stringify.call(this,v,...a)};
-        XMLSerializer.prototype.serializeToString=function(...a){s.xmlSerializations++;if(s.failXML)throw Error('SC2 injected XMLSerializer failure');return serialize.apply(this,a)};
+        JSON.stringify=function(v,...a){s.allStringifies++;if(v&&v.format==='HTML_DBMS/5'&&v.records){if(Object.keys(v.records).length)s.stringifies++;else s.envelopeSizes++;}return stringify.call(this,v,...a)};
+        Object.defineProperty(Element.prototype,'outerHTML',{...outer,get(){if(this.localName==='html'&&this.querySelector('#db-store')){s.serializations++;if(s.failSerialize)throw Error('SC2 injected HTML serializer failure');}return outer.get.call(this);}});
         window.Blob=function(...a){s.blobs++;const b=new NativeBlob(...a);s.last=b;return b};
         URL.createObjectURL=function(b){const u=url.call(this,b);tracked.add(u);s.urls++;s.same=b===s.prepared;return u};
         URL.revokeObjectURL=function(u){if(tracked.delete(u))s.revokes++;return revoke.call(this,u)};
@@ -86,35 +82,22 @@ def sc2_unpublish(p):
     p.locator('#hide-head').click()
     toggle.click()
 def sc2_counts(p):
-    return p.evaluate("()=>Object.fromEntries(['exports','stringifies','envelopeSizes','allStringifies','xmlSerializations','blobs','dispatch','urls','revokes'].map(k=>[k,sc2[k]]))")
+    return p.evaluate("()=>Object.fromEntries(['exports','stringifies','envelopeSizes','allStringifies','serializations','blobs','dispatch','urls','revokes'].map(k=>[k,sc2[k]]))")
 def sc2_isolate_coverage(p):
-    """SC2-A04: prove the observer's own interference, then pause only its
-    transport in the same document. No production stringify is filtered."""
+    """SC2-A04: synchronous PULL must leave the entire resource vector unchanged."""
     if not os.environ.get('HDBMS_COVERAGE_BROWSER'):
-        assert not p.evaluate("!!globalThis.__hdbmsCoverageControl")
+        assert not p.evaluate("!!globalThis.__coverage__ || !!globalThis.__hdbmsCoverageControl")
         return None
-    start=p.evaluate("""()=>{const c=globalThis.__hdbmsCoverageControl;
-        if(!c||!Object.keys(globalThis.__coverage__||{}).length)throw Error('Missing actual coverage collector');
-        sc2.coverageTrace=[];return c.status()}""")
-    assert not start['paused']
-    p.wait_for_function("n=>__hdbmsCoverageControl.status().sent>=n+3",arg=start['sent'])
-    probe=p.evaluate("""()=>{const paused=__hdbmsCoverageControl.pause(),trace=sc2.coverageTrace;
-        sc2.coverageTrace=null;return {paused,trace}}""")
-    probe['start']=start
-    trace=probe['trace']
-    assert len(trace)==probe['paused']['sent']-start['sent']>=3,probe
-    assert all(x['inSink'] and 'at flush (' in x['stack'] for x in trace),trace
-    # With an unchanged, fully prepared candidate, idle paused transport must
-    # produce no extra calls. All stringify calls are still counted normally.
-    before=sc2_counts(p);p.wait_for_timeout(350)
+    before=sc2_counts(p)
+    coverage_checkpoint('sc2-before',p.main_frame,'src/app.js')
     assert sc2_counts(p)==before
-    assert p.evaluate("__hdbmsCoverageControl.status().sent")==probe['paused']['sent']
-    print('SC2-A04 COVERAGE TRANSPORT ORIGIN',json.dumps(probe),flush=True)
-    return probe
+    p.wait_for_timeout(350)
+    assert sc2_counts(p)==before
+    return before
 
 def sc2_native(ctx,tmp):
     results=[]
-    for kind in ('html','xml'):
+    for kind in ('html',):
         p=ctx.new_page();p.on('dialog',lambda d:d.accept());downloads=[]
         p.on('download',lambda d:downloads.append(d.suggested_filename) if d.suggested_filename.startswith('html_dbms_5_compact') else None)
         setup(p,(ROOT/'dist'/f'html_dbms.{kind}').as_uri())
@@ -134,13 +117,12 @@ def sc2_native(ctx,tmp):
         p.evaluate("""g=>{const yes=document.getElementById('compact-confirm');location.hash='head='+g;yes.click()}""",g)
         expect(p.locator('#current-root')).to_have_text(g);expect(p.locator('#compact-preview')).to_have_count(0)
         assert not downloads and sc2_counts(p)['dispatch']==0;select(p,h)
-        # Native XML serializer fault after candidate/export admission.
-        if kind=='xml':
-            p.evaluate('sc2.failXML=true');p.locator('#compact').click();p.locator('#compact-public').click()
-            p.wait_for_function("document.getElementById('status').textContent.includes('SC2 injected XMLSerializer failure')")
-            expect(p.locator('#compact-preview')).to_have_count(0)
-            assert not downloads and sc2_counts(p)['dispatch']==0
-            p.evaluate('sc2.failXML=false')
+        # Native HTML serializer fault after candidate/export admission.
+        p.evaluate('sc2.failSerialize=true');p.locator('#compact').click();p.locator('#compact-public').click()
+        p.wait_for_function("document.getElementById('status').textContent.includes('SC2 injected HTML serializer failure')")
+        expect(p.locator('#compact-preview')).to_have_count(0)
+        assert not downloads and sc2_counts(p)['dispatch']==0
+        p.evaluate('sc2.failSerialize=false')
         # Same physical source/publication after all cancelled/refused candidates.
         assert save(p,tmp/f'sc2-unchanged-{kind}.{kind}')==before
         p.wait_for_timeout(2100)
@@ -151,39 +133,33 @@ def sc2_native(ctx,tmp):
         # after confirmation (the complete counter vector below).
         assert counts['envelopeSizes']>prior['envelopeSizes']
         assert counts['allStringifies']>prior['allStringifies']
-        assert counts=={**prior,'exports':prior['exports']+1,'stringifies':prior['stringifies']+1,'envelopeSizes':counts['envelopeSizes'],'allStringifies':counts['allStringifies'],'xmlSerializations':prior['xmlSerializations']+int(kind=='xml'),'blobs':prior['blobs']+1},(prior,counts)
-        # The native path has no collector or pause. In structural coverage
-        # only, the collector's cumulative transport is quiescent from the
-        # baseline through final revoke. The strict vector is identical.
+        assert counts=={**prior,'exports':prior['exports']+1,'stringifies':prior['stringifies']+1,'envelopeSizes':counts['envelopeSizes'],'allStringifies':counts['allStringifies'],'serializations':prior['serializations']+1,'blobs':prior['blobs']+1},(prior,counts)
         probe=sc2_isolate_coverage(p)
         counts=sc2_counts(p)
-        try:
-            p.evaluate('sc2.prepared=sc2.last')
-            # Two confirm clicks in one task, then another stale callback after removal.
-            with p.expect_download() as d:
-                p.evaluate("""()=>{const yes=window.sc2Yes=document.getElementById('compact-confirm');yes.click();yes.click()}""")
-            dest=tmp/f'sc2-double-{kind}.{kind}';d.value.save_as(dest)
-            expect(p.locator('#compact-preview')).to_have_count(0);p.evaluate('sc2Yes.click()')
-            p.wait_for_function('n=>sc2.revokes===n+1',arg=counts['revokes'])
-            actual=sc2_counts(p);expected={**counts,'dispatch':counts['dispatch']+1,'urls':counts['urls']+1,'revokes':counts['revokes']+1}
-            assert actual==expected,(counts,actual)
-            assert p.evaluate('sc2.same') is True and len(downloads)==1
-            if probe is not None:
-                probe['afterConfirm']=p.evaluate("__hdbmsCoverageControl.status()")
-                assert probe['afterConfirm']['paused'] and probe['afterConfirm']['sent']==probe['paused']['sent'],probe
-                probe['beforeCounters']=counts;probe['afterCounters']=actual
-        finally:
-            if probe is not None:p.evaluate("__hdbmsCoverageControl.resume()")
+        if probe is not None:assert counts==probe
+        p.evaluate('sc2.prepared=sc2.last')
+        help_roundtrip(p);assert sc2_counts(p)==counts and p.evaluate('sc2.prepared===sc2.last')
+        p.locator('#help-toggle').click();expect(p.locator('#help-panel')).to_be_visible()
+        # Two confirm clicks in one task, then another stale callback after removal.
+        with p.expect_download() as d:
+            p.evaluate("""()=>{const yes=window.sc2Yes=document.getElementById('compact-confirm');yes.click();yes.click()}""")
+        dest=tmp/f'sc2-double-{kind}.{kind}';d.value.save_as(dest)
+        assert p.evaluate("""({raw,kind})=>{const d=new DOMParser().parseFromString(raw,'text/html'),n=d.querySelectorAll('#help-text');return !d.querySelector('parsererror')&&d.getElementById('help-panel').hasAttribute('hidden')&&n.length===1&&n[0].textContent===document.getElementById('help-text').textContent;}""",{'raw':dest.read_text('utf8'),'kind':kind})
+        p.locator('#help-close').click()
+        expect(p.locator('#compact-preview')).to_have_count(0);p.evaluate('sc2Yes.click()')
+        p.wait_for_function('n=>sc2.revokes===n+1',arg=counts['revokes'])
+        actual=sc2_counts(p);expected={**counts,'dispatch':counts['dispatch']+1,'urls':counts['urls']+1,'revokes':counts['revokes']+1}
+        assert actual==expected,(counts,actual)
+        assert p.evaluate('sc2.same') is True and len(downloads)==1
         if probe is not None:
-            p.wait_for_function("n=>__hdbmsCoverageControl.status().sent>n",arg=probe['paused']['sent'])
-            probe['resumed']=p.evaluate("__hdbmsCoverageControl.status()")
-            assert not probe['resumed']['paused']
+            coverage_checkpoint('sc2-after',p.main_frame,'src/app.js')
+            assert sc2_counts(p)==actual
             target=Path(os.environ['HDBMS_COVERAGE_BROWSER'])/f'sc2-a04-{kind}.json'
-            target.write_text(json.dumps(probe,ensure_ascii=False,indent=2),'utf8')
-            print('SC2-A04 COVERAGE TRANSPORT ISOLATION PASS',kind,json.dumps(probe),flush=True)
+            target.write_text(json.dumps({'beforeConfirm':counts,'afterConfirm':actual,'pullNoninterference':True},ensure_ascii=False,indent=2),'utf8')
+            print('SC2-A04 PULL NONINTERFERENCE PASS',kind,flush=True)
         assert extract(dest.read_bytes(),kind)['head'] is None
         assert save(p,tmp/f'sc2-final-source-{kind}.{kind}')==before
-        results.append({'format':kind,'fieldCancellation':True,'hashCancellation':True,'xmlFault':kind=='xml','beforeConfirm':counts,'afterConfirm':actual,'sameBlob':True,'downloads':len(downloads),'sourceSha256':hashlib.sha256(before).hexdigest(),'outputSha256':hashlib.sha256(dest.read_bytes()).hexdigest()})
+        results.append({'format':kind,'fieldCancellation':True,'hashCancellation':True,'serializerFault':True,'beforeConfirm':counts,'afterConfirm':actual,'sameBlob':True,'downloads':len(downloads),'sourceSha256':hashlib.sha256(before).hexdigest(),'outputSha256':hashlib.sha256(dest.read_bytes()).hexdigest()})
         p.close();print('SC2 NATIVE DISPATCH PASS',kind,json.dumps(results[-1]),flush=True)
     return results
 
@@ -267,7 +243,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
     evidence=[]
     try:
         for transport in ['file','https']:
-            for kind in ['html','xml']:
+            for kind in ['html']:
                 p=ctx.new_page();p.on('dialog',lambda d:d.accept());errors=[];downloads=[]
                 p.on('pageerror',lambda e:errors.append(str(e)));p.on('download',lambda d:downloads.append(d))
                 url=(ROOT/'dist'/f'html_dbms.{kind}').as_uri() if transport=='file' else origin+f'html_dbms.{kind}'
@@ -355,6 +331,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
         install_hooks(p)
         # cancellation during native await; retry must succeed
         p.evaluate('c58.hold=true');p.locator('#compact').click();p.locator('#compact-private').click();p.wait_for_function('c58.entered')
+        held=p.evaluate('c58.crypto');help_roundtrip(p);assert p.evaluate('c58.crypto')==held
         cancel(p);p.evaluate('c58.release()');p.wait_for_function("document.getElementById('status').textContent.includes('STALE_TRANSACTION')")
         assert not downloads
         # superseding open while waiting for confirmation

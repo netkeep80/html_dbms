@@ -128,4 +128,105 @@ async function stabilization(){
  assert.throws(()=>db.writePhysical(physical,b64(Buffer.alloc(16,3)),'A'.repeat(2048)),{code:'RESOURCE_LIMIT'});
  assert.deepEqual(db.storeInfo(physical),stored);console.log('N3-A03 CONTAINER PASS',JSON.stringify({bytes:stored.bytes,limit:size,reopen:'complete',refusedBeforeEncrypt:true}));
 }
-(async()=>{await stabilization();await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});
+async function directContracts(){
+ const id=Buffer.from(Array.from({length:16},(_,i)=>i)),hash=Buffer.from(Array.from({length:32},(_,i)=>255-i)),combined=Buffer.concat([id,hash]),head=b64(combined);
+ const independentlyAddressed=x=>b64(crypto.createHash('sha256').update(x).digest().subarray(0,16));
+ assert.equal(await db.rootId(hash),independentlyAddressed(hash),'HDBMS-01.2.1 bytes');
+ assert.equal(await db.rootId(b64(hash)),independentlyAddressed(hash),'HDBMS-01.2.1 string');
+ assert.equal(await db.successorId(head),independentlyAddressed(combined),'HDBMS-01.2.2');
+ assert.equal(db.packHead(id,hash),head,'HDBMS-01.2.3 raw concatenation');
+ assert.equal(db.packHead(b64(id),b64(hash)),head,'HDBMS-01.2.3 canonical components');
+ const u=db.unpackHead(head);assert.equal(u.id,b64(id));assert.equal(u.hash,b64(hash));assert.deepEqual(Buffer.from(u.idBytes),id);assert.deepEqual(Buffer.from(u.hashBytes),hash);
+ assert.equal(db.validHead(head),true);assert.equal(db.validHead('A'.repeat(64)),true);
+ for(const h of [null,undefined,123,{},'',head.slice(1),head+'A','='+head.slice(1),head.slice(0,-1)+'+']){
+  assert.equal(db.validHead(h),false);assert.throws(()=>db.unpackHead(h),{code:'INVALID_HEAD'});await assert.rejects(db.successorId(h),{code:'INVALID_HEAD'});
+ }
+ for(const x of [new Uint8Array(15),new Uint8Array(17),{},null,42])assert.throws(()=>db.packHead(x,hash),{code:'INVALID_HEAD'});
+ for(const x of [new Uint8Array(31),new Uint8Array(33),{},null,42]){assert.throws(()=>db.packHead(id,x),{code:'INVALID_HEAD'});await assert.rejects(db.rootId(x),{code:'INVALID_HEAD'});}
+ for(const x of [b64(id).slice(0,-1)+'B','A=','+A','A'])assert.throws(()=>db.packHead(x,hash),{code:'INVALID_BASE64'});
+ for(const x of [b64(hash).slice(0,-1)+'B','A=','+A','A'])await assert.rejects(db.rootId(x),{code:'INVALID_BASE64'});
+ const accepted=[null,true,false,0,1.25,'ASCII','\u0000\b\n\u0410\u{1f600}',[1,null],Object.assign(Object.create(null),{x:1})];for(const x of accepted)assert.equal(db.assertJson(x),undefined);
+ for(const x of ['\ud800','\udc00',{'\ud800':1},new Date(),Object.create({x:1}),[,,],Object.defineProperty({},'x',{value:1}),{[Symbol('x')]:1},Object.defineProperty({},'x',{enumerable:true,get(){throw Error('must not read accessor');}})])assert.throws(()=>db.assertJson(x),{code:'INVALID_JSON'});
+ for(const x of [-0,NaN,Infinity,-Infinity,Number.MAX_SAFE_INTEGER+1])assert.throws(()=>db.assertJson(x),{code:'INVALID_NUMBER'});
+ const cycle={};cycle.self=cycle;assert.throws(()=>db.assertJson(cycle),{code:'INVALID_JSON'});
+ const empty={format:db.VERSION,head:null,records:{}};assert.deepEqual(db.validateStore(empty),{count:0,bytes:0});
+ const ct=b64(Buffer.alloc(16,123)),slot=b64(id),envelope={format:db.VERSION,head,records:{[slot]:ct}};
+ const saved=JSON.stringify(envelope);assert.deepEqual(db.validateStore(envelope),{count:1,bytes:27+ct.length});assert.equal(JSON.stringify(envelope),saved);
+ for(const v of [null,{}, {...empty,format:'HTML_DBMS/4'}])assert.throws(()=>db.validateStore(v),{code:'UNSUPPORTED_STORAGE'});
+ for(const v of [{...empty,extra:0},{format:db.VERSION,head:null},{...empty,head:'x'},{...empty,records:[]},{...empty,records:{wrong:ct}},{...empty,records:{[slot]:42}},{...empty,records:{[slot]:'A'}},{...empty,records:{[slot]:ct.slice(0,-1)+'B'}},{...empty,[Symbol('x')]:0}])assert.throws(()=>db.validateStore(v),{code:'INVALID_RECORD'});
+ assert.throws(()=>db.revision({}),{code:'UNMANAGED_STORE'});
+ const A=Buffer.alloc(0),C=Buffer.alloc(4),p=Buffer.alloc(48);
+ assert.deepEqual(Buffer.from(db.message(null,null,A,C)),Buffer.alloc(6));
+ assert.deepEqual(Buffer.from(db.message(p,stamp,A,C)),Buffer.concat([Buffer.of(1),p,Buffer.from(stamp),Buffer.alloc(5)]));
+ for(const [prev,time] of [[Buffer.alloc(47),stamp],[p,'2026-02-30T00:00:00.000Z'],[p,'2026-01-01T00:00:00Z']])assert.throws(()=>db.message(prev,time,A,C),{code:'INVALID_EVENT'});
+ const good=db.message(p,stamp,A,C),badUtf8=Buffer.from(good),badDate=Buffer.from(good);badUtf8[49]=255;badDate[49]=88;
+ for(const M of [Buffer.alloc(5),Buffer.of(2,0,0,0,0,0),Buffer.of(1,0,0,0,0,0),badUtf8,badDate]){
+  assert.throws(()=>db.header(M),{code:'INVALID_EVENT'});
+  const s=db.newStore(),v=seal(M),h=place(s,v),before=db.snapshot(s),rev=db.revision(s),result=await db.verifyDatabase(s,h);
+  assert.equal(result.status,'invalid-content');assert.equal(result.code,'INVALID_EVENT');assert.deepEqual(db.snapshot(s),before);assert.equal(db.revision(s),rev);
+ }
+ console.log('R2-02a DIRECT CORE CONTRACTS PASS: independent IDH, canonical components, strict JSON and store, exact message guards');
+}
+async function directRecoveryAndGrammar(){
+ assert.deepEqual(db.parseJson('{"a" \t :1}'),{a:1});
+ assert.equal(db.parseJson('"\\ud83d\\ude00"'),'\u{1f600}');
+ for(const text of ['"\\q"','"\u0001"','{"a":1 "b":2}','{"n":01}','1e'])assert.throws(()=>db.parseJson(text),{code:'INVALID_JSON'},text);
+ assert.throws(()=>db.parseJson('1e999'),{code:'INVALID_NUMBER'});
+ const B=Buffer.from('abcabcabc'),C=db.compress(B);assert.deepEqual(C,db.compress(B,new Uint8Array()));assert.deepEqual(Buffer.from(db.decompress(C)),B);
+ const s=db.newStore(),g=db.commit(s,(await db.genesis(s)).stage);assert.deepEqual(db.readState(s,g),{});
+ const other=db.newStore(),explicit=db.commit(other,(await db.genesis(other,{})).stage);assert.equal(g,explicit);
+ const P=[{op:'add',path:'/a',value:1}],h=await append(s,g,P,{publish:true}),tail=await append(s,h,[{op:'add',path:'/b',value:2}]);
+ const before=db.snapshot(s),rev=db.revision(s),proof=db.proofInfo(s,tail),debug=JSON.parse(await db.debugDatabase(s,tail));
+ assert.equal(debug.status,'complete');assert.equal(debug.head,tail);assert.equal(debug.events,3);assert.equal(debug.records.length,3);
+ for(const [i,head] of [g,h,tail].entries()){
+  const row=debug.records[i];assert.equal(row.head,head);assert.equal(row.previous,i===0?null:[g,h,tail][i-1]);assert.equal(row.timestamp,i===0?null:stamp);
+  assert.equal(row.message,b64(unseal(s,head)));assert.deepEqual(row.payload,[{},P,[{op:'add',path:'/b',value:2}]][i]);
+ }
+ assert.deepEqual(db.snapshot(s),before);assert.equal(db.revision(s),rev);assert.deepEqual(db.proofInfo(s,tail),proof);
+ assert.equal((await db.openDatabase(s,g)).status,'complete');const replacement=await append(s,g,[{op:'add',path:'/new',value:true}],{overwrite:true});
+ const broken=db.snapshot(s),r=db.revision(s),p=db.proofInfo(s,replacement);assert.equal(broken.head,tail);
+ const brokenDebug=JSON.parse(await db.debugDatabase(s,tail));assert.equal(brokenDebug.status,'broken');assert.equal(brokenDebug.sourceHead,tail);assert.equal(brokenDebug.failedHead,h);assert.equal(brokenDebug.authenticatedDescendants,1);assert.equal(Object.hasOwn(brokenDebug,'records'),false);
+ for(const args of [[],[{}],[{confirm:false}]]){await assert.rejects(db.recover(s,tail,g,...args),{code:'RECOVERY_DENIED'});assert.deepEqual(db.snapshot(s),broken);assert.equal(db.revision(s),r);assert.deepEqual(db.proofInfo(s,replacement),p);}
+ let calls=0;const stop=Object.assign(new Error('test guard cancelled'),{code:'STALE_TRANSACTION'});
+ await assert.rejects(db.recover(s,tail,g,{confirm:true,guard(){if(++calls>=3)throw stop;}}),e=>e===stop);assert.ok(calls>=3);assert.deepEqual(db.snapshot(s),broken);assert.equal(db.revision(s),r);assert.deepEqual(db.proofInfo(s,replacement),p);
+ const z=await db.recover(s,tail,g,{confirm:true});const expected=structuredClone(broken);expected.head=g;delete expected.records[db.physicalId(tail)];
+ assert.deepEqual(z,{head:g,deleted:[db.physicalId(tail)],keptInvalidSlot:db.physicalId(replacement)});assert.deepEqual(db.snapshot(s),expected);assert.equal(db.revision(s),r+1);assert.deepEqual(db.readState(s,g),{});assert.equal((await db.verifyDatabase(s,replacement)).status,'complete');
+ console.log('R2-02e STRICT GRAMMAR, DEFAULTS, DEBUG AND PUBLISHED RECOVERY PASS');
+}
+async function directRetainedGuards(){
+ const [s,h]=await make({a:1});
+ const invalidPointer='/'+String.fromCharCode(0xdc00),before=db.snapshot(s),rev=db.revision(s),proof=db.proofInfo(s,h);
+ assert.throws(()=>db.readState(s,h,invalidPointer),{code:'INVALID_JSON'});
+ assert.deepEqual(db.snapshot(s),before);assert.equal(db.revision(s),rev);assert.deepEqual(db.proofInfo(s,h),proof);
+ const fresh=db.adoptStore(before);let guarded=0;
+ const debug=JSON.parse(await db.debugDatabase(fresh,h,{guard(){guarded++;}}));
+ assert.ok(guarded>0);assert.equal(debug.status,'complete');assert.equal(debug.records.length,1);assert.deepEqual(debug.records[0].payload,{a:1});
+ assert.equal(debug.records[0].message,b64(unseal(s,h)));assert.deepEqual(db.snapshot(fresh),before);assert.equal(db.revision(fresh),0);
+ assert.throws(()=>db.readState(fresh,h),{code:'UNVERIFIED_HEAD'});
+ const stop=Object.assign(new Error('debug cancellation'),{code:'STALE_TRANSACTION'});
+ await assert.rejects(db.debugDatabase(fresh,h,{guard(){throw stop;}}),e=>e===stop);assert.deepEqual(db.snapshot(fresh),before);assert.equal(db.revision(fresh),0);
+ const h1=await append(s,h,[{op:'add',path:'/b',value:1}]),tail=await append(s,h1,[{op:'add',path:'/c',value:2}],{publish:true});
+ assert.equal((await db.openDatabase(s,h)).status,'complete');const replacement=await append(s,h,[{op:'add',path:'/new',value:true}],{overwrite:true});
+ const rawStore=db.snapshot(s),adopted=db.adoptStore(rawStore),expected=structuredClone(rawStore);expected.head=h;delete expected.records[db.physicalId(tail)];
+ let calls=0;const actual=await db.recover(adopted,tail,h,{confirm:true,guard(){calls++;}});
+ assert.ok(calls>0);assert.deepEqual(actual,{head:h,deleted:[db.physicalId(tail)],keptInvalidSlot:db.physicalId(replacement)});assert.deepEqual(db.snapshot(adopted),expected);assert.equal(db.revision(adopted),1);assert.deepEqual(db.readState(adopted,h),{a:1});assert.deepEqual(db.snapshot(s),rawStore);
+ // Isolated module only: retain exact production body and original Istanbul map;
+ // append test exports after the ESM seam, never export private names in delivery.
+ const original=fs.readFileSync(require('node:path').join(__dirname,'../src/core.js'),'utf8');
+ assert.match(original,/export \{[A-Za-z0-9_,]+\};\s*$/);
+ const suffix='\nexport {jsonEqual,diagnose,meta,stages,stageLease};\nexport function faultLease(stage){stageLease=new WeakRef(stage);}\n';
+ const isolated=await import('data:text/javascript;base64,'+Buffer.from(original+suffix).toString('base64'));
+ assert.equal(isolated.jsonEqual(new Date(0),{}),false);assert.equal(isolated.jsonEqual({},Object.create({a:1})),false);
+ assert.equal(isolated.jsonEqual(Object.assign(Object.create(null),{a:1}),{a:1}),true);
+ assert.deepEqual(isolated.diagnose(Object.assign(Error('legacy'),{code:'UNSUPPORTED_STORAGE'}),h),{status:'incompatible',code:'UNSUPPORTED_STORAGE',message:'legacy',sourceHead:h});
+ const unknown=Object.assign(Error('unexpected'),{code:'TEST_UNKNOWN'});assert.throws(()=>isolated.diagnose(unknown,h),e=>e===unknown);
+ const store=isolated.newStore(),candidate=(await isolated.genesis(store,{x:1})).stage,meta=isolated.meta(store),entry=isolated.stages.get(candidate);
+ const sentinel=Object.freeze({});meta.activeStage=sentinel;isolated.faultLease(sentinel);entry.rev++;
+ const snapshot=isolated.snapshot(store),revision=isolated.revision(store);
+ assert.throws(()=>isolated.commit(store,candidate),{code:'STALE_TRANSACTION'});
+ assert.deepEqual(isolated.snapshot(store),snapshot);assert.equal(isolated.revision(store),revision);assert.equal(meta.proof,null);
+ assert.equal(isolated.stages.has(candidate),false);assert.equal(entry.closed,true);assert.equal(meta.activeStage,sentinel);assert.equal(isolated.stageLease.deref(),sentinel);
+ for(const name of ['jsonEqual','diagnose','meta','stages','stageLease','faultLease'])assert.equal(Object.hasOwn(db,name),false);
+ console.log('R2-02l CORE ADOPTED DEBUG/RECOVERY, SCALAR AND ISOLATED PRIVATE FAULT GUARDS PASS');
+}
+(async()=>{await directRetainedGuards();await directRecoveryAndGrammar();await directContracts();await stabilization();await golden();pointers();await negative();await atomic();await dictionaryHistory();console.log('N3 PRODUCTION CORE PASS');})().catch(e=>{console.error(e);process.exitCode=1;});

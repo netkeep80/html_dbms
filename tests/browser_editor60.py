@@ -1,4 +1,4 @@
-"""U1 native editor witness, exact production HTML/XML, file and test HTTPS."""
+"""U1 native editor witness, exact production HTML, file and test HTTPS."""
 from functools import partial
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from pathlib import Path
@@ -7,15 +7,11 @@ from threading import Thread
 import json,os,re,ssl,subprocess
 from playwright.sync_api import sync_playwright,expect
 from browser_network import block_service_workers
-from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value,select_value
+from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,submit_patch,exact_value,read_value,debug_value,select_value,help_roundtrip
 
 ROOT=Path(__file__).resolve().parents[1]
 def input_json(page,name,raw):
-    # Playwright rejects lower-case XHTML tagName; use actual native FileList
-    # and change event, as the existing browser_n3 XML container-import witness.
-    if 'xml' in page.evaluate('document.contentType'):
-        page.locator('#json-file').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(p.raw)],p.name,{type:'application/json'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'name':name,'raw':list(raw)})
-    else:page.locator('#json-file').set_input_files({'name':name,'mimeType':'application/json','buffer':raw})
+    page.locator('#json-file').set_input_files({'name':name,'mimeType':'application/json','buffer':raw})
     page.wait_for_function("document.getElementById('json-file').value==='' ")
 def selected(page,pointer):
     page.locator('#ed-pointer').fill(pointer);page.locator('#ed-read').click()
@@ -72,7 +68,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
     block_service_workers(ctx,network)
     try:
         for transport in ['file','https']:
-            for kind in ['html','xml']:
+            for kind in ['html']:
                 page=ctx.new_page();errors=[];downloads=[];prompts=[];choices={'discard':True,'stop':True,'refuse':None}
                 page.on('pageerror',lambda e:errors.append(str(e)));page.on('download',lambda d:downloads.append(d))
                 def dialog(d):
@@ -97,6 +93,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 # Dirty Save: cancel preserves draft, explicit discard saves committed data.
                 append_raw(page,[{'op':'add','path':'/secret','value':'N60_UNCOMMITTED_SENTINEL'}])
                 selected(page,'/secret');assert exact_value(page)=='N60_UNCOMMITTED_SENTINEL'
+                help_roundtrip(page,'#ed-help');assert json.loads(page.locator('#value').text_content())=='N60_UNCOMMITTED_SENTINEL'
                 choices['discard']=False;before=len(downloads);page.locator('#ed-save').click()
                 expect(page.locator('#json-editor')).to_be_visible();assert len(downloads)==before and page.locator('#current-root').text_content()==g
                 choices['discard']=True
@@ -129,14 +126,18 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 page.locator('#ed-stop').click()
                 assert page.locator('#current-root').text_content()==g
                 page.locator('#ed-apply').click();expect(page.locator('#tx-ordinal')).to_have_text('1 / 4')
+                help_roundtrip(page,'#tx-help')
                 h=commit(page);close_editor(page)
                 expected={'entry':None,'doc':{'':None,'a/b':'changed😀','~':1.5,'__proto__':malicious,'array':[2,3,1],'text':long,'copied':'changed😀'}}
                 assert read_value(page)==expected
                 # History/Debug selected authenticated event, then whole snapshot.
-                debug=debug_value(page);assert debug['previous']==g and debug['head']==h and len(debug['payload'])==4 and 'dictionaryPatch' in debug
+                debug=debug_value(page,close=False);assert debug['previous']==g and debug['head']==h and len(debug['payload'])==4 and 'dictionaryPatch' in debug
+                last_page=page.locator('#value').text_content();help_roundtrip(page,'#ed-help');assert page.locator('#value').text_content()==last_page
+                close_editor(page)
                 open_editor(page,'history')
                 page.locator('#ed-documents').get_by_role('button',name=re.compile(r'^0 · genesis')).click()
                 expect(page.locator('#ed-exact')).to_be_visible();assert exact_value(page)['payload']=={'entry':None}
+                help_roundtrip(page,'#ed-help');assert json.loads(page.locator('#value').text_content())['payload']=={'entry':None}
                 page.locator('#ed-documents').get_by_role('button',name='Открыть снимок всей БД').click()
                 expect(page.locator('#current-root')).to_have_text(g);assert read_value(page)=={'entry':None}
                 page.locator('#head').fill(h);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(h)

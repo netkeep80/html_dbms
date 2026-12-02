@@ -9,7 +9,7 @@ let observed=seam(source,'function temporary(...sizes){','function temporary(...
 observed=seam(observed,'function measureJson(x,limits=STATE,b){','function measureJson(x,limits=STATE,b){globalThis.__c58trace?.push({kind:"measure"});');
 observed=seam(observed,'function strictBytes(B,limits=RECORD,beforeParse=null){','function strictBytes(B,limits=RECORD,beforeParse=null){globalThis.__c58trace?.push({kind:"strict",bytes:B.length});');
 observed=seam(observed,'async function seal(M,previous,check,admit){','async function seal(M,previous,check,admit){globalThis.__c58trace?.push({kind:"seal",bytes:M.length});');
-observed=seam(observed,'// Every private caller supplies its captured cancellation guard.','if(compaction)globalThis.__c58trace?.push({kind:"replay",extra,preparedProofAbsent:meta(s).proof===null});\n // Every private caller supplies its captured cancellation guard.');
+observed=seam(observed,'async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null,compaction=false}){','async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null,compaction=false}){\n if(compaction)globalThis.__c58trace?.push({kind:"replay",extra,preparedProofAbsent:meta(s).proof===null});');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'c58-reserve-')),file=path.join(dir,'observed.mjs');fs.writeFileSync(file,observed);const db=require(file);
 async function make(S){const s=db.newStore(),r=await db.genesis(s,S,{publish:true});return {s,h:db.commit(s,r.stage)};}
 async function run(s,h,full){
@@ -24,7 +24,7 @@ async function run(s,h,full){
   assert.ok(trace.findIndex(x=>x.kind==='measure')>0);
   assert.ok(trace.findIndex(x=>x.kind==='strict')>trace.findIndex(x=>x.kind==='measure'));
   assert.ok(trace.findIndex(x=>x.kind==='seal')<trace.findIndex(x=>x.kind==='replay'));
-  const exportArgs={format:'html',templateBytes:150000,templateNodes:256};
+  const exportArgs={templateBytes:150000,templateNodes:256};
   if(full){assert.throws(()=>db.compactExport(r.candidate,{...exportArgs,templateBytes:8*MiB}),{code:'RESOURCE_LIMIT'});assert.ok(trace.at(-1).total>db.LIMITS.temporaryBytes);}
   const x=db.compactExport(r.candidate,exportArgs);
   const last=trace.at(-1);assert.equal(last.total,base+2*r.info.afterBytes+16+12*x.expectedBytes+4*exportArgs.templateBytes+32*exportArgs.templateNodes+db.EDITOR_LIMITS.uiBytes);

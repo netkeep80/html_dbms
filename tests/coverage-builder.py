@@ -50,7 +50,6 @@ def witnesses(root, b):
     literal = 'a\\b'+chr(96)+'\n'+chr(36)+'{x}'
     decoded = subprocess.check_output(['node','-e','console.log(JSON.stringify('+b.literal(literal)+'))'],text=True)
     assert json.loads(decoded) == literal
-    assert b.cdata('a]]>b') == '<![CDATA[a]]]]><![CDATA[>b]]>'
     core, browser = src/'core.js', src/'browser-core.js'
     with change(core, 'invalid export'):
         fail(b.compile_sources,'Unsupported core module boundary')
@@ -58,10 +57,35 @@ def witnesses(root, b):
         fail(b.compile_sources,'Unsupported core module boundary')
     with change(browser, "import {NonexistentExport} from './core.js';\n"):
         fail(b.compile_sources,'Unsupported core module boundary')
-    with change(src/'architecture.txt','--'):
-        fail(b.compile_sources,'Invalid architectural XML comment')
-    with change(root/'LICENSE','end-'):
-        fail(b.compile_sources,'Invalid architectural XML comment')
+    from html.parser import HTMLParser
+    class Help(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True);self.inside=False;self.count=0;self.text=''
+        def handle_starttag(self,tag,attrs):
+            assert not self.inside,'help must contain text only'
+            if dict(attrs).get('id')=='help-text':
+                assert tag=='div';self.inside=True;self.count+=1
+        def handle_endtag(self,tag):
+            if self.inside:assert tag=='div';self.inside=False
+        def handle_data(self,data):
+            if self.inside:self.text+=data
+    adversarial='\n-- <&> >'+' <script>globalThis.BAD=1</script><iframe src="https://help.invalid/"> </iframe>\n/* CORE_JS */ /* APP_JS */ <!-- ARCHITECTURE_TEXT -->\n😀\t\nend-'
+    with change(src/'architecture.txt',adversarial),change(root/'LICENSE','end-'):
+        b.build()
+        expected=adversarial+'\nЛИЦЕНЗИЯ (оригинал):\nend-'
+        h=Help();h.feed((root/'dist/html_dbms.html').read_text('utf8'));h.close()
+        assert h.count==1 and h.text==expected and not h.inside
+    for bad in ('\x00','\r'):
+        with change(src/'architecture.txt',bad):
+            fail(b.compile_sources,'Invalid help text NUL or CR')
+    file=src/'architecture.txt';old=file.read_bytes()
+    try:
+        file.write_bytes(b'\xff');fail(b.compile_sources,'invalid start byte')
+    finally:file.write_bytes(old)
+    index=src/'index.html';text=index.read_text('utf8');marker='<!-- ARCHITECTURE_TEXT -->'
+    for bad in ('',marker+marker):
+        with change(index,text.replace(marker,bad)):
+            fail(b.build,'exactly one marker')
     if (src/'json-editor.js').exists():
         app = src/'app.js'
         text = app.read_text('utf8')
@@ -72,38 +96,18 @@ def witnesses(root, b):
     for bad in ('','/* CORE_JS *//* CORE_JS */'):
         invalid = {**compiled,'template':compiled['template'].replace('/* CORE_JS */',bad)}
         fail(lambda: b.sources(invalid),'exactly one insertion marker')
-    def parser(text):
-        p=b.XHTMLBuilder()
-        p.feed(text)
-        p.close()
-        return p
-    fail(lambda: parser('<!doctype svg>'),'Unexpected document declaration')
-    fail(lambda: parser('<html xmlns="urn:x">'),'already declares xmlns')
-    fail(lambda: parser('<div></p>'),'Unbalanced HTML template')
-    fail(lambda: parser('</p>'),'Unbalanced HTML template')
-    fail(lambda: parser('<!--a--b-->'),'Invalid XML comment')
-    fail(lambda: b.XHTMLBuilder().handle_comment('bad-'),'Invalid XML comment')
-    fail(lambda: parser('<html>').finish(),'Unclosed HTML elements')
-    fail(lambda: parser('<root/>').finish(),'XHTML root namespace missing')
-    fail(lambda: parser('<html></html>').finish(),'XML lacks db-store')
-    p = parser('<html><meta charset="utf-8"/><div disabled/><script id="db-store">{}</script></html>')
-    p.handle_endtag('meta') # HTML void end tags are ignored.
-    assert 'disabled="disabled"' in p.finish()
-    p = b.XHTMLBuilder()
-    p.handle_entityref('amp')
-    assert p.parts == ['&amp;amp;']
     index = src/'index.html'
     text = index.read_text('utf8')
     for bad in ('','/* CORE_JS *//* CORE_JS */'):
         with change(index,text.replace('/* CORE_JS */',bad)):
-            fail(b.build,'XML insertion marker must occur exactly once')
+            fail(b.build,'expected exactly one insertion marker')
     app=src/'app.js'
     with change(app,app.read_text('utf8')+'\n/* APP_JS */\n'):
         fail(b.build,'Unexpanded source marker')
     b.build()
-    first = [(root/'dist'/('html_dbms.'+ext)).read_bytes() for ext in ('html','xml')]
+    first = [(root/'dist'/('html_dbms.'+ext)).read_bytes() for ext in ('html',)]
     b.build()
-    assert first == [(root/'dist'/('html_dbms.'+ext)).read_bytes() for ext in ('html','xml')]
+    assert first == [(root/'dist'/('html_dbms.'+ext)).read_bytes() for ext in ('html',)]
 
 def measure(root, out, ref, exercise=witnesses):
     root=Path(root).resolve()

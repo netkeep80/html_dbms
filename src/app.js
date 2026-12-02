@@ -1,12 +1,12 @@
-/* Доверенная системная оболочка /5. Приложение никогда не получает store или proof. */
+
 (function(){
 'use strict';
 /* JSON_EDITOR */
 const db=HTML_DBMS,$=id=>document.getElementById(id);
-const XHTML_NS='http://www.w3.org/1999/xhtml',XML_CONTAINER=/\b(?:xml|xhtml\+xml)\b/i.test(document.contentType||'');
-const makeElement=tag=>XML_CONTAINER?document.createElementNS(XHTML_NS,tag):document.createElement(tag);
+const HTML_NS='http://www.w3.org/1999/xhtml';
+const makeElement=tag=>document.createElement(tag);
 const SANDBOX_DOCUMENT='/* SANDBOX_DOCUMENT */';
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
 const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
@@ -42,8 +42,8 @@ async function open(h){
  head=h;update();syncUrl();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
-// Системный DOM, не iframe. Одновременно отображается одна операция;
-// каждый JSON-фрагмент читается из того же opaque stage, по 4096 UTF-16.
+
+
 function appendText(parent,tag,text,id){
  const e=makeElement(tag);if(id)e.id=id;e.textContent=text;parent.appendChild(e);return e;
 }
@@ -62,25 +62,26 @@ function jsonView(parent,label,read,id,collapse){
  }
  prev.onclick=()=>{try{offset=previousOffset;render();}catch(e){abortPreview(e);}};
  next.onclick=()=>{try{if(nextOffset!==null){offset=nextOffset;render();}}catch(e){abortPreview(e);}};
- // Закрытое представление не означает пропущенные данные: первый фрагмент
- // уже точен, а summary явно сообщает о доступных деталях.
+ 
+ 
  render();if(nextOffset!==null){details.removeAttribute('open');details.firstChild.textContent=label+' (свёрнуто/сокращено; открыть детали)';}else if(collapse==='always')details.removeAttribute('open');
  return details;
 }
 function abortPreview(e){if(pendingPreview)pendingPreview.finish(false,e);}
 function trustedPreview(stage,ctx){
  guard(ctx);const info=db.previewInfo(stage);
- // run/RPC удерживают busy до завершения edit; конкурентного preview нет.
+ 
  return new Promise((resolve,reject)=>{
   const box=makeElement('section');box.id='tx-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','tx-title');
   const finish=(ok,e)=>{
-   // Отложенный обработчик старого окна не может закрыть новое окно.
+   
    if(pendingPreview?.stage!==stage)return;pendingPreview=null;box.remove();
    if(!ok)db.cancel(stage);if(e)reject(e);else resolve(ok);
   };
   pendingPreview={stage,finish};
   try{
    appendText(box,'h2','Точный предпросмотр атомарной транзакции','tx-title');
+   appendText(box,'button','Помощь','tx-help').onclick=toggleHelp;
    appendText(box,'p','Исходный IDH: '+info.sourceHead,'tx-source');
    appendText(box,'p','IDH кандидата: '+info.head,'tx-candidate');
    appendText(box,'p','Физическое хранилище: '+info.beforeBytes+' → '+info.afterBytes+' Б (Δ '+(info.deltaBytes>=0?'+':'')+info.deltaBytes+' Б)','tx-size');
@@ -132,12 +133,12 @@ async function edit(ops,ctx){
   const overwrite=info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
- // Commit уже завершён. Ошибки отображения не изменяют результат RPC.
+ 
  try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed};
 }
 async function create(raw=''){
- if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML/XML.');
+ if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML.');
  const c=context(),value=db.parseJson(raw.trim()?raw:'{"entry":null}');
  if(!confirm('Создать новую БД из JSON object?'))return;
  const res=await db.genesis(store,value,{publish:true});let ok=false;try{guard(c);checkSize(templateBytes+res.storeBytes);head=db.commit(store,res.stage);ok=true;}finally{if(!ok)db.cancel(res.stage);}
@@ -167,7 +168,7 @@ function launch(entry){
     else if(m.method==='patch'){
      if(busy)throw Error('Запись уже выполняется');busy=true;writing=true;
      const result=await edit(p.operations,c);
-     // Перед отзывом сессии доставляем положительный ответ о состоявшемся commit.
+     
      if(result.changed)s.closing=m.id;
      reply(true,{head:result.head});committedChange=result.changed;
     }else throw Error('Неизвестный RPC');
@@ -180,51 +181,28 @@ function launch(entry){
 }
 async function containerText(file){checkSize(file.size);return new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());}
 function readStoreFromDocument(raw){
- // XML declarations/entities/processing instructions могут иметь внешние эффекты.
- // Запрещаем их до парсинга, исключая буквальный текст внутри CDATA и комментариев.
- const xml=/^\s*(?:<\?xml\b|<html\b[^>]*\bxmlns\s*=)/i.test(raw);
- let scope;
- if(xml){
-  const markup=raw.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g,'');
-  if(/<!\s*(?:DOCTYPE|ENTITY)\b|<\?(?!xml\s)/i.test(markup))throw Error('Внешние XML декларации запрещены');
-  const parsed=new DOMParser().parseFromString(raw,'application/xml');
-  if(parsed.getElementsByTagName('parsererror').length||parsed.documentElement.localName!=='html'||parsed.documentElement.namespaceURI!==XHTML_NS)throw Error('Некорректный XML/XHTML контейнер');
-  scope=parsed;
- }else{
-  if(!/^\s*(?:<!doctype html\s*>|<html(?:\s|>))/i.test(raw))throw Error('Некорректный HTML контейнер');
-  // Template отдельного HTML-документа инертен: не активирует custom elements, скрипты,
-  // iframe и загрузку изображений. Это применимо и из XML-контейнера.
-  const inert=document.implementation.createHTMLDocument(''),template=inert.createElement('template');
-  template.innerHTML=raw;scope=template.content;
- }
+ if(!/^\s*(?:<!doctype html\s*>|<html(?:\s|>))/i.test(raw))throw Error('Некорректный HTML контейнер');
+ const inert=document.implementation.createHTMLDocument(''),template=inert.createElement('template');
+ template.innerHTML=raw;const scope=template.content;
  const nodes=[],pending=[scope];let templates=0;
  while(pending.length){const tree=pending.pop();for(const node of tree.querySelectorAll('[id="db-store"]')){nodes.push(node);if(nodes.length>1)throw Error('Не найден единственный валидный db-store');}for(const t of tree.querySelectorAll('template'))if(t.content){if(++templates>10000)throw Error('Слишком много вложенных template');pending.push(t.content);}}
- if(nodes.length!==1||nodes[0].localName!=='script'||nodes[0].namespaceURI!==XHTML_NS||nodes[0].getAttribute('type')!=='application/json'||nodes[0].hasAttribute('src')||nodes[0].children.length)throw Error('Не найден единственный валидный db-store');
+ if(nodes.length!==1||nodes[0].localName!=='script'||nodes[0].namespaceURI!==HTML_NS||nodes[0].getAttribute('type')!=='application/json'||nodes[0].hasAttribute('src')||nodes[0].children.length)throw Error('Не найден единственный валидный db-store');
  return db.parseStore(nodes[0].textContent);
 }
-// В HTML преобразуется чистый XHTML-шаблон, а не рабочий DOM.
-function htmlSerialize(node){if(node.nodeType===3||node.nodeType===4)return node.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');if(node.nodeType===8)return '<!--'+node.data+'-->';if(node.nodeType!==1)return '';const tag=node.localName;const attrs=Array.from(node.attributes).filter(a=>a.name!=='xmlns').map(a=>' '+a.name+'="'+a.value.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')+'"').join('');const start='<'+tag+attrs+'>';if(/^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/.test(tag))return start;const content=tag==='script'?node.textContent.replace(/<\/script/gi,'<\\/script'):tag==='style'?node.textContent:Array.from(node.childNodes).map(htmlSerialize).join('');return start+content+'</'+tag+'>';}
-function exportDocument(data,asXML=XML_CONTAINER){
+function exportDocument(data){
   const doc=exportTemplate.cloneNode(true);
   const storeNode=doc.querySelector('#db-store');
-  // Сериализатор получает textContent физического хранилища в чистой копии;
-  // iframe, вывод диагностики и расшифрованный DOM не попадают в файл.
+  
+  
   storeNode.textContent=JSON.stringify(data).replace(/</g,'\\u003c')
     .replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
-  if(asXML){
-    const xml='<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(doc);
-    // Повторный парсинг: некорректный XML не экспортируется.
-    const parsed=new DOMParser().parseFromString(xml,'application/xml');
-    if(parsed.getElementsByTagName('parsererror').length)throw Error('Экспорт XML некорректен');
-    return xml;
-  }
-  return '<!doctype html>\n'+(XML_CONTAINER?htmlSerialize(doc):doc.outerHTML);
+  return '<!doctype html>\n'+doc.outerHTML;
 }
 
 function save(site=false){
  if(editor.isOpen()&&!editor.close())return;
- checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data,XML_CONTAINER&&!site);checkSize(output.length);const blob=new Blob([output],{type:XML_CONTAINER&&!site?'application/xml':'text/html'});checkSize(blob.size);
- const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
+ checkSize(templateBytes+db.storeInfo(store).bytes);const data=db.snapshot(store);if(site)data.head=null;const output=exportDocument(data);checkSize(output.length);const blob=new Blob([output],{type:'text/html'});checkSize(blob.size);
+ const url=URL.createObjectURL(blob),a=makeElement('a');a.href=url;a.download=site?'index.html':'html_dbms_5_saved.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);notice('Сохранена новая автономная копия.');
 }
 
 function abortCompact(){if(pendingCompact)pendingCompact.abort();}
@@ -250,9 +228,9 @@ async function compactCopy(){
   const publish=await choice;if(publish===null)return;check();
   priv.remove();pub.remove();appendText(box,'p','Подготовка и проверка копии…','compact-progress');
   const res=await db.prepareCompact(ctx.store,ctx.head,{publish,guard:check});candidate=res.candidate;check();
-  const data=db.compactExport(candidate,{format:XML_CONTAINER?'xml':'html',templateBytes:compactTemplateBytes,templateNodes:compactTemplateNodes});
+  const data=db.compactExport(candidate,{templateBytes,templateNodes:compactTemplateNodes});
   checkSize(data.expectedBytes);check();
-  blob=new Blob([exportDocument(data.data)],{type:XML_CONTAINER?'application/xml':'text/html'});
+  blob=new Blob([exportDocument(data.data)],{type:'text/html'});
   if(blob.size!==data.expectedBytes)throw Object.assign(Error('Размер компактной копии не совпадает'),{code:'COMPACTION_MISMATCH'});
   check();const i=db.compactInfo(candidate);
   $('compact-progress').remove();
@@ -262,7 +240,7 @@ async function compactCopy(){
   appendText(box,'p','События выбранной истории: '+i.events+' → 1; не перенесено: '+(i.events-1)+'; физических записей: '+i.count+' → 1; полей корня: '+i.documents,'compact-count');
   const delta=i.deltaBytes,sign=(delta>=0?'+':'')+delta;
   appendText(box,'p','Store: '+i.beforeBytes+' → '+i.afterBytes+' Б (Δ '+sign+' Б)','compact-store-size');
-  appendText(box,'p','Нормализованный экспорт текущего формата (не размер исходного файла): '+(compactTemplateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
+  appendText(box,'p','Нормализованный экспорт HTML (не размер исходного файла): '+(templateBytes+i.beforeBytes)+' → '+blob.size+' Б (Δ '+sign+' Б)','compact-size');
   appendText(box,'p','История не переносится в копию. Исходная БД и файл остаются неизменными. Старые anchors в копии не гарантируются. Размер может увеличиться; IDH может совпасть.');
   appendText(box,'p','Сохраните новый IDH отдельно. Непубликация не отзывает доступ: если IDH совпадает, прежние держатели IDH сохраняют доступ к копии.','compact-access');
   appendText(box,'p',i.head===i.sourceHead?'IDH совпадает с выбранным исходным':'IDH отличается от выбранного исходного','compact-same');
@@ -271,7 +249,7 @@ async function compactCopy(){
   const accepted=new Promise(resolve=>{resolveConfirm=resolve;yes.onclick=()=>resolve(true);});no.focus();
   if(!await accepted)return;check();db.finishCompact(candidate,blob.size);
   delivering=true;
-  url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.'+(XML_CONTAINER?'xml':'html');document.body.appendChild(a);
+  url=URL.createObjectURL(blob);const a=makeElement('a');a.href=url;a.download='html_dbms_5_compact.html';document.body.appendChild(a);
   try{a.click();}catch(e){a.remove();throw e;}
   try{a.remove();box.remove();notice('Загрузка компактной копии инициирована. Сохраните IDH: '+i.head);}catch(e){console.error('Compact download initiated',e);}
   await new Promise(resolve=>setTimeout(resolve,2000));
@@ -284,11 +262,17 @@ async function compactCopy(){
 }
 
 function toggle(which){for(const n of ['info','validation']){const p=$(n+'-panel');p.hidden=n!==which||!p.hidden;}}
+let helpTrigger=null;
+function toggleHelp(e){
+ const panel=$('help-panel');
+ if(panel.hidden){helpTrigger=e.currentTarget;panel.hidden=false;$('help-close').focus();}
+ else{panel.hidden=true;helpTrigger.focus();helpTrigger=null;}
+}
 async function init(){
+ $('help-panel').hidden=true;
  const node=$('db-store');store=db.parseStore(node.textContent);node.textContent='';
  exportTemplate=document.documentElement.cloneNode(true);
- compactTemplateBytes=new Blob([exportDocument({},XML_CONTAINER)]).size-2;
- templateBytes=Math.max(compactTemplateBytes,new Blob([exportDocument({},false)]).size-2);
+ templateBytes=new Blob([exportDocument({})]).size-2;
  compactTemplateNodes=1;const walker=document.createTreeWalker(exportTemplate,NodeFilter.SHOW_ALL);while(walker.nextNode())compactTemplateNodes++;
  checkSize(templateBytes+db.storeInfo(store).bytes);await openInitial();
 }
@@ -313,6 +297,7 @@ async function openEditor(mode='data'){
  }
  await editor.open(context(),mode);
 }
+$('help-toggle').onclick=$('ed-help').onclick=$('help-close').onclick=toggleHelp;
 $('editor-toggle').onclick=()=>run(()=>openEditor());
 $('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);

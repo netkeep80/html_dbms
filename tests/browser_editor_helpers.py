@@ -9,8 +9,6 @@ import json
 from playwright.sync_api import expect
 
 def select_value(page,selector,value):
-    # Playwright input_value/select_option assume HTML tagName casing; XHTML
-    # controls are genuine HTML elements with lower-case names in XML.
     page.locator(selector).evaluate('(e,v)=>{e.value=v;e.dispatchEvent(new Event("change",{bubbles:true}));}',value)
     assert page.locator(selector).evaluate('e=>e.value')==value
 
@@ -73,10 +71,9 @@ def read_value(page,pointer=''):
         # Preserve the active sandbox under test. Reopen the committed physical
         # state on a second page; this additionally verifies authenticated replay.
         h=page.locator('#current-root').text_content()
-        fmt='xml' if 'xml' in page.evaluate('document.contentType') else 'html'
         with TemporaryDirectory(prefix='hdbms-editor-read-') as tmp:
             with page.expect_download() as d:page.locator('#save').click()
-            path=Path(tmp)/('witness.'+fmt);d.value.save_as(path)
+            path=Path(tmp)/'witness.html';d.value.save_as(path)
             other=page.context.new_page();other.on('dialog',lambda d:d.accept())
             try:
                 other.goto(path.as_uri()+'#head='+h)
@@ -99,3 +96,27 @@ def set_head_during_preview(page,h):
 
 def save_current(page):
     page.locator('#ed-save' if page.locator('#json-editor').is_visible() else '#save').click()
+
+
+def help_roundtrip(page, trigger='#help-toggle'):
+    panel=page.locator('#help-panel');expect(panel).to_be_hidden()
+    snapshot="""()=>{const $=id=>document.getElementById(id);return {
+      head:$('head').value,root:$('current-root').textContent,store:$('store-summary').textContent,
+      report:$('validation-report').textContent,status:$('status').textContent,hash:location.hash,
+      edHidden:$('json-editor').hidden,edInert:$('json-editor').inert,
+      mainInert:document.querySelector('main').inert,headerInert:document.querySelector('header').inert,
+      location:$('ed-location').textContent,message:$('ed-message').textContent,patch:$('patch-text').value,
+      pointer:$('ed-pointer').value,mode:$('ed-mode').value,
+      preview:$('tx-preview')?.textContent??null,compact:$('compact-preview')?.textContent??null};}"""
+    before=page.evaluate(snapshot)
+    handles=page.evaluate_handle("()=>['help-text','json-editor','tx-preview','compact-preview','ed-properties','value'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe'))")
+    try:
+        page.locator(trigger).click();expect(panel).to_be_visible()
+        assert page.evaluate("document.activeElement.id")=='help-close'
+        assert page.locator('#help-text').evaluate('e=>e.childNodes.length===1&&e.firstChild.nodeType===3')
+        assert page.evaluate(snapshot)==before
+        page.locator('#help-close').click();expect(panel).to_be_hidden()
+        assert page.evaluate('document.activeElement.id')==trigger[1:]
+        assert page.evaluate(snapshot)==before
+        assert page.evaluate("old=>['help-text','json-editor','tx-preview','compact-preview','ed-properties','value'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe')).every((n,i)=>n===old[i])",handles)
+    finally:handles.dispose()

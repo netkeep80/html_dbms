@@ -1,0 +1,40 @@
+format: repo-guard/requirement-v1
+id: HDBMS-42
+normative: |
+  ### HDBMS-42 — Встроенная помощь
+  Доверенная оболочка HTML предоставляет явное открытие и закрытие встроенной помощи без IDH, подключения к сети и исполнения данных. Помощь отображает единственный статический текст, точно соответствующий architecture.txt и оригинальному LICENSE с установленным разделителем; открытие/закрытие не изменяет состояние БД, её контекст или полномочия приложения, а экспорт всегда содержит канонически закрытую помощь. Никакого второго источника текста или runtime-зависимости. Проверка: нативный разбор HTML и UI, точный текст/один элемент, свидетельства состояния/аренды/сессии, чистый экспорт и точные байты.
+relations:
+  - predicates: [derives_from]
+    target: {kind: requirement, id: HDBMS-16}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/index.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/app.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/architecture.txt'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'LICENSE'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'build.py'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms.html'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/n3-build.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/coverage-builder.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_n3.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor60.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_editor_helpers.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_preview49.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_compact58.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_network.py'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/SRS.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'README.md'}

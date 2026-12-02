@@ -33,7 +33,7 @@ OBSERVE="""()=>{
 }"""
 def sha(data):return hashlib.sha256(data).hexdigest()
 def render(shell,store,kind):
-    value=store if kind=='html' else '<![CDATA['+store+']]>'
+    value=store
     s,n=TAG.subn(lambda m:m[1]+value+m[3],shell)
     assert n==1
     return s.encode('utf8')
@@ -91,7 +91,7 @@ with TemporaryDirectory(prefix='n60-paired-') as td,sync_playwright() as pw:
     try:
         for fixture,store in [('cash720',cash),('wide100k',wide)]:
             head=json.loads(store)['head']
-            for kind in ('html','xml'):
+            for kind in ('html',):
                 shells={'BASE':subprocess.check_output(['git','show',BASE+':dist/html_dbms.'+kind],cwd=ROOT).decode('utf8'),
                         'HEAD':(ROOT/'dist'/('html_dbms.'+kind)).read_text('utf8')}
                 files={}

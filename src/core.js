@@ -1,27 +1,27 @@
-/* HTML_DBMS/5. Единая темпоральная JSON-БД. Никаких старых wire/API режимов. */
+
 const VERSION='HTML_DBMS/5',MiB=1024*1024,MAX_RECORDS=200000,MAX_PATCH=10000,MAX_DEPTH=32;
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}),subtle=globalThis.crypto.subtle;
 const LIMITS=Object.freeze({stateBytes:32*MiB,stateNodes:500000,depth:MAX_DEPTH,recordBytes:40*MiB,recordNodes:600000,patchWork:128*MiB,replayWork:1024*MiB,reverseBytes:128*MiB,replayBytes:128*MiB,replayNodes:1000000,replayEvents:20000,encodeWork:512*MiB,proofBytes:32*MiB+16384,proofNodes:500000,containerBytes:64*MiB,temporaryBytes:256*MiB,debugBytes:16*MiB,debugNodes:250000,dictionaryBytes:16384});
 const STATE={bytes:LIMITS.stateBytes,nodes:LIMITS.stateNodes,depth:MAX_DEPTH},RECORD={bytes:LIMITS.recordBytes,nodes:LIMITS.recordNodes,depth:MAX_DEPTH};
 const units=m=>m.bytes+16*m.nodes;
-// Локальная работа, независимо от нормативных счётчиков истории.
+
 function spend(b,n){if(b){resource(Number.isSafeInteger(n)&&n>=0&&b.work+n<=b.limit,'Local work budget');if(b.parent)spend(b.parent,n);b.work+=n;}}
 function temporary(...sizes){resource(sizes.every(n=>Number.isSafeInteger(n)&&n>=0)&&sizes.reduce((a,b)=>a+b,0)<=LIMITS.temporaryBytes,'Temporary byte reservation');}
 let measurement=null;
 function instrument(k){if(measurement)measurement[k]=(measurement[k]||0)+1;}
-// Только внешний тестовый API Node; browser-core.js не экспортирует его.
+
 function measureOperations(){measurement={sha:0,encrypt:0,decrypt:0,headDecode:0,storeScan:0};return ()=>{const m=measurement;measurement=null;return {...m};};}
 const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
 function error(code, message, more={}) { return Object.assign(new Error(message), {code, ...more}); }
 function ensure(ok, code, message) { if (!ok) throw error(code, message); }
 function plain(x) { return x !== null && typeof x === 'object' && !Array.isArray(x) && (Object.getPrototypeOf(x) === Object.prototype || Object.getPrototypeOf(x) === null); }
 function resource(ok,message){ensure(ok,'RESOURCE_LIMIT',message);}
-// Скалярная оценка работы: сериализованные байты и 16 единиц на значение, плюс учёт отдельных операций.
+
 function sizeCheck(m,limits=STATE){resource(m.bytes<=limits.bytes,'Materialized JSON byte limit exceeded');resource(m.nodes<=limits.nodes,'JSON node limit exceeded');resource(m.depth<=limits.depth,'JSON depth exceeded');}
-// Точный размер JSON-строки в UTF-8 без выделения экранированной копии.
+
 function quotedBytes(s,max,b){
  resource(s.length+2<=max,'JSON byte limit exceeded');spend(b,s.length+2);
- // Неэкранируемый ASCII измеряется быстрым проходом без посимвольной ветки.
+ 
  if(/^[\x20-\x21\x23-\x5b\x5d-\x7f]*$/.test(s))return s.length+2;
  let n=2;for(let i=0;i<s.length;i++){
   const c=s.charCodeAt(i);
@@ -82,16 +82,16 @@ function classify(t){
 }
 function validNumber(n){return typeof n==='number'&&Number.isFinite(n)&&!Object.is(n,-0)&&(!Number.isInteger(n)||Number.isSafeInteger(n));}
 
-// Строковые значения и ключи — только Unicode scalar values.
+
 function scalar(s){for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>=0xd800&&c<=0xdbff){const d=s.charCodeAt(++i);ensure(d>=0xdc00&&d<=0xdfff,'INVALID_JSON','Isolated surrogate');}else ensure(!(c>=0xdc00&&c<=0xdfff),'INVALID_JSON','Isolated surrogate');}return s;}
-// Исходный UTF-8 размер проверяется без второй полной копии текста.
+
 function textBytes(t,max){
  resource(typeof t==='string'&&t.length<=max,'Text size limit');let n=0;
  for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);if(c<128)n++;else if(c<2048)n+=2;else if(c>=0xd800&&c<=0xdbff){const d=t.charCodeAt(++i);ensure(d>=0xdc00&&d<=0xdfff,'INVALID_JSON','Isolated surrogate');n+=4;}else{ensure(!(c>=0xdc00&&c<=0xdfff),'INVALID_JSON','Isolated surrogate');n+=3;}resource(n<=max,'Text size limit');}
  return n;
 }
-// Один лексический проход. Декодируем отдельные ключи/строки, не строим второй AST.
-// native JSON.parse проверяет полную грамматику после лимитов и N0.
+
+
 function strictText(text,limits=RECORD,beforeParse=null){
  const bytes=textBytes(text,limits.bytes),white=c=>c===' '||c==='\t'||c==='\r'||c==='\n';
  ensure(text.charCodeAt(0)!==0xfeff,'INVALID_JSON','BOM');let nodes=0,keys=0;const stack=[];
@@ -126,18 +126,17 @@ function validId(s){return typeof s==='string'&&s.length===22&&valid64(s);}
 function componentBytes(value,size){const bytes=typeof value==='string'?decode64(value):value;ensure(bytes instanceof Uint8Array&&bytes.length===size,'INVALID_HEAD','Invalid HEAD component');return bytes;}
 function packHead(id,hash){const b=new Uint8Array(48);b.set(componentBytes(id,16));b.set(componentBytes(hash,32),16);return encode64(b);}
 function validHead(h){return typeof h==='string'&&h.length===64&&/^[A-Za-z0-9_-]{64}$/.test(h);}
-function sameHead(a,b){return validHead(a)&&a===b;}
 function decodeHead(h){instrument('headDecode');ensure(validHead(h),'INVALID_HEAD','Invalid HEAD');return decodeBytes(h);}
 function splitHead(head){const bytes=decodeHead(head),idBytes=bytes.subarray(0,16),hashBytes=bytes.subarray(16);return {bytes,idBytes,hashBytes,id:encode64(idBytes)};}
 function unpackHead(head){const {idBytes,hashBytes,id}=splitHead(head);return {idBytes,hashBytes,id,hash:encode64(hashBytes)};}
 function physicalId(h){return splitHead(h).id;}
-// Ключ H = SHA-256 plaintext; адрес = первые 16 байт SHA-256(H или predecessor HEAD).
+
 async function sha(b){instrument('sha');return new Uint8Array(await subtle.digest('SHA-256',b));}
 async function address(bytes){return (await sha(bytes)).subarray(0,16);}
 async function rootId(hash){return encode64(await address(componentBytes(hash,32)));}
 async function successorId(prev){return encode64(await address(decodeHead(prev)));}
 
-// Собственный байтовый LZ, единственная grammar. Все операции целочисленные.
+
 const W=16384,MAX=LIMITS.recordBytes,MAXC=MAX+Math.ceil(MAX/128)+4;
 const fail=code=>{throw error(code,code);};
 const need=(ok,code='INVALID_COMPRESSION')=>{if(!ok)fail(code);};
@@ -145,7 +144,7 @@ const empty=()=>new Uint8Array();
 function cat(...a){const out=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let i=0;for(const x of a){out.set(x,i);i+=x.length;}return out;}
 function tail(D,A){need(D.length<=W,'RESOURCE_LIMIT');const n=Math.min(W,D.length+A.length),out=new Uint8Array(n),k=Math.min(n,A.length);out.set(D.subarray(D.length-(n-k)),0);out.set(A.subarray(A.length-k),n-k);return out;}
 function tick(s,n=1){s.work=(s.work||0)+n;need(s.work<=(s.limit??512*1024*1024),'RESOURCE_LIMIT');}
-// Одно добавление длиной 0..64; вытеснение старых байтов строго FIFO.
+
 function contains(D,B,at,n,s){
  for(let i=0;i+n<=D.length;i++){
   let k=0;while(k<n){tick(s);if(D[i+k]!==B[at+k])break;k++;}if(k===n)return true;
@@ -155,8 +154,8 @@ function contains(D,B,at,n,s){
 function dictionaryDelta(D,B,s={}){
  need(D.length<=W&&B.length<=MAX,'RESOURCE_LIMIT');
  const n=Math.min(64,Math.floor(B.length/3));if(n<12)return empty();
- // Сначала короткий стабильный префикс, затем suffix и middle.
- // Якорь подавляет повторное обучение почти одинаковым фрагментам.
+ 
+ 
  const p=Math.min(24,n);
  if(!contains(D,B,0,p,s))return B.slice(0,p);
  if(n>=24&&!contains(D,B,B.length-n,12,s))return B.slice(B.length-n);
@@ -168,15 +167,15 @@ function applyDelta(D,A){need(D.length<=W,'RESOURCE_LIMIT');need(A.length<=64,'I
 function compress(B,D=empty(),s={}){
  need(B.length<=MAX&&D.length<=W,'RESOURCE_LIMIT');
  const cap=4+B.length+Math.ceil(B.length/128);
- // Для greedy short match possible literal fragmentation; length>=4, match 3 bytes
- // pays at most one extra literal header. Thus all-literal upper bound holds.
+ 
+ 
  const out=new Uint8Array(cap),view=new DataView(out.buffer);view.setUint32(0,B.length);
  const tab=new Int32Array(8192);tab.fill(-1);let w=4,i=D.length,lit=0,start=i;
  const end=D.length+B.length,at=p=>p<D.length?D[p]:B[p-D.length];
  const bucket=p=>2*(((at(p)*251+at(p+1))*251+at(p+2))&4095);
  function insert(p){if(p+2>=end)return;tick(s);const k=bucket(p);tab[k+1]=tab[k];tab[k]=p;}
  function flush(){if(!lit)return;out[w++]=lit-1;for(let j=0;j<lit;j++)out[w++]=at(start+j);lit=0;}
- // Не индексируем тройки, пересекающие D/B до начала B.
+ 
  for(let p=0;p+2<D.length;p++)insert(p);
  while(i<end){
   let best=0,distance=0;
@@ -193,7 +192,7 @@ function compress(B,D=empty(),s={}){
  }
  flush();need(w<=cap,'INTERNAL_CODEC');s.output=w;return out.subarray(0,w);
 }
-// Сначала ограниченная длина выхода, затем единственный буфер. Перекрытие — побайтовое.
+
 function decompress(C,D=empty(),max=MAX,s={}){
  need(D.length<=W&&C.length<=MAXC,'RESOURCE_LIMIT');need(C.length>=4);
  const n=new DataView(C.buffer,C.byteOffset,C.byteLength).getUint32(0);
@@ -237,10 +236,10 @@ async function seal(M,previous,check,admit){
  const cipher=new Uint8Array(await subtle.encrypt({name:'AES-GCM',iv:id.subarray(0,12),tagLength:128},key,M));check();
  return {id:slot,head,ct:encode64(cipher)};
 }
-// Управляемый store и stage не являются изменяемыми публичными объектами.
+
 const stores=new WeakMap(),stages=new WeakMap();
-// Один тяжёлый async-job на экземпляр ядра. Только open может ждать; устаревшие
-// открытия проверяют ticket до входа и после каждой асинхронной границы.
+
+
 let heavy=null,stageLease=null,compactLease=null;
 const compactions=new WeakMap();
 function compactIdle(){ensure(!compactions.has(compactLease?.deref()),'STALE_TRANSACTION','Release compact candidate first');}
@@ -252,7 +251,7 @@ async function exclusive(fn,check=()=>{},wait=false){
 function proofReservation(p){return p?p.size.bytes+p.D.length+16*p.size.nodes:0;}
 function invalidate(s,dropProof=false){closeEditorLeases(s);const m=meta(s);m.openSeq=(m.openSeq||0)+1;if(m.activeStage)cancel(m.activeStage);if(dropProof)m.proof=null;return m.openSeq;}
 function ticketCheck(s,rev,ticket){unchanged(s,rev);ensure((meta(s).openSeq||0)===ticket,'STALE_TRANSACTION','Superseded context');}
-// Единственный stage lease на ядро; слабая ссылка не удерживает забытый store.
+
 function noStage(){const stage=stageLease?.deref();ensure(!stage||!stages.has(stage),'STALE_TRANSACTION','Cancel active stage before heavy operation');stageLease=null;}
 const yieldReplay=()=>new Promise(resolve=>setTimeout(resolve,0));
 function meta(s){const m=stores.get(s);ensure(m,'UNMANAGED_STORE','Expected managed store');return m;}
@@ -292,17 +291,17 @@ function atPath(obj,tokens){let x=obj;for(const t of tokens){if(Array.isArray(x)
 function put(target,k,v){Object.defineProperty(target,k,{value:v,writable:true,enumerable:true,configurable:true});}
 
 function escapePtr(s){return scalar(s).replace(/~/g,'~0').replace(/\//g,'~1');}
-// Нормативная стоимость Patch: детерминированно зависит от операции и логического
-// размера затронутых поддеревьев и предков, а не от количества CPU-инструкций.
-// S неизменяемо внутри ядра: копируются только предки, новые значения уже отделены
-// от вызывающего кода; copy может безопасно разделять неизменяемое поддерево.
-// Preview — локальная, ненормативная часть stage. Ссылки ведут только на
-// неизменяемые значения COW; никакой второй копии S и повторного Patch.
-// Консервативно резервируем даже разделяемые поддеревья и рабочую страницу.
+
+
+
+
+
+
+
 const PREVIEW_PAGE=4096,PREVIEW_STRIDE=PREVIEW_PAGE-1,PREVIEW_VIEW_RESERVE=16*LIMITS.recordNodes+256*1024;
 function reservePreview(local,n){
  resource(Number.isSafeInteger(n)&&n>=0,'Preview reservation');
- // Preview существует только после установки local.retained в prepareInternal.
+ 
  temporary(local.retained,n,PREVIEW_VIEW_RESERVE);
  local.retained+=n;local.preview.reserved+=n;
 }
@@ -341,16 +340,16 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
   else{bytes+=mm.bytes;nodes+=mm.nodes;charge(units(mm));if(!overwrite)bytes+=Number(count>0)+keyCost;resource(tokens.length+mm.depth<=MAX_DEPTH,'JSON depth');}
   sizeCheck({bytes,nodes,depth:0});
   if(local.preview){
-   // Для массива old/new — значения по фактическому индексу до/после
-   // данной фазы. Вставка сдвигает old, remove сдвигает следующего соседа.
+   
+   
    const old=exists?p[idx]:undefined,after=remove?(array?p[idx+1]:undefined):v;
    const oldSize=exists?(priorSize||measureJson(old,STATE,local)):null;
    const afterSize=remove?(after===undefined?null:measureJson(after,STATE,local)):mm;
    const effect=remove?'remove':array&&!replace?'insert':overwrite?'replace':'add';
    previewEffect(local,effect,role,tokens,old,after,oldSize,afterSize,array?{index:idx,before:count,after:count+(remove?-1:replace?0:1)}:null);
   }
-  // Резервируем копии всех изменяемых предков до выделения. Размеры отражают
-  // логические слоты, не скрытые аллокации движка. Ключи и неизменённые значения разделяются.
+  
+  
   const path=[...ancestors.map(x=>x[0]),p];let slots=0;
   for(const a of path){const len=Array.isArray(a)?a.length:Object.keys(a).length;slots+=len+1;charge(16*(len+1));spend(local,16*(len+1));}
   temporary(local.retained||0,total.bytes,bytes,16*slots);
@@ -378,21 +377,21 @@ function patchModel(S,ops,initial,local={work:0,limit:LIMITS.patchWork},normLimi
   }else throw error('INVALID_PATCH','Unknown operation');
   change(dest,v,m,op.op==='replace'?'replace':'add');
  }
- // depth верхняя оценка; для принятого proof точный depth не нужен для следующего
- // изменения: глубина нового поддерева проверяется по длине пути, старого уже проверена.
+ 
+ 
  return {S:out,size:total,norm};
 }
 function patch(json,ops){const S=clone(json),P=clone(ops,undefined,RECORD),p=patchModel(S,P,measureJson(S));return clone(p.S);}
 function requireRoot(S){ensure(plain(S),'INVALID_ROOT','Database root must be object');}
-// Нормативный счётчик истории: один event, exact M/U, values/keys, D apply,
-// стоимость логических операций. Никакого encoder search или фактических копий.
+
+
 function counts(prior,M,U,nodes,keys,A,C,norm){
  const old=prior||{events:0,reverseBytes:0,bytes:0,nodes:0,work:0};
  const c={events:old.events+1,reverseBytes:old.reverseBytes+M,bytes:old.bytes+U,nodes:old.nodes+nodes,work:old.work+baseWork(M,U,nodes,keys,A,C)+norm};
  resource(c.events<=LIMITS.replayEvents&&c.reverseBytes<=LIMITS.reverseBytes&&c.bytes<=LIMITS.replayBytes&&c.nodes<=LIMITS.replayNodes&&c.work<=LIMITS.replayWork,'Normative replay budget');return c;
 }
 function baseWork(M,U,nodes,keys,A,C){return M+6*U+16*(nodes+keys)+C+(A?W+A:0);}
-function eventApply(prior,D,v,B,parsed,bytesM,local={work:0,limit:LIMITS.patchWork}){
+function eventApply(prior,D,v,B,parsed,bytesM,local){
  const {value:P,nodes,keys}=parsed;let result;
  if(!v.previous){ensure(!prior,'INVALID_EVENT','Repeated genesis');requireRoot(P);const size=measureJson(P);result={S:P,size,norm:units(size)};}
  else{ensure(prior,'INVALID_EVENT','Missing genesis');result=patchModel(prior.S,P,prior.size,local,LIMITS.replayWork-prior.counters.work-baseWork(bytesM,B.length,nodes,keys,v.A.length,v.C.length));}
@@ -413,9 +412,9 @@ async function authenticated(s,head,remaining,check,retained){
 const BROKEN=new Set(['MISSING_RECORD','INVALID_RECORD','INVALID_GCM','HASH_MISMATCH','ADDRESS_MISMATCH','CYCLE']);
 const CONTENT=new Set(['INVALID_EVENT','INVALID_DICTIONARY_PATCH','INVALID_DICTIONARY_INDEX','INVALID_COMPRESSION','INVALID_JSON','INVALID_NUMBER','INVALID_PATCH','INVALID_POINTER','INVALID_ROOT']);
 function diagnose(e,head){let status;if(e.code==='RESOURCE_LIMIT')status='limited';else if(e.code==='UNSUPPORTED_STORAGE')status='incompatible';else if(BROKEN.has(e.code))status='broken';else if(CONTENT.has(e.code))status='invalid-content';else throw e;return {status,code:e.code,message:e.message,sourceHead:head};}
-// Первый проход не обращается к словарю и JSON. Храним только аутентифицированные M.
+
 async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null,compaction=false}){
- // Every private caller supplies its captured cancellation guard.
+ 
  const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);guard();};
  check();noStage();editorIdle(allowedHistory);const retained=proofReservation(meta(s).proof)+extra;ensure(validHead(head),'INVALID_HEAD','Invalid IDH');let at=head,reverse=0;
  const seen=new Set(),events=[],local={work:0,limit:LIMITS.replayWork};let found=anchor===null,failed=null;
@@ -427,7 +426,7 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
    if(!v.previous)break;at=encode64(v.previous);
   }
   check();ensure(found,'ANCHOR_MISSING','Anchor absent');await yieldReplay();check();
-  // Второй проход восстанавливает строго исторические S,D, не текущий proof.
+  
   let proof=null,D=empty(),debugBytes=0,debugNodes=0,steps=0;const details=[];
   for(const v of events.reverse()){
    if(steps&&steps%32===0){await yieldReplay();check();}steps++;
@@ -471,7 +470,7 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
  noStage();editorIdle();if(!prior)ensure(m.count===0,'INVALID_EVENT','Genesis requires empty store');
  const local={work:0,limit:LIMITS.patchWork},size=measureJson(payload,RECORD,local);if(!prior)requireRoot(payload);else ensure(Array.isArray(payload)&&payload.length>=1&&payload.length<=MAX_PATCH,'INVALID_PATCH','Nonempty Patch');
  resource((prior?.counters.events||0)+1<=LIMITS.replayEvents&&(prior?.counters.bytes||0)+size.bytes<=LIMITS.replayBytes&&(prior?.counters.nodes||0)+size.nodes<=LIMITS.replayNodes&&(prior?.counters.work||0)+6*size.bytes+16*size.nodes<=LIMITS.replayWork,'Projected history budget');
- // Одна точная сериализация; парсинг до криптографии отделяет staged данные от вызывающего.
+ 
  temporary(retained,3*size.bytes,W*2,16*size.nodes);
  const B=encoder.encode(JSON.stringify(payload)),p=strictBytes(B),oldD=prior?.D||empty();
  const work={limit:LIMITS.encodeWork},A=dictionaryDelta(oldD,B,work),D=applyDelta(oldD,A);
@@ -481,7 +480,7 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
  const M=message(prev,timestamp,A,C);
  local.retained=retained+3*B.length+C.buffer.byteLength+M.length+2*W+16*p.nodes;
  const trace=prior&&preview===true?{ops:[],reserved:0,rootReplacement:false,entryTouched:false,deletion:false,entryChanged:false}:null;
- // Учитываем также возможное удержание исходного Patch вызывающей оболочкой/RPC.
+ 
  if(trace){local.preview=trace;reservePreview(local,3*B.length+32*p.nodes+512);}
  const next=eventApply(prior,D,{previous:prev,A,C},B,p,M.length,local);
  if(trace&&trace.entryTouched){
@@ -503,8 +502,8 @@ async function prepareInternal(s,head,payload,{timestamp=new Date().toISOString(
 async function prepare(s,head,payload,opts){return exclusive(()=>prepareInternal(s,head,payload,opts));}
 function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
-// Доступ к preview только через действующий opaque stage. Наружу не выдаём
-// ссылки на P, промежуточные S или candidate. Строковая страница ограничена.
+
+
 function previewStage(stage){
  const t=stages.get(stage);
  ensure(t&&!t.closed&&t.preview&&meta(t.s).activeStage===stage&&t.rev===revision(t.s)&&t.prior===meta(t.s).proof,'STALE_TRANSACTION','Preview stage no longer current');
@@ -519,9 +518,9 @@ function previewOperation(stage,index){
  const t=previewStage(stage),item=previewItem(t,index),op=item.op,hasFrom=op.op==='copy'||op.op==='move';
  return {op:op.op,root:op.path==='',hasFrom,sourceRoot:hasFrom&&op.from==='',effects:item.effects.map(e=>({kind:e.kind,role:e.role,array:e.array?{...e.array}:null,oldPresent:e.oldValue!==undefined,newPresent:e.newValue!==undefined}))};
 }
-// Двунаправленный JSON-курсор. Стек только открытых предков; ключи
-// объектов в порядке JSON.stringify. Нет таблицы страниц или копии S.
-// При смене поля курсор заменяется, при отмене stage освобождается.
+
+
+
 const high=c=>(c&0xfc00)===0xd800,low=c=>(c&0xfc00)===0xdc00;
 function previewFrame(v,dir){
  let keys=null,n=1;
@@ -530,7 +529,7 @@ function previewFrame(v,dir){
  else if(v!==null&&typeof v==='object'){keys=Object.keys(v);n=Math.max(2,4*keys.length+1);}
  return {v,keys,n,i:dir===1?0:n-1};
 }
-// Границы фиксированных фрагментов строки симметричны в обоих направлениях.
+
 function previewBoundary(v,k){
  const end=Math.min(v.length,k*1024);
  return end<v.length&&high(v.charCodeAt(end-1))?end-1:end;
@@ -563,7 +562,7 @@ function previewStep(c,dir){
  for(;;){
   const f=c.stack.at(-1),i=f.i+dir;
   if(i>=0&&i<f.n){f.i=i;return previewDescend(c,dir);}
-  if(c.stack.length===1)return null; // Сохраняем крайний фрагмент для обратного хода.
+  if(c.stack.length===1)return null; 
   c.stack.pop();
  }
 }
@@ -590,20 +589,20 @@ function previewText(stage,index,field,offset=0,effect=0){
 function boundedTextPage(holder,v,offset){
  let c=holder.cursor;
  if(!c||c.value!==v){
-  // Освободить старый стек до выделения ключей нового значения.
+  
   holder.cursor=null;c=null;
   c={value:v,stack:[previewFrame(v,1)],pos:0};c.piece=previewDescend(c,1);holder.cursor=c;
  }
- // Для того же значения перемещаемся на расстояние между позициями, не от начала.
+ 
  while(offset<c.pos){c.piece=previewStep(c,-1);c.pos-=c.piece.length;}
  while(offset>=c.pos+c.piece.length){
   if(!previewForward(c))return {present:true,text:'',offset,next:null,previous:Math.max(0,offset-PREVIEW_STRIDE)};
  }
  let text='',start=offset,from=offset-c.pos;
  if(from>0&&low(c.piece.charCodeAt(from))){from--;start--;}
- // Каноническая сетка 4095 UTF-16: граница сдвигается максимум на одну
- // позицию влево, если попала между половинами surrogate. Поэтому любая
- // страница <=4096, а предыдущая граница вычисляется без истории страниц.
+ 
+ 
+ 
  const grid=Math.floor((start+Number(high(c.piece.charCodeAt(from))))/PREVIEW_STRIDE)*PREVIEW_STRIDE;
  const limit=grid+PREVIEW_STRIDE,previous=Math.max(0,grid-PREVIEW_STRIDE);
  for(;;){
@@ -616,8 +615,8 @@ function boundedTextPage(holder,v,offset){
  }
 }
 
-// #60/U1 A/B: локальные opaque leases. Не proof, не stage, не RPC.
-// Один draft и один view на экземпляр ядра; слабые ссылки не удерживают store.
+
+
 const drafts=new WeakMap(),views=new WeakMap(),histories=new WeakMap();
 let draftLease=null,viewLease=null,historyLease=null;
 const EDITOR_LIMITS=Object.freeze({draftBytes:96*MiB,uiBytes:16*MiB,handles:1024,page:64,textBytes:8*MiB,summary:256,summaryBytes:512,historyBytes:8*MiB,detailBytes:64*MiB,searchBytes:32*MiB,searchResults:200});
@@ -651,7 +650,7 @@ function editorCurrent(t){
  return t;
 }
 function editorContext(s,head){
- // An installed proof always follows invalidate(), which establishes a ticket.
+ 
  return {s,head,rev:revision(s),ticket:meta(s).openSeq,proof:currentProof(s,head)};
 }
 function draftReserve(t,size=t.size,bytes=t.bytes,nodes=t.nodes,count=t.ops.length){
@@ -670,9 +669,9 @@ function draftInfo(draft){
  const t=editorCurrent(drafts.get(draft));
  return {operations:t.ops.length,bytes:t.bytes,nodes:t.nodes,work:t.work.work,norm:t.norm,reserved:draftReserve(t)};
 }
-// Вход — исходный JSON текст, а не уже разобранные Number. Размер P
-// аддитивен по G (за исключением скобок/разделителей внешнего массива).
-// Учитываем неуспешные попытки в накопительной локальной работе, X/P не меняются.
+
+
+
 function admitDraftInput(draft,units){const t=editorCurrent(drafts.get(draft));resource(Number.isSafeInteger(units)&&units>=0&&units<=RECORD.bytes,'Draft input size');spend(t.work,units);temporary(proofReservation(t.proof),draftReserve(t),VIEW_RESERVE,6*units,32*RECORD.nodes);}
 function appendDraft(draft,raw){
  const t=editorCurrent(drafts.get(draft)),old=draftReserve(t);
@@ -686,8 +685,8 @@ function appendDraft(draft,raw){
  for(const op of G){spend(t.work,128+(typeof op?.path==='string'?4*op.path.length:0)+(typeof op?.from==='string'?4*op.from.length:0));}
  const gm=measureJson(G,RECORD,t.work),bytes=t.bytes+gm.bytes-2+Number(t.ops.length>0),nodes=t.nodes+gm.nodes-1;
  resource(bytes<=RECORD.bytes&&nodes<=RECORD.nodes,'Draft Patch size');
- // Суммарный work включает измерение входа, обработку указателей и
- // операции COW; повторный обход всей накопленной P отсутствует.
+ 
+ 
  const local={work:0,limit:LIMITS.patchWork,parent:t.work,retained:proofReservation(t.proof)+old+VIEW_RESERVE+3*gm.bytes+32*gm.nodes};
  temporary(local.retained,16*STATE.nodes);
  const next=patchModel(t.X,G,t.size,local,LIMITS.patchWork-t.norm);
@@ -696,7 +695,7 @@ function appendDraft(draft,raw){
  temporary(proofReservation(t.proof),old,reserve,VIEW_RESERVE);
  spend(t.work,16*G.length);
  const v=activeView();if(views.get(v)?.draft===draft)endView(v);
- // После всех проверок — одна локальная публикация X/P, без await/callback.
+ 
  t.ops.push(...G);t.X=next.S;t.size=next.size;t.bytes=bytes;t.nodes=nodes;t.norm+=next.norm;
  return draftInfo(draft);
 }
@@ -736,7 +735,7 @@ function releaseNode(view,node){
 function editorKeys(t,v){
  ensure(!t.search,'STALE_TRANSACTION','Cancel search before expanding');
  if(t.parent!==v){
-  // Курсор и вектор дочерних ключей не удерживаются одновременно.
+  
   t.cursor=null;t.parent=null;t.keys=null;
   t.keys=Object.keys(v);t.parent=v;
  }
@@ -746,8 +745,8 @@ function nodeType(v){return v===null?'null':Array.isArray(v)?'array':typeof v;}
 function shortText(s){
  let end=Math.min(s.length,EDITOR_LIMITS.summary);
  if(end<s.length&&high(s.charCodeAt(end-1)))end--;
- // Fixed upper bound before encoding: 64 * (512+512) <= 64KiB;
- // 200 * (512+512) <= 256KiB. encodeInto never splits a scalar.
+ 
+ 
  const {read}=encoder.encodeInto(s.slice(0,end),new Uint8Array(EDITOR_LIMITS.summaryBytes));
  return {text:s.slice(0,read),truncated:read<s.length};
 }
@@ -778,7 +777,7 @@ function resolvePointer(view,pointer){
  for(const token of tokens){
   if(Array.isArray(v)){const i=indexOfToken(token,v.length);canonical.push(String(i));v=v[i];}
   else{ensure(plain(v)&&own(v,token),'INVALID_POINTER','Missing JSON Pointer target');
-   // Сохраняем ссылку на собственный ключ источника, не копию decoded pointer.
+   
    const k=editorKeys(t,v).find(key=>key===token);canonical.push(k);v=v[k];}
  }
  return editorNode(t,v,canonical);
@@ -787,7 +786,7 @@ function editorRetained(t){return proofReservation(t.proof)+(t.draft?draftReserv
 function nodePointer(view,node,summary=false){
  const {t,n}=viewNode(view,node);
  if(summary){
-  // Короткий путь не требует выделения полного RFC6901 pointer.
+  
   let p='';
   for(const k of n.tokens){
    p+='/';const r=shortText(k);p+=escapePtr(r.text);
@@ -824,8 +823,8 @@ function viewReadText(view,node,clipboard=false){
 }
 
 
-// Поиск в одном источнике, один DFS-курсор. Результаты — ограниченные opaque
-// handles; прежняя страница удаляется перед продолжением. Не regex.
+
+
 function clearSearch(t){
  if(t.search){const q=t.search;for(const h of q.results)t.nodes.delete(h);q.results.length=0;q.stack.length=0;t.search=null;}
 }
@@ -855,15 +854,15 @@ async function searchView(view,query,continuation=false){
     if(q.visits===STATE.nodes){q.limited=true;break;}
     q.visits++;chunkNodes++;f.entered=true;
    }
-   // Поля: имя узла и скаляр. Объект/массив не сериализуются.
+   
    if(f.field<2){
     const value=f.field===0?f.tokens.at(-1):type==='object'||type==='array'?undefined:type==='string'?f.v:JSON.stringify(f.v);
     if(value===undefined){f.field++;f.pos=0;}
     else{
      const from=Math.max(0,f.pos-query.length+1),allow=Math.min(262144-chunkUnits,Math.floor((EDITOR_LIMITS.searchBytes-q.bytes)/2));
-     // A partial value exhausted either the chunk (yield below resets it)
-     // or the total budget. On resumption the overlap is at most 255 units.
-     // With no room beyond it, only the total budget can prevent progress.
+     
+     
+     
      if(allow<=f.pos-from){q.limited=true;break;}
      const end=Math.min(value.length,from+allow),piece=value.slice(from,end);q.bytes+=2*piece.length;chunkUnits+=piece.length;
      if(piece.includes(query)){q.results.push(editorNode(t,f.v,f.tokens));f.field=2;f.pos=0;}
@@ -908,8 +907,8 @@ async function historyEvent(history,ordinal,mode,opts={}){
  const observer={ordinal,mode,detail:null,limited:null},check=()=>{ticketCheck(t.s,t.rev,t.ticket);ensure(histories.get(history)===t,'STALE_TRANSACTION','History closed');if(opts.guard)opts.guard();};
  const r=await exclusive(()=>detached(t.s,t.head,{guard:check,extra:EDITOR_LIMITS.historyBytes+EDITOR_LIMITS.detailBytes+VIEW_RESERVE,observer,allowedHistory:history}));
  check();
- // Локальный отказ детали не меняет установленный proof. Отдельный
- // статус replay и отдельный detail status, ни один из них не записывает store.
+ 
+ 
  if(r.report.status!=='complete')return {report:r.report,verifiedAnchor:true,detailStatus:r.report.status==='limited'?'limited':'unavailable'};
  if(observer.limited)return {report:r.report,verifiedAnchor:true,detailStatus:'limited',code:'RESOURCE_LIMIT',size:observer.limited};
  return {...createEditorView(t,observer.detail,null,mode,history),report:r.report,detailStatus:'complete'};
@@ -940,14 +939,14 @@ function commit(s,stage,opts){compactIdle();return commitInternal(s,stage,opts);
 function commitInternal(s,stage,{overwrite=false}={}){
  const t=stages.get(stage),m=meta(s);const valid=t&&!t.closed&&t.s===s&&t.rev===m.rev&&t.prior===(m.proof||null);if(!valid&&t?.s===s)cancel(stage);ensure(valid,'STALE_TRANSACTION','Stage no longer current');
  ensure(!t.occupied||overwrite===true,'SUCCESSOR_OCCUPIED','Explicit historical overwrite required');
- // Все проверки выполнены до изменения единственного slot. Без await и callback.
+ 
  put(m.raw,t.sealed.id,t.sealed.ct);m.count=t.sizeStore.count;m.bytes=t.sizeStore.bytes;m.head=t.publication;m.rev++;m.proof=t.proof;cancel(stage);return t.sealed.head;
 }
 function publish(s,head){compactIdle();const m=meta(s),p=currentProof(s,head);resource(envelopeBytes(head)+m.bytes+Math.max(0,m.count-1)<=LIMITS.containerBytes,'Publication size');if(m.head!==head){invalidate(s);m.head=head;m.rev++;m.proof={...p,revision:m.rev};}}
 function unpublish(s){compactIdle();const m=meta(s);if(m.head!==null){invalidate(s);m.head=null;m.rev++;if(m.proof)m.proof={...m.proof,revision:m.rev};}}
-// Восстановление не угадывает genesis. Требуется полностью проверенный независимый
-// IDH, чей канонический successor совпадает с доказанным повреждённым slot.
-// Без этой доказуемой границы удаление запрещено; orphan records не сканируются.
+
+
+
 async function recover(s,source,recovery,{confirm=false,guard=null}={}){return exclusive(async()=>{
  ensure(confirm===true,'RECOVERY_DENIED','Explicit confirmation required');const rev=revision(s),ticket=meta(s).openSeq||0,check=()=>{ticketCheck(s,rev,ticket);if(guard)guard();};
  const bad=await detached(s,source,{guard:check});check();ensure(bad.report.status==='broken'&&bad.report.failedHead&&bad.suffix?.length,'RECOVERY_DENIED','No authenticated descendant evidence of a physical break');
@@ -956,13 +955,13 @@ async function recover(s,source,recovery,{confirm=false,guard=null}={}){return e
  ensure(id===broken&&source!==recovery&&bad.suffix.every(x=>x!==broken&&!good.ids.has(x)),'RECOVERY_DENIED','Recovery not adjacent to physical boundary');
  check();const m=meta(s);let removed=0;
  for(const slot of bad.suffix){const ct=m.raw[slot];ensure(ct!==undefined,'STALE_TRANSACTION','Tail changed');removed+=slotBytes(ct);}
- // Сохраняем изменённый/отсутствующий граничный slot, не удаляем возможную новую
- // корректную историю. Только аутентифицированный хвост источника.
+ 
+ 
  invalidate(s);for(const slot of bad.suffix)delete m.raw[slot];m.count-=bad.suffix.length;m.bytes-=removed;
  if(m.head===source)m.head=recovery;m.rev++;m.proof={...good.proof,revision:m.rev};return {head:recovery,deleted:[...bad.suffix],keptInvalidSlot:broken};
 });}
 
-/* #58: one source-bound candidate, no public materialized state or target handle. */
+
 function compactCurrent(candidate){
  const t=compactions.get(candidate);ensure(t&&compactLease?.deref()===candidate,'STALE_TRANSACTION','Compact candidate closed');
  t.check();return t;
@@ -987,7 +986,7 @@ async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
    temporary(base,proofReservation(stages.get(stage).proof),2*res.storeBytes,16);
    commitInternal(target,stage);stage=null;
    const m=meta(target),dest=storeInfo(target),rt=2*dest.bytes+16;
-   m.proof=null; // Release prepared state before independent replay.
+   m.proof=null; 
    t.phase='verifying';
    const verified=await detached(target,res.head,{guard:check,extra:base+rt,compaction:true});check();
    ensure(verified.report.status==='complete',verified.report.code||'COMPACTION_MISMATCH','Candidate verification: '+verified.report.status);
@@ -1005,9 +1004,8 @@ async function prepareCompact(s,h,{publish=false,guard=()=>{}}={}){
  });
 }
 function compactInfo(candidate){return compactCurrent(candidate).info;}
-function compactExport(candidate,{format,templateBytes,templateNodes}){
+function compactExport(candidate,{templateBytes,templateNodes}){
  const t=compactCurrent(candidate);ensure(t.phase==='verified','STALE_TRANSACTION','Compact export already taken');
- ensure(format==='html'||format==='xml','INVALID_RECORD','Compact format');
  resource(Number.isSafeInteger(templateBytes)&&templateBytes>=0&&Number.isSafeInteger(templateNodes)&&templateNodes>=0,'Compact template size');
  const expectedBytes=templateBytes+t.info.afterBytes;
  resource(expectedBytes<=LIMITS.containerBytes,'Compact container size');

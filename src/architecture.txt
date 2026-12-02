@@ -63,7 +63,7 @@ Genesis по умолчанию {"entry":null}; произвольный стр�
 Старый IDH обнаруживает перезаписанный successor; восстановление лишь при
 доказанной границе и известном проверенном recovery IDH. Нет поиска genesis,
 автоматического удаления, GC, DAG или скрытой миграции.
-Один Python stdlib builder, исходники читаемы, HTML/XML автономны.
+Один Python stdlib builder, исходники читаемы, HTML автономны.
 
 Компактификация #58: verified root S в независимый пустой store, один genesis,
 новый словарь от empty(), проверка обычным replay, точный immutable Blob до

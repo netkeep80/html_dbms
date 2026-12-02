@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-03
 normative: |
   ### HDBMS-03 — Воспроизводимость и граница безопасности
-  Единый Python stdlib builder, два детерминированных dist; CI проверяет исходники и native file:// без shim. RepoGuard закреплён за SHA, проверяет BASE/HEAD. #4: IDH содержит ключ; угадывание, длина, chosen input, исторические данные, отсутствие авторства/доверенного времени. Не сертификация.
+  Единый Python stdlib builder, единственный детерминированный dist/html_dbms.html; CI проверяет исходники и native file:// без shim. RepoGuard закреплён за SHA, проверяет BASE/HEAD. #4: IDH содержит ключ; угадывание, длина, chosen input, исторические данные, отсутствие авторства/доверенного времени. Не сертификация.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'build.py'}
