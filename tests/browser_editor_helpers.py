@@ -112,7 +112,7 @@ def help_roundtrip(page, trigger='#help-toggle'):
       pointer:$('ed-pointer').value,mode:$('ed-mode').value,
       preview:$('tx-preview')?.textContent??null,compact:$('compact-preview')?.textContent??null};}"""
     before=page.evaluate(snapshot)
-    handles=page.evaluate_handle("()=>['help-text','json-editor','tx-preview','compact-preview'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe'))")
+    handles=page.evaluate_handle("()=>['help-text','json-editor','tx-preview','compact-preview','ed-properties','value'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe'))")
     try:
         page.locator(trigger).click();expect(panel).to_be_visible()
         assert page.evaluate("document.activeElement.id")=='help-close'
@@ -121,5 +121,5 @@ def help_roundtrip(page, trigger='#help-toggle'):
         page.locator('#help-close').click();expect(panel).to_be_hidden()
         assert page.evaluate('document.activeElement.id')==trigger[1:]
         assert page.evaluate(snapshot)==before
-        assert page.evaluate("old=>['help-text','json-editor','tx-preview','compact-preview'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe')).every((n,i)=>n===old[i])",handles)
+        assert page.evaluate("old=>['help-text','json-editor','tx-preview','compact-preview','ed-properties','value'].map(id=>document.getElementById(id)).concat(document.querySelector('#entry-area iframe')).every((n,i)=>n===old[i])",handles)
     finally:handles.dispose()

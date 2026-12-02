@@ -97,7 +97,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 # Dirty Save: cancel preserves draft, explicit discard saves committed data.
                 append_raw(page,[{'op':'add','path':'/secret','value':'N60_UNCOMMITTED_SENTINEL'}])
                 selected(page,'/secret');assert exact_value(page)=='N60_UNCOMMITTED_SENTINEL'
-                help_roundtrip(page,'#ed-help');assert exact_value(page)=='N60_UNCOMMITTED_SENTINEL'
+                help_roundtrip(page,'#ed-help');assert json.loads(page.locator('#value').text_content())=='N60_UNCOMMITTED_SENTINEL'
                 choices['discard']=False;before=len(downloads);page.locator('#ed-save').click()
                 expect(page.locator('#json-editor')).to_be_visible();assert len(downloads)==before and page.locator('#current-root').text_content()==g
                 choices['discard']=True
@@ -135,11 +135,13 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
                 expected={'entry':None,'doc':{'':None,'a/b':'changed😀','~':1.5,'__proto__':malicious,'array':[2,3,1],'text':long,'copied':'changed😀'}}
                 assert read_value(page)==expected
                 # History/Debug selected authenticated event, then whole snapshot.
-                debug=debug_value(page);assert debug['previous']==g and debug['head']==h and len(debug['payload'])==4 and 'dictionaryPatch' in debug
+                debug=debug_value(page,close=False);assert debug['previous']==g and debug['head']==h and len(debug['payload'])==4 and 'dictionaryPatch' in debug
+                last_page=page.locator('#value').text_content();help_roundtrip(page,'#ed-help');assert page.locator('#value').text_content()==last_page
+                close_editor(page)
                 open_editor(page,'history')
                 page.locator('#ed-documents').get_by_role('button',name=re.compile(r'^0 · genesis')).click()
                 expect(page.locator('#ed-exact')).to_be_visible();assert exact_value(page)['payload']=={'entry':None}
-                help_roundtrip(page,'#ed-help');assert exact_value(page)['payload']=={'entry':None}
+                help_roundtrip(page,'#ed-help');assert json.loads(page.locator('#value').text_content())['payload']=={'entry':None}
                 page.locator('#ed-documents').get_by_role('button',name='Открыть снимок всей БД').click()
                 expect(page.locator('#current-root')).to_have_text(g);assert read_value(page)=={'entry':None}
                 page.locator('#head').fill(h);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(h)

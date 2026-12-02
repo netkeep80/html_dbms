@@ -1153,6 +1153,101 @@ def cash_reload_commit_witness(page,frame,accept_preview):
         recipient.dispose();source.dispose()
     print('R2-02p LIVE SELECT IDENTITY, EMPTY CATALOG REFUSAL AND DEFAULT-ID EXACT COMMIT PASS',flush=True)
 
+def help_private_witness(ctx,kind,tmp,original_template_max):
+    # Separate disposable copy: read-only lexical observers, never shipped.
+    # Match both the original and Istanbul-formatted script boundaries.
+    import re
+    source=(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8')
+    def insert(pattern,code,after=False):
+        nonlocal source
+        matches=list(re.finditer(pattern,source,re.M));assert len(matches)==1,pattern
+        m=matches[0];i=m.end() if after else m.start()
+        source=source[:i]+'\n'+code+'\n'+source[i:]
+    assert '__r2HelpState' not in source
+    insert(r'^\s*globalThis\.HTML_DBMS\s*=\s*Object\.freeze\(', """globalThis.__r2HelpCore=s=>{
+      const m=meta(s),p=m.proof,d=activeDraft(),v=activeView(),h=activeHistory(),a=stageLease?.deref(),c=compactLease?.deref();
+      const dt=drafts.get(d),st=stages.get(a),ct=compactions.get(c);
+      return {refs:[m,m.raw,m.head,m.rev,m.count,m.bytes,m.openSeq,p,p?.S,p?.D,p?.size,p?.counters,
+        ...Object.values(p?.counters||{}),d,dt,dt?.X,dt?.ops,dt?.ops.length,dt?.work.work,v,views.get(v),h,histories.get(h),
+        a,st,st?.proof,st?.preview,st?.sealed,c,ct,ct?.phase,ct?.data,ct?.info,ct?.expectedBytes,heavy],
+        proof:!!p,draft:!!dt,stage:!!st,compact:ct?.phase||null,history:histories.has(h),expected:ct?.expectedBytes||null};
+    };""")
+    insert(r'function createJsonEditor\s*\(db,\s*\$,\s*element,\s*host\)\s*\{\s*[\'\"]use strict[\'\"];', """globalThis.__r2HelpEditor=()=>[ctx,view,root,selected,history,draft,mode,source,generation,working,clipboard,branch,offset,events,query,matches,anchor,selectedEvent,textEdit,known,known.size,pageNodes,pageNodes.length,documentNodes,documentNodes.length,trail,trail.length];""",True)
+    insert(r'^\s*init\(\)\.catch\(err\);', """globalThis.__r2HelpState=()=>{const c=globalThis.__r2HelpCore(store),g=globalThis.__r2HelpGate;return {...c,
+      refs:[...c.refs,...globalThis.__r2HelpEditor(),store,head,epoch,session,session?.port,frame,listener,busy,pendingRpc,pendingPreview,pendingPreview?.stage,pendingCompact,lastReport,exportTemplate,templateBytes,compactTemplateBytes,compactTemplateNodes,g?.calls,g?.lastBlob,location.hash,$('head').value],session:!!session};};
+    globalThis.__r2HelpAdmission=async T=>{
+      const max=db.LIMITS.containerBytes,base=db.storeInfo(db.newStore()).bytes,result=[];
+      for(const delta of [-1,0,1]){
+        const E=max+delta-T,L=E-base-55;
+        let n=32*1024*1024;while(n%4===1||(L-n)%4===1)n++;
+        const s=db.adoptStore({format:db.VERSION,head:null,records:{['A'.repeat(22)]:'A'.repeat(n),['B'+'A'.repeat(21)]:'A'.repeat(L-n)}});
+        const actual=db.storeInfo(s).bytes;if(actual!==E)throw Error('Incorrect physical boundary');
+        let code=null;try{checkSize(T+actual);}catch(e){code=e.code;}
+        result.push({delta,actual,total:T+actual,code});
+      }
+      let reads=0,code=null;const file=new File([new Uint8Array(max+1)],'oversize.html');
+      const original=file.arrayBuffer;file.arrayBuffer=function(){reads++;return original.call(this);};
+      try{await containerText(file);}catch(e){code=e.code;}
+      return {result,reads,code,max};
+    };""")
+    fixture=Path(tmp)/f'help-private-{kind}.{kind}';fixture.write_text(source,'utf8')
+    page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
+    def same(trigger,flag=None,expected=True):
+        old=page.evaluate_handle('()=>__r2HelpState()')
+        try:
+            if flag:assert old.evaluate('(s,k)=>s[k]',flag)==expected
+            page.locator(trigger).click();expect(page.locator('#help-panel')).to_be_visible()
+            assert page.evaluate('s=>{const t=__r2HelpState();return s.refs.length===t.refs.length&&s.refs.every((v,i)=>Object.is(v,t.refs[i]));}',old)
+            page.locator('#help-close').click();expect(page.locator('#help-panel')).to_be_hidden()
+            assert page.evaluate('s=>{const t=__r2HelpState();return s.refs.length===t.refs.length&&s.refs.every((v,i)=>Object.is(v,t.refs[i]));}',old)
+            assert page.evaluate('document.activeElement.id')==trigger[1:]
+        finally:old.dispose()
+    try:
+        page.goto(fixture.as_uri());expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
+        same('#help-toggle','proof',False)
+        entry={'type':'application/javascript','source':"export async function main(db,mount){mount.textContent='ready';mount.onclick=async()=>{try{await db.patch([{op:'add',path:'/rpc',value:true}]);mount.textContent='done'}catch(e){mount.textContent=e.message}}}"}
+        create_database(page,json.dumps({'entry':entry,'a':1}));close_editor(page)
+        g=page.locator('#current-root').text_content();same('#help-toggle','proof')
+        page.evaluate("""()=>{const gate=globalThis.__r2HelpGate={calls:0,hold:false,entered:false};const sub=crypto.subtle;
+          for(const k of ['digest','encrypt','decrypt']){const f=sub[k];sub[k]=async function(...args){gate.calls++;const out=await f.apply(this,args);
+            if(k==='encrypt'&&gate.hold){gate.entered=true;await new Promise(r=>gate.release=r);gate.hold=false;}return out;};}
+          const B=Blob;window.Blob=function(...args){const b=new B(...args);gate.lastBlob=b;return b;};
+        }""")
+        fill_patch(page,'[{"op":"replace","path":"/a","value":2}]');page.locator('#ed-append').click();expect(page.locator('#ed-apply')).to_be_enabled()
+        page.locator('#ed-pointer').fill('/a');page.locator('#ed-read').click();expect(page.locator('#ed-exact')).to_be_visible()
+        same('#ed-help','draft');page.locator('#ed-apply').click();expect(page.locator('#tx-preview')).to_be_visible()
+        same('#tx-help','stage');page.locator('#tx-confirm').click();expect(page.locator('#tx-preview')).to_have_count(0);close_editor(page)
+        h=page.locator('#current-root').text_content();assert h!=g and read_value(page,'/a')==2
+        from browser_editor_helpers import open_editor
+        open_editor(page,'history');same('#ed-help','history');close_editor(page)
+        open_editor(page,'debug');same('#ed-help');close_editor(page)
+        page.locator('#launch-entry').click();f=page.frame_locator('#entry-area iframe');expect(f.locator('#app')).to_have_text('ready')
+        same('#help-toggle','session');f.locator('#app').click();expect(page.locator('#tx-preview')).to_be_visible()
+        same('#tx-help','stage');page.locator('#tx-cancel').click();expect(f.locator('#app')).to_contain_text('Отменено')
+        assert page.locator('#current-root').text_content()==h
+        f.locator('#app').click();expect(page.locator('#tx-preview')).to_be_visible();same('#tx-help','session')
+        page.locator('#tx-confirm').click();expect(f.locator('#app')).to_have_text('done')
+        assert read_value(page,'/rpc') is True
+        page.locator('#head').fill(g);page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(g)
+        same('#help-toggle','proof');assert read_value(page,'/a')==1
+        page.evaluate('__r2HelpGate.hold=true');page.locator('#compact').click();page.locator('#compact-private').click()
+        page.wait_for_function('__r2HelpGate.entered');same('#help-toggle','compact','preparing')
+        page.evaluate('__r2HelpGate.release()');expect(page.locator('#compact-confirm')).to_be_visible(timeout=20000)
+        same('#help-toggle','compact','exported')
+        assert page.evaluate('__r2HelpState().expected===__r2HelpGate.lastBlob.size')
+        page.locator('#compact-cancel').click();expect(page.locator('#compact-preview')).to_have_count(0)
+        page.wait_for_function('__r2HelpState().compact===null');assert read_value(page,'/a')==1
+        # Actual canonical ciphertext strings in two orphan slots, not a
+        # fabricated resource counter or a claim that the slots authenticate.
+        # T is measured on the unmodified original container, not this probe.
+        b=page.evaluate('T=>__r2HelpAdmission(T)',original_template_max)
+        assert [x['total'] for x in b['result']]==[b['max']-1,b['max'],b['max']+1]
+        assert [x['code'] for x in b['result']]==[None,None,'RESOURCE_LIMIT']
+        assert b['reads']==0 and b['code']=='RESOURCE_LIMIT'
+        assert not errors,errors
+        print('R2 HELP PRIVATE IDENTITY / REAL PHYSICAL ADMISSION / NO OVERSIZE READ PASS',kind,json.dumps(b),flush=True)
+    finally:page.close()
+
 def help_shell_witness(ctx,kind,tmp):
     page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.type),d.accept()))
     H=(ROOT/'src/architecture.txt').read_bytes().decode('utf8')+'\nЛИЦЕНЗИЯ (оригинал):\n'+(ROOT/'LICENSE').read_bytes().decode('utf8')
@@ -1164,6 +1259,8 @@ def help_shell_witness(ctx,kind,tmp):
     def verify(raw,fmt,publication):
         result=page.evaluate("""({raw,fmt,H})=>{const d=new DOMParser().parseFromString(raw,fmt==='xml'?'application/xml':'text/html'),n=d.querySelectorAll('#help-text'),p=d.getElementById('help-panel');return {exact:n.length===1&&n[0].textContent===H&&n[0].childNodes.length===1&&n[0].firstChild.nodeType===3,closed:p.hasAttribute('hidden'),error:!!d.querySelector('parsererror'),head:JSON.parse(d.getElementById('db-store').textContent).head};}""",{'raw':raw.decode('utf8'),'fmt':fmt,'H':H})
         assert result=={'exact':True,'closed':True,'error':False,'head':publication},result
+        # Independent byte count from the actual serialized store payload.
+        return page.evaluate("""({raw,fmt})=>new TextEncoder().encode(new DOMParser().parseFromString(raw,fmt==='xml'?'application/xml':'text/html').getElementById('db-store').textContent).length""",{'raw':raw.decode('utf8'),'fmt':fmt})
     try:
         page.set_viewport_size({'width':360,'height':640});page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
         expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
@@ -1173,12 +1270,13 @@ def help_shell_witness(ctx,kind,tmp):
         assert page.evaluate('document.activeElement.id')=='help-close'
         assert page.locator('#help-text').evaluate('e=>e.scrollHeight>e.clientHeight&&e.scrollWidth<=e.clientWidth+1')
         page.locator('#help-close').click();assert page.evaluate('document.activeElement.id')=='help-toggle'
-        help_roundtrip(page);empty=save('#save','empty');verify(empty,kind,None)
+        help_roundtrip(page);empty=save('#save','empty');T=len(empty)-verify(empty,kind,None)
+        empty_site=save('#publish-site','empty-site');Th=len(empty_site)-verify(empty_site,'html',None)
         page.set_viewport_size({'width':1440,'height':900});page.locator('#new-db').click();expect(page.locator('#status')).to_have_text('Genesis создан.')
         g=page.locator('#current-root').text_content();assert len(g)==64
         page.locator('#info-toggle').click();expect(page.locator('#publish-site')).to_be_visible()
-        before=save('#save','before');verify(before,kind,g)
-        site=save('#publish-site','site-before');verify(site,'html',None)
+        before=save('#save','before');assert len(before)==T+verify(before,kind,g)
+        site=save('#publish-site','site-before');assert len(site)==Th+verify(site,'html',None)
         help_roundtrip(page);page.locator('#help-toggle').click();expect(page.locator('#help-panel')).to_be_visible()
         assert save('#save','during')==before and save('#publish-site','site-during')==site
         page.locator('#help-close').click();assert save('#save','after')==before and save('#publish-site','site-after')==site
@@ -1190,7 +1288,8 @@ def help_shell_witness(ctx,kind,tmp):
             help_roundtrip(other);assert read_value(other)=={'entry':None}
         finally:other.close()
         assert not errors,errors
-        print('R2 HELP SHELL KEYBOARD/NARROW/EXACT TEXT/PRIVATE EXPORT PASS',kind,flush=True)
+        print('R2 HELP SHELL KEYBOARD/NARROW/EXACT TEXT/PRIVATE EXPORT PASS',kind,{'template':T,'htmlTemplate':Th},flush=True)
+        return max(T,Th)
     finally:page.close()
 
 with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
@@ -1202,7 +1301,8 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     focus_failures=[];selector_failures=[]
     sandbox_protocol_witness(ctx,tmp)
     for kind in ('html','xml'):
-        help_shell_witness(ctx,kind,tmp)
+        template_max=help_shell_witness(ctx,kind,tmp)
+        help_private_witness(ctx,kind,tmp,template_max)
         shell_controls_witness(ctx,kind,tmp)
         empty_shell_guard_witness(ctx,kind,tmp)
         settled_core_delivery_witness(ctx,kind,tmp)
