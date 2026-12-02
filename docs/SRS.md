@@ -77,3 +77,22 @@ Preview — локальная ресурсная политика, не час�
 ## #58/C0 — кандидатный контракт компактификации (не действующая норма)
 
 [Проект C0](compact-58-C0.md) и [проект матрицы C1](compact-58-acceptance.md). HDBMS-36–41 lifecycle false до независимой приёмки фактического продукта. Предложение: verified root S → новый пустой store → ровно один стандартный genesis, исходная БД неизменна, новый словарь от empty(), exact candidate preview и explicit publication. C0 независимо принят; C1 выполняется по разрешению владельца. [Фактическая реализация C1](compact-58-C1-status.md). STOP перед независимой приёмкой C1: без активации HDBMS-36–41, merge, закрытия #58 или Pages. Не менять действующие HDBMS-01–35.
+
+## Архитектурная открытость и встроенная помощь (HDBMS-16/42)
+
+Принятый HTML-only контракт: единственный автономный HTML, читаемые имена и форматирование, точные стыки исходников, stdlib builder и оригинальный LICENSE. Пояснительные комментарии собственного кода поставки удаляются только после подтверждения или переноса уникального существенного смысла; защищённые маркеры, директивы и лицензии сохраняются. Эквивалентность доказывается на непосредственном родителе: точные токены/AST, защищённые лексемы, HTML/CSS и source-as-data, детерминированная сборка, oracle и native regression. Это не разрешение на минификацию или удаление тестовых свидетельств.
+
+Помощь — один статический текст architecture.txt + "\\nЛИЦЕНЗИЯ (оригинал):\\n" + LICENSE, скрытый при загрузке и в чистом exportTemplate. Действия пользователя управляют лишь видимостью и фокусом; доступ без IDH, без сети, без исполнения текста. Нормативная матрица H1–H8 имеет отдельные наблюдаемые критерии (не общий PASS):
+
+| ID | Наблюдаемый критерий и существующий witness |
+|---|---|
+| H1 | Hidden при загрузке без IDH, клавиатура и узкий viewport; browser_n3.py help_shell_witness, browser_network.py. |
+| H2 | Один текстовый узел help-text, точный parsed text и LICENSE; n3-build.py, coverage-builder.py (adversarial markup, marker-like text, invalid UTF-8/NUL/CR), help_shell_witness. |
+| H3 | Store/publication/head/revision/proof/counters/epoch/hash/IDH неизменны; help_shell_witness и help_private_witness с read-only identity observers. |
+| H4 | Draft X/P/selection, history/debug и exact DOM value сохранены; browser_editor60.py и help_private_witness, последующий Apply/confirm. |
+| H5 | Identity stage, точные old/new/IDH, cancel/confirm без новой подготовки и crypto; browser_preview49.py, browser_editor60.py, help_private_witness. |
+| H6 | PREPARING и EXPORT_READY, прежний candidate/Blob/phase и точные SC2 counters, cancel/confirm; browser_compact58.py и help_private_witness. |
+| H7 | Session/MessagePort/iframe identity, последующий RPC с исходной сессией; browser_preview49.py и help_private_witness. |
+| H8 | Save/private site до/во время/после help, закрытая canonical помощь, reopen, exact Blob/template bytes, 64 MiB ±1 и ноль oversized reads; help_shell_witness, help_private_witness, browser_compact58.py. |
+
+Native и structural исполнения на принятом HTML-only HEAD 8cf0fd9aaf4c3c68d59be177d194d6d22ec1f619: Quality CI 46829474418, RepoGuard 46829475423, оригинальный архив 15579499419. Приватные наблюдатели — только отдельные тестовые копии, без production API. Принятие помощи и HTML-only не является итоговой приёмкой всего #66.
