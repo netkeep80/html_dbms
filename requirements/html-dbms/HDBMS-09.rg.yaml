@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-09
 normative: |
   ### HDBMS-09 — Безопасная загрузка и внешний verify
-  Внешний HTML инертно, единственный script#db-store, fatal UTF8, без исполнения внешнего кода. Canonical Base64url, строгий timestamp, bounded records, bytes/Patch. Внешняя проверка выбранного IDH не подменяет рабочий proof; save чистого шаблона без plaintext/debug. /1–4 не читаются.
+  Внешний HTML инертно, единственный script#db-store, fatal UTF8, без исполнения внешнего кода. Канонический Base64url, строгий timestamp, ограниченные records, bytes/Patch. Внешняя проверка выбранного IDH не подменяет рабочий proof; save чистого шаблона без plaintext/debug. /1–4 не читаются.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/core.js'}

@@ -3,7 +3,7 @@ id: HDBMS-34
 lifecycle: {accepted: true, current: true, published: true}
 normative: |
   ### HDBMS-34 — Изоляция данных интерфейса и сохранение (#60)
-  JSON-данные, ключи, пути, code-looking text и metadata рендерятся как инертный текст в trusted DOM HTML. Не исполнять/отправлять данные, не расширять RPC. Чистый экспортируемый шаблон содержит только физический store и штатный код, без plaintext DOM, draft/debug/search, private dictionary/proof/iframe; отсутствие localStorage/телеметрии. Standalone JSON — только явный экспорт по HDBMS-28.
+  JSON-данные, ключи, пути, текст, похожий на код, и метаданные рендерятся как инертный текст в trusted DOM HTML. Не исполнять/отправлять данные, не расширять RPC. Чистый экспортируемый шаблон содержит только физический store и штатный код, без plaintext DOM, draft/debug/search, приватного словаря/proof/iframe; отсутствие localStorage/телеметрии. Отдельный JSON — только явный экспорт по HDBMS-28.
 relations:
   - predicates: [requires]
     target: {kind: requirement, id: HDBMS-02}

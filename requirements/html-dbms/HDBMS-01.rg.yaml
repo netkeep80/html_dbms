@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-01
 normative: |
   ### HDBMS-01 — Детерминированная проверяемая криптоцепочка
-  H=SHA256 точного M, K=H, AES-256-GCM tag128/no AAD, IV=first12(ID); genesis first16(SHA256(H)), successor first16(SHA256(raw previous IDH)), canonical IDH64. Проверка GCM/hash до header/codec, проверка адреса и ancestry; не пересжимать при чтении. Одинаковые точные B,D,predecessor,timestamp дают одинаковый ciphertext. Перезапись обнаруживается старым IDH.
+  H=SHA256 точного M, K=H, AES-256-GCM tag128/no AAD, IV=first12(ID); genesis first16(SHA256(H)), successor first16(SHA256(raw previous IDH)), канонический IDH64. Проверка GCM/hash до заголовка/кодека, проверка адреса и цепочки предков; не пересжимать при чтении. Одинаковые точные B,D,predecessor,timestamp дают одинаковый ciphertext. Перезапись обнаруживается старым IDH.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/core.js'}
