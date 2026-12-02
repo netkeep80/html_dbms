@@ -13,7 +13,48 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: netkeep80/repo-guard@74db97791e6da8a75287164f0d0b41579108f114
+      - uses: netkeep80/repo-guard@c2a5321f556b14a86c3ba5f0ca0e74a1a29fd92c
         with:
           base: ${{ github.event.pull_request.base.sha || github.event.before }}
           head: ${{ github.event.pull_request.head.sha || github.sha }}
+  review-content:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: subject
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: netkeep80/repo-guard
+          ref: c2a5321f556b14a86c3ba5f0ca0e74a1a29fd92c
+          path: .repo-guard-toolchain
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Install trusted locked review toolchain
+        working-directory: .repo-guard-toolchain
+        run: |
+          test "$(git rev-parse HEAD)" = 'c2a5321f556b14a86c3ba5f0ca0e74a1a29fd92c'
+          npm ci --include=dev --ignore-scripts --no-audit --no-fund
+          node -e "require('node:assert/strict').equal(require('acorn/package.json').version,'8.19.0')"
+      - name: Generate advisory exact content review
+        working-directory: subject
+        env:
+          RG_BASE: ${{ github.event.pull_request.base.sha }}
+          RG_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$RG_HEAD"
+          node "$GITHUB_WORKSPACE/.repo-guard-toolchain/dist/repo-guard.mjs" --repo-root "$GITHUB_WORKSPACE/subject" review-content --base "$RG_BASE" --head "$RG_HEAD" --format json --parser-root "$GITHUB_WORKSPACE/.repo-guard-toolchain" > "$RUNNER_TEMP/repo-guard-review-content.json"
+          node -e "JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8'))" "$RUNNER_TEMP/repo-guard-review-content.json"
+      - name: Preserve advisory report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: repo-guard-review-content
+          path: ${{ runner.temp }}/repo-guard-review-content.json
+          if-no-files-found: error
