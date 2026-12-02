@@ -1,5 +1,7 @@
 # #58/C0 — проект матрицы приёмки C1 (проверки ещё не выполнены)
 
+**Актуальный статус:** Независимый ACCEPT C1 (P1=P2=P3=0), HEAD `547ae04c07561d755578c541a175a257be071104`; активация HDBMS-36–41 коммитом `e8cf58a8c2cf660088214969ac76dc9fd843271d`, merge PR #69 `5c624bb45e9affacf70ccc9edc0163af0898776f`, Issue #58 closed/completed. [Приёмка интеграции](https://github.com/netkeep80/html_dbms/pull/69#issuecomment-7262542066). Ниже сохраняется исторический C0/C1 проект и исходные условия его приёмки; формулировки «кандидат», lifecycle false и STOP относятся к указанным историческим HEAD, не отменяют действующие HDBMS-36–41. Окончательная приёмка #66 и отдельные релизные gates остаются обязательными.
+
 BASE 09923db4cdf7f10daae62c3ff2918517cea93fc0, TREE 6c174c93253248a8c3d8a1e7a05acf47db70ee20. Все HDBMS-36–41 candidate lifecycle false. C0 — только документация и требования. C1 после ACCEPT C0. Источник канонических норм: respective YAML; проект API/reserve/state: compact-58-C0.md. Названия будущих тестов условны, никаких implemented_by/verified_by до появления фактических artifacts.
 
 ## Матрица требований

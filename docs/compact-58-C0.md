@@ -1,5 +1,7 @@
 # HTML_DBMS/5 — #58/C0: проект компактификации
 
+**Актуальный статус:** Независимый ACCEPT C1 (P1=P2=P3=0), HEAD `547ae04c07561d755578c541a175a257be071104`; активация HDBMS-36–41 коммитом `e8cf58a8c2cf660088214969ac76dc9fd843271d`, merge PR #69 `5c624bb45e9affacf70ccc9edc0163af0898776f`, Issue #58 closed/completed. [Приёмка интеграции](https://github.com/netkeep80/html_dbms/pull/69#issuecomment-7262542066). Ниже сохраняется исторический C0/C1 проект и исходные условия его приёмки; формулировки «кандидат», lifecycle false и STOP относятся к указанным историческим HEAD, не отменяют действующие HDBMS-36–41. Окончательная приёмка #66 и отдельные релизные gates остаются обязательными.
+
 **Статус: предложение для независимого ACCEPT C0, не реализовано.** BASE 09923db4cdf7f10daae62c3ff2918517cea93fc0, TREE 6c174c93253248a8c3d8a1e7a05acf47db70ee20. ANet G44, 329993 Б, SHA-256 4e21104dc77bf233bfd80844af9cf76064bdd96aa6e8a6ec1195306cf286c736, authority 75995c3bd63b74b0ec81502916bed344d95254a4. Источники: действующий раздел Issue #58 от 2026-11-29, roadmap #51, принятые HDBMS-01–35 и exact BASE. C0 не меняет production, сборки, тесты, fixtures, workflow или действующие lifecycle. Кандидаты HDBMS-36–41; C1 только после отдельного ACCEPT. Старые multi-chain, child HEAD, alias, refs remap, checkpoint и GC не являются требованиями.
 
 ## 1. Фактический стык BASE

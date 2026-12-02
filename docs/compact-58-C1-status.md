@@ -2,6 +2,8 @@
 
 # #58/C1 — реализация кандидата (не независимый ACCEPT)
 
+**Актуальный статус:** Независимый ACCEPT C1 (P1=P2=P3=0), HEAD `547ae04c07561d755578c541a175a257be071104`; активация HDBMS-36–41 коммитом `e8cf58a8c2cf660088214969ac76dc9fd843271d`, merge PR #69 `5c624bb45e9affacf70ccc9edc0163af0898776f`, Issue #58 closed/completed. [Приёмка интеграции](https://github.com/netkeep80/html_dbms/pull/69#issuecomment-7262542066). Ниже сохраняется исторический C0/C1 проект и исходные условия его приёмки; формулировки «кандидат», lifecycle false и STOP относятся к указанным историческим HEAD, не отменяют действующие HDBMS-36–41. Окончательная приёмка #66 и отдельные релизные gates остаются обязательными.
+
 BASE `09923db4cdf7f10daae62c3ff2918517cea93fc0`; normative C0 `04aa5a303aae29552aa4070308a01323eadb5f1d`; A01/A02 `c1667cfed142e95eac1742a304326718b3ff6838`. Draft PR #69. HDBMS-36–41 lifecycle false. Окончательные измерения, exact HEAD/TREE, CI archive IDs и SHA-256 фиксируются в отчёте PR и ANet, не в самореферентном коммите.
 
 ## Реализация
