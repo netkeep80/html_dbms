@@ -9,7 +9,7 @@ let observed=seam(source,'function temporary(...sizes){','function temporary(...
 observed=seam(observed,'function measureJson(x,limits=STATE,b){','function measureJson(x,limits=STATE,b){globalThis.__c58trace?.push({kind:"measure"});');
 observed=seam(observed,'function strictBytes(B,limits=RECORD,beforeParse=null){','function strictBytes(B,limits=RECORD,beforeParse=null){globalThis.__c58trace?.push({kind:"strict",bytes:B.length});');
 observed=seam(observed,'async function seal(M,previous,check,admit){','async function seal(M,previous,check,admit){globalThis.__c58trace?.push({kind:"seal",bytes:M.length});');
-observed=seam(observed,'// Every private caller supplies its captured cancellation guard.','if(compaction)globalThis.__c58trace?.push({kind:"replay",extra,preparedProofAbsent:meta(s).proof===null});\n // Every private caller supplies its captured cancellation guard.');
+observed=seam(observed,'async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null,compaction=false}){','async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=null,allowedHistory=null,compaction=false}){\n if(compaction)globalThis.__c58trace?.push({kind:"replay",extra,preparedProofAbsent:meta(s).proof===null});');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'c58-reserve-')),file=path.join(dir,'observed.mjs');fs.writeFileSync(file,observed);const db=require(file);
 async function make(S){const s=db.newStore(),r=await db.genesis(s,S,{publish:true});return {s,h:db.commit(s,r.stage)};}
 async function run(s,h,full){
