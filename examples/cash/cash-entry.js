@@ -1,5 +1,5 @@
 const ptr=s=>s.replace(/~/g,'~0').replace(/\//g,'~1');
-/* HTML_DBMS/4 Demo Cash — data in independent JSON chains, views are computed. */
+
 export const SOURCE_CATALOGS = Object.freeze([
  ['entityTypes','Типы Сущностей'],['other','Прочие'],['transactionTypes','Типы Транзакций'],
  ['participants','Участники'],['suppliers','Поставщики'],['buyers','Покупатели'],
@@ -62,7 +62,7 @@ export function formatMinor(value){
  const whole=(n/100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
  return (value<0n?'-':'')+whole+','+(n%100n).toString().padStart(2,'0')+' ₽';
 }
-// Ungrouped search alias preserves the former decimal-number text search as well as exact display.
+
 export function decimalMinor(value){
  const n=value<0n?-value:value,fraction=(n%100n).toString().padStart(2,'0').replace(/0+$/,'');
  return (value<0n?'-':'')+(n/100n).toString()+(fraction?'.'+fraction:'');
@@ -74,7 +74,7 @@ export function calculateLedger(rows,fund){
  return {incoming,outgoing,balance:incoming-outgoing};
 }
 
-/** Exact financial views: all catalog categories, stable IDs, inclusive period and DD. */
+
 export function calculateReport(rows,report,selectorId,categoryIds,period,documents){
  validateMoneyRows(rows);
  if(!['entityType','entity','participants'].includes(report.mode))throw Error('Неизвестный режим отчёта');
@@ -155,9 +155,9 @@ export async function main(db,mount){
  const td=(tr,x,cl)=>{const cell=el('td',x,cl);tr.appendChild(cell);};const th=(tr,x,cl)=>{const cell=el('th',x,cl);tr.appendChild(cell);};
  const money=formatMinor;
  const message=(s,bad=false)=>{$('cash-msg').textContent=s;$('cash-msg').className=bad?'error':'good';};
- // The entry iframe deliberately has sandbox=allow-scripts WITHOUT allow-forms.
- // The browser blocks native form submit even when submit handlers call preventDefault.
- // Use explicit buttons and click events: never weaken the sandbox for CRUD.
+ 
+ 
+ 
  function bindWriteAction(panel,button,action){
   button.type='button';
   const feedback=el('p',undefined,'form-error');feedback.setAttribute('role','alert');panel.appendChild(feedback);
@@ -206,7 +206,7 @@ export async function main(db,mount){
     await db.patch([{op:'add',path:'/transactions/rows/-',value:row}]);tx=await db.read('/transactions');validateMoneyRows(tx.rows);showCreate=false;await render();message('Транзакция добавлена. Сохраните HTML кнопкой в системной панели.');
   });box.appendChild(form);host.appendChild(box);
  }
- // A control change must not remove the target of an in-progress pointer gesture.
+ 
  function renderTransactions(host){const results=el('div'),refresh=()=>{validateMoneyRows(tx.rows);results.replaceChildren();renderTransactionResults(results);};controlPeriod(host,refresh);const ctrl=el('div',undefined,'controls');const q=el('input');q.placeholder='Поиск в транзакциях';q.value=search;q.style.width='300px';q.addEventListener('change',()=>{search=q.value;refresh();});ctrl.appendChild(q);
   ctrl.appendChild(btn(showCreate?'Скрыть форму':'+ Транзакция',()=>{showCreate=!showCreate;return render();},'primary'));host.appendChild(ctrl);if(showCreate)transactionForm(host);host.appendChild(results);refresh();
  }

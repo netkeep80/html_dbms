@@ -1,4 +1,4 @@
-/* Доверенная системная оболочка /5. Приложение никогда не получает store или proof. */
+
 (function(){
 'use strict';
 /* JSON_EDITOR */
@@ -42,8 +42,8 @@ async function open(h){
  head=h;update();syncUrl();renderEntry();notice('БД проверена и открыта.');
 }
 async function openInitial(){let h;try{h=fragment()||db.storeInfo(store).head;}catch(e){clear();update();throw e;}await open(h);}
-// Системный DOM, не iframe. Одновременно отображается одна операция;
-// каждый JSON-фрагмент читается из того же opaque stage, по 4096 UTF-16.
+
+
 function appendText(parent,tag,text,id){
  const e=makeElement(tag);if(id)e.id=id;e.textContent=text;parent.appendChild(e);return e;
 }
@@ -62,19 +62,19 @@ function jsonView(parent,label,read,id,collapse){
  }
  prev.onclick=()=>{try{offset=previousOffset;render();}catch(e){abortPreview(e);}};
  next.onclick=()=>{try{if(nextOffset!==null){offset=nextOffset;render();}}catch(e){abortPreview(e);}};
- // Закрытое представление не означает пропущенные данные: первый фрагмент
- // уже точен, а summary явно сообщает о доступных деталях.
+ 
+ 
  render();if(nextOffset!==null){details.removeAttribute('open');details.firstChild.textContent=label+' (свёрнуто/сокращено; открыть детали)';}else if(collapse==='always')details.removeAttribute('open');
  return details;
 }
 function abortPreview(e){if(pendingPreview)pendingPreview.finish(false,e);}
 function trustedPreview(stage,ctx){
  guard(ctx);const info=db.previewInfo(stage);
- // run/RPC удерживают busy до завершения edit; конкурентного preview нет.
+ 
  return new Promise((resolve,reject)=>{
   const box=makeElement('section');box.id='tx-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','tx-title');
   const finish=(ok,e)=>{
-   // Отложенный обработчик старого окна не может закрыть новое окно.
+   
    if(pendingPreview?.stage!==stage)return;pendingPreview=null;box.remove();
    if(!ok)db.cancel(stage);if(e)reject(e);else resolve(ok);
   };
@@ -133,7 +133,7 @@ async function edit(ops,ctx){
   const overwrite=info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
- // Commit уже завершён. Ошибки отображения не изменяют результат RPC.
+ 
  try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed};
 }
@@ -168,7 +168,7 @@ function launch(entry){
     else if(m.method==='patch'){
      if(busy)throw Error('Запись уже выполняется');busy=true;writing=true;
      const result=await edit(p.operations,c);
-     // Перед отзывом сессии доставляем положительный ответ о состоявшемся commit.
+     
      if(result.changed)s.closing=m.id;
      reply(true,{head:result.head});committedChange=result.changed;
     }else throw Error('Неизвестный RPC');
@@ -192,8 +192,8 @@ function readStoreFromDocument(raw){
 function exportDocument(data){
   const doc=exportTemplate.cloneNode(true);
   const storeNode=doc.querySelector('#db-store');
-  // Сериализатор получает textContent физического хранилища в чистой копии;
-  // iframe, вывод диагностики и расшифрованный DOM не попадают в файл.
+  
+  
   storeNode.textContent=JSON.stringify(data).replace(/</g,'\\u003c')
     .replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');
   return '<!doctype html>\n'+doc.outerHTML;

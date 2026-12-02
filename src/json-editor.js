@@ -1,4 +1,4 @@
-/* Единый доверенный JSON renderer/controller #60. Без физических полномочий. */
+
 function createJsonEditor(db,$,element,host){
  'use strict';
  let ctx=null,view=null,root=null,selected=null,history=null,draft=null,mode='data',source='data',generation=0,working=false,clipboard=null,branch=null,offset=0,events=null,query='',matches=null,anchor=null,selectedEvent=null,textEdit=null;
@@ -20,7 +20,7 @@ function createJsonEditor(db,$,element,host){
  function path(node){return db.nodePointer(view,node);}
  function nav(parent,prev,next,read){
   const row=add(parent,'div',null);row.className='row';
-  // button() rejects disabled or detached controls before invoking their actions.
+  
   const p=button(row,'←',()=>read(prev));p.disabled=prev===null;
   const n=button(row,'→',()=>read(next));n.disabled=next===null;
  }
@@ -43,15 +43,15 @@ function createJsonEditor(db,$,element,host){
  function renew(pointer='',removed=false){
   docs.replaceChildren();releaseView();const r=db.beginView(ctx.store,ctx.head,draft);view=r.view;root=r.root;source=r.source;known.add(root);selected=root;
   let failure=null;
-  // RFC6901 separators are literal slashes; escaped token slashes are ~1.
-  // After a successful append, try the nearest surviving ancestor, at most 32.
+  
+  
   while(pointer!==''){
    try{selected=db.resolvePointer(view,pointer);break;}
    catch(e){if(!removed||e.code!=='INVALID_POINTER'){failure=e;break;}pointer=pointer.slice(0,pointer.lastIndexOf('/'));}
   }
   known.add(selected);branch=container(info(selected).type)?selected:root;trail=branch===root?[]:[root];offset=0;draw();
-  // A rejected pointer keeps a usable root view. A removed draft selection
-  // is expected after a successful append and needs no error notice.
+  
+  
   if(failure)throw failure;
  }
  function select(node){selected=node;drawProperties();prune();}
@@ -64,7 +64,7 @@ function createJsonEditor(db,$,element,host){
   render(0);
  }
  function drawProperties(){
-  // All property rendering entry points hold a selected node after cancelling search.
+  
   props.replaceChildren();
   const n=info(selected,true);add(props,'h3','Свойства');add(props,'p',n.type+' · '+n.count);
   const short=db.nodePointer(view,selected,true);
@@ -114,9 +114,9 @@ function createJsonEditor(db,$,element,host){
  function append(raw){
   if(!draft)throw Error('Сначала включите редактирование');
   check();if(view&&matches){db.cancelRead(view);matches=null;drawTree();drawProperties();}
-  // The draft reserves its view before creation and every successful append.
+  
   const old=path(selected);db.appendDraft(draft,raw);
-  // Старый view аннулирован ядром. Не удерживаем closures/DOM старого дерева.
+  
   tree.replaceChildren();docs.replaceChildren();props.replaceChildren();$('patch-text').value='';textEdit=null;tree.inert=false;docs.inert=false;view=null;root=null;branch=null;selected=null;matches=null;known.clear();pageNodes=[];documentNodes=[];trail=[];
   renew(old,true);
  }
@@ -181,7 +181,7 @@ function createJsonEditor(db,$,element,host){
   docs.replaceChildren();add(docs,'h3','События');
   for(const e of events.items)button(docs,e.ordinal+' · '+e.kind+' · '+(e.timestamp||'genesis'),()=>selectEvent(e));
   nav(docs,events.offset===0?null:events.previous,events.next,at=>{events=db.historyPage(history,at);drawEvents();});
-  // drawEvents is entered only from a selected history event or its live pager.
+  
   button(docs,'Открыть снимок всей БД',async()=>{const h=selectedEvent.head;reset();await host.open(h);});
   button(docs,'Снимок anchor',async()=>{const h=anchor;reset();await host.open(h);});
  }
@@ -203,7 +203,7 @@ function createJsonEditor(db,$,element,host){
  }
  async function search(more=false){
   const g=generation;if(!more)query=$('ed-search').value;
-  // Список предыдущих результатов не сохраняет значения, только opaque handles.
+  
   let r;try{r=await db.searchView(view,query,more);}catch(e){if(g===generation&&e.code==='STALE_TRANSACTION'){drawTree();drawProperties();message.textContent='Поиск отменён';return;}throw e;}check(g);matches=r;tree.replaceChildren();props.replaceChildren();add(tree,'h3','Результаты поиска');
   for(const n of r.items)button(tree,describe(n),()=>{db.cancelRead(view,n);matches=null;known.add(n);trail=[root];selected=n;branch=n;offset=0;drawTree();drawProperties();});
   message.textContent=r.items.length+' результатов; '+(r.limited?'бюджет исчерпан':r.reachedEnd?'поиск завершён':'есть продолжение');
@@ -221,9 +221,9 @@ function createJsonEditor(db,$,element,host){
  $('ed-import').onclick=()=>{if(draft&&!working)$('json-file').click();};
  $('json-file').onchange=()=>action(async()=>{
   const file=$('json-file').files[0];try{if(!file)return;if(!draft)throw Error('Сначала включите редактирование');const g=generation;
-   // RECORD and the current aggregate draft reserve, not the text-mode cap.
-   // The 6*units transient bound covers file bytes plus decoded text; append
-   // separately admits the eventual escaped pointer and Patch wrapper.
+   
+   
+   
    db.admitDraftInput(draft,file.size);
    const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());check(g);
    const name=prompt('Имя логического документа',file.name.replace(/\.json$/i,''));if(name!==null)addValue('/'+db.escapePtr(name),raw,true);
