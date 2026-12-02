@@ -38,7 +38,7 @@ if(typeof require==='function'&&require.main===module){
  const parser=process.binding('natives')['internal/deps/acorn/acorn/dist/acorn'];
  if(gitBlob(parser)!==PARSER_BLOB)throw Error('Use exact Node 22.16.0');
  const m={exports:{}};new Function('exports','module',parser)(m.exports,m);
- const inv=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'r0-comments.json'),'utf8'));
+ const inv=JSON.parse(cp.execFileSync('git',['show','0b8c6feeec7ae56fc3897df6f31e7e64e4f47235:docs/review-66/r0-comments.json'],{encoding:'utf8'}));
  const results=inv.files.filter(f=>/\.(js|cjs)$/.test(f.path)).map(f=>{
    const s=cp.execFileSync('git',['show',base+':'+f.path],{encoding:'utf8'});if(gitBlob(s)!==f.sha)throw Error('blob mismatch');
    return witness(f.path,s,f.rows,m.exports,bytes);

@@ -67,9 +67,9 @@ with TemporaryDirectory(prefix='n60-chunks-') as tmp,sync_playwright() as pw:
     try:
         for name,store,pointer in [('cash720',cash,'/transactions/rows'),('wide200k',wide,'/items')]:
             head=json.loads(store)['head']
-            for kind in ('html','xml'):
+            for kind in ('html',):
                 raw=(ROOT/'dist'/('html_dbms.'+kind)).read_text('utf8')
-                content=store if kind=='html' else '<![CDATA['+store+']]>'
+                content=store
                 path=Path(tmp)/(name+'.'+kind)
                 path.write_text(TAG.sub(lambda m:m[1]+content+m[3],raw),encoding='utf8')
                 page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))

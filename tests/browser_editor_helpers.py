@@ -9,8 +9,6 @@ import json
 from playwright.sync_api import expect
 
 def select_value(page,selector,value):
-    # Playwright input_value/select_option assume HTML tagName casing; XHTML
-    # controls are genuine HTML elements with lower-case names in XML.
     page.locator(selector).evaluate('(e,v)=>{e.value=v;e.dispatchEvent(new Event("change",{bubbles:true}));}',value)
     assert page.locator(selector).evaluate('e=>e.value')==value
 
@@ -73,10 +71,9 @@ def read_value(page,pointer=''):
         # Preserve the active sandbox under test. Reopen the committed physical
         # state on a second page; this additionally verifies authenticated replay.
         h=page.locator('#current-root').text_content()
-        fmt='xml' if 'xml' in page.evaluate('document.contentType') else 'html'
         with TemporaryDirectory(prefix='hdbms-editor-read-') as tmp:
             with page.expect_download() as d:page.locator('#save').click()
-            path=Path(tmp)/('witness.'+fmt);d.value.save_as(path)
+            path=Path(tmp)/'witness.html';d.value.save_as(path)
             other=page.context.new_page();other.on('dialog',lambda d:d.accept())
             try:
                 other.goto(path.as_uri()+'#head='+h)

@@ -1,6 +1,6 @@
 """Source identity and autonomous dual build, Python stdlib only."""
 from pathlib import Path
-import importlib.util,xml.etree.ElementTree as ET
+import importlib.util
 from html.parser import HTMLParser
 root=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('builder',root/'build.py');build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)
@@ -15,13 +15,11 @@ class Scripts(HTMLParser):
     def handle_data(self,text):
         if self.cur:self.values[self.cur]+=text
 h=Scripts();h.feed((root/'dist/html_dbms.html').read_text('utf8'))
-x=ET.parse(root/'dist/html_dbms.xml').getroot();ns='{http://www.w3.org/1999/xhtml}'
-xml={e.get('id'):e.text for e in x.iter(ns+'script')}
 compiled=build.compile_sources()
 for name in ('core','app'):
     expected=build.html_script_safe(compiled[name+'.js'])
-    assert h.values[name+'-source']==expected==xml[name+'-source'],name
-assert h.values['db-store']==xml['db-store']=='{"format":"HTML_DBMS/5","head":null,"records":{}}'
+    assert h.values[name+'-source']==expected,name
+assert h.values['db-store']=='{"format":"HTML_DBMS/5","head":null,"records":{}}'
 # The canonical documentation and original license are one inert text node.
 class Help(HTMLParser):
     def __init__(self):
@@ -38,14 +36,12 @@ class Help(HTMLParser):
 expected_help=(root/'src/architecture.txt').read_bytes().decode('utf8')+'\nЛИЦЕНЗИЯ (оригинал):\n'+(root/'LICENSE').read_bytes().decode('utf8')
 help_html=Help();help_html.feed((root/'dist/html_dbms.html').read_text('utf8'));help_html.close()
 assert help_html.count==1 and help_html.hidden and help_html.text==expected_help and not help_html.inside
-help_xml=x.findall('.//*[@id="help-text"]')
-assert len(help_xml)==1 and help_xml[0].text==expected_help and not list(help_xml[0])
 assert x.find('.//*[@id="help-panel"]').get('hidden')=='hidden'
-for name in ('html','xml'):
+for name in ('html',):
     raw=(root/f'dist/html_dbms.{name}').read_text('utf8')
     assert '16384' in raw and 'CompressionStream(' not in raw and 'DecompressionStream(' not in raw
     assert 'publicHeads' not in raw and 'createDocument' not in raw and 'patchDocument' not in raw
-print('N3 SOURCE IDENTITY PASS: HTML/XML, exact readable core/app, license, one store and no obsolete runtime')
+print('N3 SOURCE IDENTITY PASS: HTML, exact readable core/app, license, one store and no obsolete runtime')
 
 # R1-A02: separate checks of the individual architectural predicates.
 import ast,json,re,shutil,subprocess,sys,os
@@ -80,15 +76,13 @@ class Resources(HTMLParser):
         if 'src' in a or tag=='link' and 'href' in a:self.external.append((tag,a))
 r=Resources();r.feed((root/'dist/html_dbms.html').read_text('utf8'))
 assert r.scripts==['db-store','core-source','app-source'] and not r.external,'HDBMS-16.2.7: HTML inline resources, one store'
-assert [el.get('id') for el in x.iter(ns+'script')]==r.scripts,'HDBMS-16.2.7: XML script identities'
-assert not [el for el in x.iter() if 'src' in el.attrib or el.tag==ns+'link' and 'href' in el.attrib],'HDBMS-16.2.7: XML no external resources'
 # Rebuild with only the source tree, LICENSE and canonical builder: no npm or PATH.
 with TemporaryDirectory(prefix='hdbms-stdlib-') as tmp:
     d=Path(tmp);shutil.copytree(source,d/'src');shutil.copyfile(root/'LICENSE',d/'LICENSE');shutil.copyfile(root/'build.py',d/'build.py')
     env={**os.environ,'PATH':''}
     def run():return subprocess.run([sys.executable,'-I',str(d/'build.py')],cwd=d,env=env,capture_output=True,text=True)
     result=run();assert result.returncode==0,result.stderr
-    for kind in ('html','xml'):
+    for kind in ('html',):
         name='html_dbms.'+kind
         assert (d/'dist'/name).read_bytes()==(root/'dist'/name).read_bytes(),'HDBMS-16.2.1/16.2.6: isolated build exact '+kind
     p=d/'src/browser-core.js';p.write_text(browser.replace(i[0],"import {__unknown_export__} from './core.js';\n"),encoding='utf8')

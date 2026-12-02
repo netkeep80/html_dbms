@@ -14,5 +14,3 @@ relations:
     target: {kind: artifact, path: 'docs/review-66/comment-equivalence.cjs'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'docs/review-66/verify-python-comments.py'}
-  - predicates: [verified_by]
-    target: {kind: artifact, path: 'docs/review-66/help-dom-probe.py'}

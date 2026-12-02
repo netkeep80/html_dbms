@@ -8,7 +8,7 @@ import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-data = json.loads((ROOT / 'r0-comments.json').read_text(encoding='utf-8'))
+data = json.loads(subprocess.check_output(['git', 'show', '0b8c6feeec7ae56fc3897df6f31e7e64e4f47235:docs/review-66/r0-comments.json'], text=True, encoding='utf-8'))
 base = data['base']
 out = []
 for file in data['files']:

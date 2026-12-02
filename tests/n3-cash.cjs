@@ -35,9 +35,9 @@ function unseal(s,h){
  // Independent OpenSSL AES-GCM and SHA-256 for every exact M, then Python grammar/decode/RFC replay.
  const events=heads.map(head=>({head,M:unseal(s,head).toString('hex')})),independent=JSON.parse(cp.execFileSync('python3',['tests/n3-oracle.py','replay'],{input:JSON.stringify({events,checkpoints,final}),encoding:'utf8',maxBuffer:8*1024*1024,timeout:180000}));
  assert.equal(independent.rows,7200);assert.equal(independent.events,721);
- const storeText=JSON.stringify(snapshot),sizes={};for(const kind of ['html','xml']){
+ const storeText=JSON.stringify(snapshot),sizes={};for(const kind of ['html']){
   const template=fs.readFileSync('dist/html_dbms.'+kind,'utf8'),tag=/<script id="db-store" type="application\/json">[\s\S]*?<\/script>/;
-  assert.ok(tag.test(template));const html=template.replace(tag,()=>'<script id="db-store" type="application/json">'+(kind==='xml'?'<![CDATA['+storeText+']]>':storeText)+'</script>');sizes[kind]=Buffer.byteLength(html);
+  assert.ok(tag.test(template));const html=template.replace(tag,()=>'<script id="db-store" type="application/json">'+storeText+'</script>');sizes[kind]=Buffer.byteLength(html);
  }
  // Editor history witness on the same independently authenticated 721-event
  // chain (no change to synthetic fixtures, wire or accepted N3 oracle).

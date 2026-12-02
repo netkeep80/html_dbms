@@ -1,4 +1,4 @@
-"""Native file:// production HTML/XML; no shim; isolated synthetic data."""
+"""Native file:// production HTML; no shim; isolated synthetic data."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from playwright.sync_api import sync_playwright,expect
@@ -327,7 +327,7 @@ def empty_shell_guard_witness(ctx,kind,tmp):
     # R2-02af: R1-approved direct calls in a disposable native test copy.
     # Expose only the two exact private functions; no replacement of their
     # bodies, no private-state writes, no coverage-counter manipulation.
-    import re,xml.etree.ElementTree as ET
+    import re
     original=ROOT/'dist'/f'html_dbms.{kind}'
     source=original.read_text('utf8')
     anchor='init().catch(err);'
@@ -344,7 +344,6 @@ def empty_shell_guard_witness(ctx,kind,tmp):
         with page.expect_download() as dl:page.locator('#save').click()
         dl.value.save_as(target)
         raw=target.read_text('utf8')
-        if kind=='xml':return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
         return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
     try:
         page.goto(fixture.as_uri())
@@ -383,7 +382,7 @@ def settled_core_delivery_witness(ctx,kind,tmp):
     # R2-02ag: hold only delivery of fulfilled, genuine core results to the
     # trusted shell. Preserve the frozen API surface and every result object.
     # No replacement replay, state writes, counter writes, or production edits.
-    import re,xml.etree.ElementTree as ET
+    import re
     page=ctx.new_page();errors=[];dialogs=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     def dialog(d):dialogs.append(d.type);d.accept()
@@ -416,7 +415,6 @@ def settled_core_delivery_witness(ctx,kind,tmp):
         with page.expect_download() as dl:page.locator('#save').click()
         dl.value.save_as(dest)
         raw=dest.read_text('utf8')
-        if kind=='xml':return dest,json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
         return dest,json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
     try:
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
@@ -482,9 +480,8 @@ def shell_controls_witness(ctx,kind,tmp):
     def click(id):page.locator('#'+id).click()
     def head():return page.locator('#head').evaluate('e=>e.value')
     def physical(path):
-        import re,xml.etree.ElementTree as ET
+        import re
         raw=path.read_text('utf8')
-        if kind=='xml':return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
         return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
     def save(name):
         path=Path(tmp)/f'shell-{kind}-{name}.{kind}'
@@ -563,10 +560,7 @@ def shell_controls_witness(ctx,kind,tmp):
         page.locator('#head').fill(g);click('open-head')
         expect(page.locator('#status')).to_contain_text('БД проверена и открыта.')
         with page.expect_file_chooser() as picker:click('import')
-        if kind=='html':picker.value.set_files(str(before_path))
-        else:
-            # Existing XHTML import seam: Playwright FileChooser rejects lower-case tagName.
-            page.locator('#input-html').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name,{type:'application/xml'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'raw':before_path.read_text('utf8'),'name':before_path.name})
+        picker.value.set_files(str(before_path))
         page.wait_for_function("document.getElementById('input-html').value==='' && document.getElementById('status').textContent.includes('БД проверена и открыта.')")
         assert head()==g and read_value(page)=={'entry':None}
         assert physical(save('after'))==before and not errors,errors
@@ -640,59 +634,6 @@ def sandbox_protocol_witness(ctx,tmp):
             expect(frame.locator('#app')).to_have_text('Ошибка запуска entry: '+error)
             assert not errors,errors
         print('R2-02n SANDBOX CONTROLLED PEER INVALID/ORPHAN/DUPLICATE, DEFAULT EXPORT, ERROR AND PAGEHIDE PASS',flush=True)
-    finally:page.close()
-
-def xml_processing_instruction_witness(ctx,tmp):
-    # A native XHTML template may contain a non-external processing
-    # instruction. Exercise the exact clean-template serializer, not a
-    # private function export or a modified implementation.
-    import re,xml.etree.ElementTree as ET
-    source=(ROOT/'dist'/'html_dbms.xml').read_text('utf8')
-    instruction='<?r2-export-witness inert-marker?>'
-    assert instruction not in source
-    source,n=re.subn(r'(<body(?:\s[^>]*)?>)',lambda m:m[0]+instruction,source,count=1)
-    assert n==1
-    ET.fromstring(source)
-    fixture=Path(tmp)/'serializer-pi.xml';fixture.write_text(source,encoding='utf8')
-    page=ctx.new_page();errors=[]
-    page.on('pageerror',lambda e:errors.append(str(e)))
-    page.on('dialog',lambda d:d.accept())
-    def save(button,name):
-        target=Path(tmp)/name
-        with page.expect_download() as dl:page.locator(button).click()
-        dl.value.save_as(target)
-        return target.read_text('utf8'),target
-    def xml_store(raw):
-        return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
-    try:
-        page.goto(fixture.as_uri())
-        expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
-        assert page.evaluate("""()=>Array.from(document.body.childNodes).filter(n=>n.nodeType===7).map(n=>[n.target,n.data])""")==[['r2-export-witness','inert-marker']]
-        root={'entry':None,'a':'<&>','note':'R2_PI_EXPORT'}
-        create_database(page,json.dumps(root));close_editor(page)
-        h=page.locator('#current-root').text_content()
-        page.locator('#info-toggle').click()
-        xml_before,_=save('#save','serializer-before.xml')
-        site,site_path=save('#publish-site','serializer-site.html')
-        xml_after,_=save('#save','serializer-after.xml')
-        before=xml_store(xml_before)
-        assert before['head']==h and len(before['records'])==1
-        assert xml_store(xml_after)==before
-        assert instruction in xml_before and instruction in xml_after
-        assert instruction not in site and 'r2-export-witness' not in site
-        html=json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',site,re.S)[1])
-        assert html=={**before,'head':None}
-        assert page.locator('#current-root').text_content()==h
-        assert read_value(page)==root
-        other=ctx.new_page();other.on('pageerror',lambda e:errors.append(str(e)))
-        other.on('dialog',lambda d:d.accept())
-        try:
-            other.goto(site_path.as_uri()+'#head='+h)
-            expect(other.locator('#current-root')).to_have_text(h)
-            assert read_value(other)==root
-        finally:other.close()
-        assert not errors,errors
-        print('R2-02aa NATIVE XML PROCESSING INSTRUCTION / PRIVATE HTML EXPORT / EXACT REOPEN PASS',flush=True)
     finally:page.close()
 
 def handshake_witness(ctx,kind):
@@ -844,15 +785,13 @@ def raw_rpc_witness(ctx,kind):
         initial=page.locator('#current-root').text_content()
         # Exact physical envelopes, saved via the native UI, never a private
         # counter or store hook. Save is invoked only after RPC has settled.
-        import re,xml.etree.ElementTree as ET
+        import re
         def snapshot():
             with TemporaryDirectory(prefix='rpc-burst-store-') as tmp:
                 target=Path(tmp)/('store.'+kind)
                 with page.expect_download() as dl:page.locator('#save').click()
                 dl.value.save_as(target)
                 raw=target.read_text('utf8')
-                if kind=='xml':
-                    return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
                 return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
         genesis_store=snapshot()
         assert genesis_store['head']==initial and len(genesis_store['records'])==1
@@ -868,7 +807,6 @@ def raw_rpc_witness(ctx,kind):
         }""")
         page.locator('#launch-entry').click()
         expect(page.locator('#entry-area iframe')).to_have_count(1)
-        # XHTML iframe tagName is lower-case; use the actual attached frame.
         for _ in range(200):
             children=[x for x in page.frames if x!=page.main_frame and not x.is_detached()]
             if len(children)==1:break
@@ -976,7 +914,7 @@ def raw_rpc_witness(ctx,kind):
 
 def shell_recovery_witness(ctx,kind,tmp):
     # Real verified histories built using the trusted public core; no core fault seam.
-    import re,xml.etree.ElementTree as ET
+    import re
     page=ctx.new_page();errors=[];dialogs=[];choice={'accept':False}
     page.on('pageerror',lambda e:errors.append(str(e)))
     def dialog(d):
@@ -989,7 +927,6 @@ def shell_recovery_witness(ctx,kind,tmp):
         with page.expect_download() as dl:page.locator('#save').click()
         dl.value.save_as(p)
         raw=p.read_text('utf8')
-        if kind=='xml':return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
         return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
     try:
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
@@ -1007,7 +944,6 @@ def shell_recovery_witness(ctx,kind,tmp):
         assert store['head']==tail and len(store['records'])==3
         assert old[:22]!=tail[:22] and old[:21]==replacement[:21] and old!=replacement
         packed=json.dumps(store,separators=(',',':'))
-        if kind=='xml':packed='<![CDATA['+packed+']]>'
         path=Path(tmp)/f'recovery-input-{kind}.{kind}'
         path.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
         page.goto(path.as_uri())
@@ -1222,8 +1158,6 @@ def help_private_witness(ctx,kind,tmp,original_template_max):
         open_editor(page,'history');same('#ed-help','history');close_editor(page)
         open_editor(page,'debug');same('#ed-help');close_editor(page)
         page.locator('#launch-entry').click()
-        # Playwright frame_locator assumes uppercase HTML IFRAME tagName.
-        # Native XHTML requires resolving the actual child Frame as in N49.
         page.wait_for_function("document.querySelector('#entry-area iframe')!==null")
         for _ in range(200):
             children=[f for f in page.frames if f!=page.main_frame and not f.is_detached()]
@@ -1266,10 +1200,10 @@ def help_shell_witness(ctx,kind,tmp):
         with page.expect_download() as dl:page.locator(button).evaluate('e=>e.click()')
         dest=Path(tmp)/f'help-{name}-{kind}';dl.value.save_as(dest);return dest.read_bytes()
     def verify(raw,fmt,publication):
-        result=page.evaluate("""({raw,fmt,H})=>{const d=new DOMParser().parseFromString(raw,fmt==='xml'?'application/xml':'text/html'),n=d.querySelectorAll('#help-text'),p=d.getElementById('help-panel');return {exact:n.length===1&&n[0].textContent===H&&n[0].childNodes.length===1&&n[0].firstChild.nodeType===3,closed:p.hasAttribute('hidden'),error:!!d.querySelector('parsererror'),head:JSON.parse(d.getElementById('db-store').textContent).head};}""",{'raw':raw.decode('utf8'),'fmt':fmt,'H':H})
+        result=page.evaluate("""({raw,fmt,H})=>{const d=new DOMParser().parseFromString(raw,'text/html'),n=d.querySelectorAll('#help-text'),p=d.getElementById('help-panel');return {exact:n.length===1&&n[0].textContent===H&&n[0].childNodes.length===1&&n[0].firstChild.nodeType===3,closed:p.hasAttribute('hidden'),error:!!d.querySelector('parsererror'),head:JSON.parse(d.getElementById('db-store').textContent).head};}""",{'raw':raw.decode('utf8'),'fmt':fmt,'H':H})
         assert result=={'exact':True,'closed':True,'error':False,'head':publication},result
         # Independent byte count from the actual serialized store payload.
-        return page.evaluate("""({raw,fmt})=>new TextEncoder().encode(new DOMParser().parseFromString(raw,fmt==='xml'?'application/xml':'text/html').getElementById('db-store').textContent).length""",{'raw':raw.decode('utf8'),'fmt':fmt})
+        return page.evaluate("""({raw,fmt})=>new TextEncoder().encode(new DOMParser().parseFromString(raw,'text/html').getElementById('db-store').textContent).length""",{'raw':raw.decode('utf8'),'fmt':fmt})
     try:
         page.set_viewport_size({'width':360,'height':640});page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
         expect(page.locator('#status')).to_contain_text('Пустой или приватный контейнер')
@@ -1309,7 +1243,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
     block_service_workers(ctx,network)
     focus_failures=[];selector_failures=[]
     sandbox_protocol_witness(ctx,tmp)
-    for kind in ('html','xml'):
+    for kind in ('html',):
         template_max=help_shell_witness(ctx,kind,tmp)
         help_private_witness(ctx,kind,tmp,template_max)
         shell_controls_witness(ctx,kind,tmp)
@@ -1319,7 +1253,6 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         raw_rpc_witness(ctx,kind)
         handshake_witness(ctx,kind)
         iframe_load_witness(ctx,kind)
-        if kind=='xml':xml_processing_instruction_witness(ctx,tmp)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
         def probe(route):
             probe_frames.append(route.request.frame)
@@ -1343,7 +1276,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             store:db.validateStore(envelope),badStore:code(()=>db.validateStore({...envelope,extra:1})),
             privateExports:['packHead','unpackHead','rootId','successorId','measureOperations','writePhysical'].filter(k=>Object.hasOwn(db,k))};
         }""")
-        assert isinstance(checks['mime'],str) and ('xml' in checks['mime'])==(kind=='xml')
+        assert checks['mime']=='text/html'
         assert checks['valid'] is True and checks['invalid']==[False]*5
         assert checks['json'] is True and checks['surrogate']=='INVALID_JSON' and checks['number']=='INVALID_NUMBER'
         assert checks['store']=={'count':0,'bytes':0} and checks['badStore']=='INVALID_RECORD'
@@ -1457,10 +1390,9 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         expect(page.locator('#status')).to_contain_text('Некорректный IDH')
         page.evaluate('h=>location.hash="head="+h',before)
         expect(page.locator('#current-root')).to_have_text(before)
-        import re,xml.etree.ElementTree as ET
+        import re
         def physical(path,fmt):
             raw=path.read_text('utf8')
-            if fmt=='xml': return json.loads(ET.fromstring(raw).find('.//{http://www.w3.org/1999/xhtml}script[@id="db-store"]').text)
             return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
         def download(button,path):
             with page.expect_download() as dl:page.locator(button).click()
@@ -1483,54 +1415,6 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         full=physical(owner,kind);private=physical(site,'html')
         assert private['head'] is None and private['records']==full['records'] and physical(again,kind)==full
         assert 'N3_PRIVATE_SENTINEL_728193' not in owner.read_text('utf8') and 'N3_PRIVATE_SENTINEL_728193' not in site.read_text('utf8')
-        # R2-02s: a serializer returning malformed XML (not throwing) must
-        # be rejected by the actual parser, before URL creation or delivery.
-        if kind=='xml':
-            report_before=page.locator('#validation-report').text_content()
-            downloads=[]
-            def record_export(d): downloads.append(d.suggested_filename)
-            page.on('download',record_export)
-            page.evaluate("""()=>{
-                const serializer=XMLSerializer.prototype.serializeToString,make=URL.createObjectURL;
-                const state=window.r2XML={calls:0,urls:0,realXML:false};
-                XMLSerializer.prototype.serializeToString=function(...args){
-                    const xml=serializer.apply(this,args);state.calls++;
-                    state.realXML=!!xml.includes('db-store');
-                    return xml+'<unclosed>';
-                };
-                URL.createObjectURL=function(...args){state.urls++;return make.apply(this,args);};
-                window.restoreR2XML=()=>{XMLSerializer.prototype.serializeToString=serializer;URL.createObjectURL=make;};
-            }""")
-            try:
-                page.locator('#save').evaluate('e=>e.onclick()')
-                expect(page.locator('#status')).to_have_text('Экспорт XML некорректен')
-                assert page.evaluate('r2XML')=={'calls':1,'urls':0,'realXML':True}
-                assert not downloads
-                page.locator('#compact').click()
-                expect(page.locator('#compact-preview')).to_be_visible()
-                page.locator('#compact-public').click()
-                expect(page.locator('#compact-preview')).to_have_count(0,timeout=20000)
-                expect(page.locator('#status')).to_have_text('Экспорт XML некорректен')
-                assert page.evaluate('r2XML')=={'calls':2,'urls':0,'realXML':True}
-                assert not downloads
-                assert page.locator('#current-root').text_content()==full['head']
-                assert page.locator('#validation-report').text_content()==report_before
-            finally:
-                page.evaluate('restoreR2XML()')
-                page.remove_listener('download',record_export)
-            # A second candidate must reach confirmation, proving release of
-            # the prior lease. Cancel rather than change the source database.
-            page.locator('#compact').click()
-            expect(page.locator('#compact-preview')).to_be_visible()
-            page.locator('#compact-private').click()
-            expect(page.locator('#compact-confirm')).to_be_visible(timeout=20000)
-            page.locator('#compact-cancel').click()
-            expect(page.locator('#compact-preview')).to_have_count(0)
-            stable=Path(tmp)/'xml-after-malformed-export.xml'
-            download('#save',stable)
-            assert physical(stable,kind)==full
-            assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
-            print('R2-02s MALFORMED XML EXPORT REFUSED / COMPACTION LEASE RELEASE PASS',kind,flush=True)
         # Import while an explicit historical fragment is present; never switch to the published head.
         page.evaluate('h=>location.hash="head="+h',g)
         expect(page.locator('#current-root')).to_have_text(g)
@@ -1549,7 +1433,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         page.evaluate('window.restoreDecrypt()')
         assert read_value(page)['secret']=='N3_PRIVATE_SENTINEL_728193'
         assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
-        # Inert import, duplicate store rejection, external XML declaration rejection.
+        # Inert import, duplicate store rejection, non-container refusal.
         def upload(raw,name):
             page.locator('#input-html').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'raw':raw,'name':name})
             page.wait_for_function("document.getElementById('input-html').files.length===0")
@@ -1560,8 +1444,6 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert page.evaluate('typeof window.evil')=='undefined' and page.locator('#db-store').text_content()==''
         upload('<html><body>'+node+'<template>'+node+'</template></body></html>','duplicate.html')
         expect(page.locator('#status')).to_contain_text('единственный')
-        upload('<?xml version="1.0"?><!DOCTYPE html SYSTEM "https://n31.invalid/evil"><html xmlns="http://www.w3.org/1999/xhtml">'+node+'</html>','external.xml')
-        expect(page.locator('#status')).to_contain_text('Внешние XML декларации')
         # Oversize is rejected before reading a File, without allocating a large fixture.
         page.evaluate("""()=>{const p=Blob.prototype,d=Object.getOwnPropertyDescriptor(p,'size'),original=p.arrayBuffer;window.sizeGate={read:false};Object.defineProperty(p,'size',{configurable:true,get:()=>HTML_DBMS.LIMITS.containerBytes+1});p.arrayBuffer=function(){window.sizeGate.read=true;return original.apply(this,arguments)};window.restoreSize=()=>{Object.defineProperty(p,'size',d);p.arrayBuffer=original;};}""")
         upload('<html></html>','oversize.html')
@@ -1570,7 +1452,6 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert page.locator('#current-root').text_content()==full['head']
         # Independent assertions for malformed container grammar and fatal UTF-8.
         for raw,name,message in [('not a container','not.html','Некорректный HTML контейнер'),
-                                 ('<?xml version="1.0"?><html xmlns="urn:wrong"/>','wrong.xml','Некорректный XML/XHTML'),
                                  ('<html><body><div id="db-store"></div></body></html>','bad-store.html','единственный')]:
             upload(raw,name);expect(page.locator('#status')).to_contain_text(message)
             assert page.locator('#current-root').text_content()==full['head']
@@ -1590,10 +1471,10 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert page.locator('#status').text_content()==status_before
         assert page.locator('#validation-report').text_content()==report_before
         assert page.locator('#current-root').text_content()==full['head']
-        # A foreign-namespace template is not an HTMLTemplateElement.
-        foreign='<html xmlns="http://www.w3.org/1999/xhtml"><body><template xmlns="urn:r2-foreign"/>'+node+'</body></html>'
-        assert page.evaluate("""raw=>{const d=new DOMParser().parseFromString(raw,'application/xml'),t=d.querySelector('template');return t.namespaceURI==='urn:r2-foreign' && !t.content && !d.querySelector('parsererror');}""",foreign)
-        upload(foreign,'foreign-template.xml')
+        # Foreign SVG elements with the same local name have no template content.
+        foreign='<html><body><svg><template></template></svg>'+node+'</body></html>'
+        assert page.evaluate("""raw=>{const d=new DOMParser().parseFromString(raw,'text/html'),t=d.querySelector('template');return t.namespaceURI==='http://www.w3.org/2000/svg' && !t.content;}""",foreign)
+        upload(foreign,'foreign-template.html')
         expect(page.locator('#status')).to_contain_text('БД проверена')
         assert page.locator('#current-root').text_content()==full['head']
         assert read_value(page,'/secret')=='N3_PRIVATE_SENTINEL_728193'
@@ -1605,7 +1486,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             stable=Path(tmp)/f'template-boundary-{kind}-{n}.{kind}'
             download('#save',stable)
             assert physical(stable,kind)==full
-        print('R2-02q EMPTY FILELIST, FOREIGN XML TEMPLATE, 10000/10001 TEMPLATE BOUNDARY AND STORE EQUIVALENCE PASS',kind,flush=True)
+        print('R2-02q EMPTY FILELIST, FOREIGN SVG TEMPLATE, 10000/10001 TEMPLATE BOUNDARY AND STORE EQUIVALENCE PASS',kind,flush=True)
         # ANCHOR_MISSING is a thrown precondition, not a detached report status.
         # Successful verification replaces the report text node; refusal leaves it intact.
         def verify_action(button):
@@ -1619,7 +1500,6 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         assert not verify_action('#verify-file')
         expect(page.locator('#status')).to_have_text('Выберите файл')
         # The private external container has no published head, but contains the chain.
-        # Chromium XML inputs need the same File/DataTransfer path as container import.
         page.locator('#external').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([p.raw],p.name));e.files=dt.files;}""",{'raw':site.read_text('utf8'),'name':site.name})
         assert verify_action('#verify-file')
         assert json.loads(page.locator('#validation-report').text_content())['head']==full['head']
@@ -1783,7 +1663,6 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         }""",full)
         def fixture_file(data,name):
             packed=json.dumps(data,separators=(',',':'))
-            if kind=='xml':packed='<![CDATA['+packed+']]>'
             path=Path(tmp)/f'{name}-{kind}.{kind}'
             path.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
             return path
@@ -1806,7 +1685,6 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
             cash=json.loads(subprocess.check_output(['node','-e',"""const {syntheticFixture}=require('./examples/cash/synthetic-pages.cjs'),{createModel}=require('./examples/cash/import-model.cjs'),{entrySource}=require('./examples/cash/entry-source.cjs');const f=syntheticFixture();require('assert/strict').equal(f.sourceSha256,require('./examples/cash/pages-approval.json').fixtureSha256);const {transactions,catalogs}=createModel(f);process.stdout.write(JSON.stringify({entry:{type:'application/javascript',source:entrySource()},transactions,...catalogs}));"""],cwd=ROOT))
             fixture=page.evaluate("""async S=>{const db=HTML_DBMS,s=db.newStore(),r=await db.genesis(s,S,{publish:true});db.commit(s,r.stage);return db.snapshot(s)}""",cash)
             packed=json.dumps(fixture,separators=(',',':'))
-            if kind=='xml':packed='<![CDATA['+packed+']]>'
             cashpath=Path(tmp)/f'cash-{kind}.{kind}'
             cashpath.write_text(re.sub(r'(<script id="db-store" type="application/json">)[\s\S]*?(</script>)',lambda m:m[1]+packed+m[2],(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8'),count=1),encoding='utf8')
         page.goto(cashpath.as_uri());page.locator('#launch-entry').click()

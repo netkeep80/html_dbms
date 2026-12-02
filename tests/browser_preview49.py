@@ -1,4 +1,4 @@
-"""Trusted #49 UI: native HTML/XML; explicit user actions and exact stage witnesses."""
+"""Trusted #49 UI: native HTML; explicit user actions and exact stage witnesses."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 from tempfile import TemporaryDirectory
@@ -67,7 +67,7 @@ with TemporaryDirectory(prefix='hdbms49-') as tmp,sync_playwright() as pw:
     ctx.route('http**/*',lambda r:r.abort())
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) else None)
     block_service_workers(ctx,network)
-    for kind in ('html','xml'):
+    for kind in ('html',):
         # Invalid initial store: no proof/store exists, explicit open must refuse.
         invalid=Path(tmp)/('invalid-'+kind+'.'+kind)
         raw=(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8')

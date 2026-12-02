@@ -1,5 +1,5 @@
 """U1-A04: collapsed open on wide encrypted root, entry admission, bounded UI.
-Real HTML/XML artifacts; instrumentation only observes trusted API calls and
+Real HTML artifacts; instrumentation only observes trusted API calls and
 JSON.stringify arguments. No modified production script, crypto or store.
 """
 from pathlib import Path
@@ -52,7 +52,6 @@ OBSERVE="""()=>{
 def store_file(path,kind,data):
     raw=(ROOT/'dist'/f'html_dbms.{kind}').read_text('utf8')
     store=json.dumps(data,separators=(',',':'))
-    if kind=='xml':store='<![CDATA['+store+']]>'
     changed,n=re.subn(r'(<script id="db-store" type="application/json">).*?(</script>)',lambda m:m[1]+store+m[2],raw,flags=re.S)
     assert n==1
     path.write_text(changed,encoding='utf8')
@@ -68,7 +67,7 @@ with TemporaryDirectory(prefix='hdbms60-wide-') as td,sync_playwright() as pw:
     ctx.on('request',lambda r:network.append(r.url) if r.url.startswith(('http:','https:')) else None)
     ctx.route('http**/*',lambda r:r.abort());block_service_workers(ctx,network)
     try:
-        for kind in ('html','xml'):
+        for kind in ('html',):
             path=Path(td)/f'wide.{kind}';store_file(path,kind,data['store'])
             page=ctx.new_page();choices={'launch':False};prompts=[];errors=[]
             def dialog(d):

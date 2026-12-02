@@ -4,8 +4,6 @@
     "docs/review-66/analyze-js.cjs",
     "docs/review-66/comment-equivalence.cjs",
     "docs/review-66/comment-inventory.cjs",
-    "docs/review-66/help-dom-probe.py",
-    "docs/review-66/r0-comments.json",
     "docs/review-66/r1-final-review.md",
     "docs/review-66/verify-python-comments.py"
   ]

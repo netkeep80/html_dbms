@@ -41,15 +41,15 @@ console.log('CASH MONEY PASS: strict decimal, canonical zero, safe storage, unbo
 
 // Reject historical and existing output even when invoked explicitly; no fixture is read on this path.
 {
- const cp=require('node:child_process'),crypto=require('node:crypto');
+ const cp=require('node:child_process');
  const builder=path.resolve(__dirname,'../examples/cash/build-demo.cjs'),history=path.resolve(__dirname,'../dist/html_dbms_cash_demo.html');
- const digest=()=>crypto.createHash('sha256').update(fs.readFileSync(history)).digest('hex'),before=digest();
+ assert.equal(fs.existsSync(history),false,'historical demo belongs to archived Git history');
  const rejected=cp.spawnSync(process.execPath,[builder,'missing-fixture.json',history],{encoding:'utf8'});
- assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/historical snapshots/);assert.equal(digest(),before);
+ assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/historical snapshots/);assert.equal(fs.existsSync(history),false);
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cash-output-'));
  try{const file=path.join(dir,'existing.html');fs.writeFileSync(file,'sentinel');const res=cp.spawnSync(process.execPath,[builder,'missing-fixture.json',file],{encoding:'utf8'});assert.notEqual(res.status,0);assert.equal(fs.readFileSync(file,'utf8'),'sentinel');}finally{fs.rmSync(dir,{recursive:true,force:true});}
- const created=cp.spawnSync(process.execPath,[builder],{encoding:'utf8',env:{...process.env,TMPDIR:os.tmpdir()}});assert.equal(created.status,0,created.stderr);const match=created.stdout.match(/CASH DEMO BUILD PASS: (.+) bytes /);assert.ok(match);assert.notEqual(path.resolve(match[1]),history);assert.equal(digest(),before);fs.rmSync(path.dirname(match[1]),{recursive:true,force:true});
- console.log('CASH HISTORICAL ARTIFACT PASS: default isolated, explicit existing path rejected, original SHA unchanged');
+ const created=cp.spawnSync(process.execPath,[builder],{encoding:'utf8',env:{...process.env,TMPDIR:os.tmpdir()}});assert.equal(created.status,0,created.stderr);const match=created.stdout.match(/CASH DEMO BUILD PASS: (.+) bytes /);assert.ok(match);assert.notEqual(path.resolve(match[1]),history);assert.equal(fs.existsSync(history),false);fs.rmSync(path.dirname(match[1]),{recursive:true,force:true});
+ console.log('CASH HISTORICAL ARTIFACT PASS: default isolated, explicit existing path rejected, historical path stays absent');
 }
 // R2-02c: direct exported contracts and independent expected results.
 {

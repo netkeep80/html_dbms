@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-10
 normative: |
   ### HDBMS-10 — Касса и точные денежные расчёты #45
-  Новые сборки только утверждённой независимой синтетики. 720 исходных строк, 10 справочников в root, ID-ссылки и шесть вычисляемых отчётов, целые копейки, точные прикладные BigInt агрегаты, все категории, контролируемый строгий текстовый ввод. Не пересобирать исторические Excel-derived данные; исторические XLSX, JSON и demo неизменны. 7200 операций в отдельной эксплуатационной синтетике, пакеты по10, независимый replay.
+  Новые сборки только утверждённой независимой синтетики. 720 исходных строк, 10 справочников в root, ID-ссылки и шесть вычисляемых отчётов, целые копейки, точные прикладные BigInt агрегаты, все категории, контролируемый строгий текстовый ввод. Не пересобирать исторические Excel-derived данные; исторические XLSX и JSON неизменны, исходное demo неизменно хранится в Git-архиве, не входит в текущую поставку. 7200 операций в отдельной эксплуатационной синтетике, пакеты по10, независимый replay.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'examples/cash/import-model.cjs'}
@@ -28,8 +28,6 @@ relations:
     target: {kind: artifact, path: 'examples/cash/README.md'}
   - predicates: [documents]
     target: {kind: artifact, path: 'README.md'}
-  - predicates: [documents]
-    target: {kind: artifact, path: 'dist/html_dbms_cash_demo.html'}
   - predicates: [documents]
     target: {kind: artifact, path: 'tests/fixtures/cash_excel_extracted.json'}
   - predicates: [documents]

@@ -19,9 +19,11 @@ jobs:
       - name: Deterministic Python stdlib build
         run: |
           env PATH='' /usr/bin/python3 build.py
-          sha256sum dist/html_dbms.html dist/html_dbms.xml
-          git diff --exit-code -- dist/html_dbms.html dist/html_dbms.xml
-          git diff --exit-code 6cc2c401e1fe6262cf811ff40e54a4e02b36c733 -- dist/html_dbms_cash_demo.html tests/fixtures
+          sha256sum dist/html_dbms.html
+          git diff --exit-code -- dist/html_dbms.html
+          git diff --exit-code 6cc2c401e1fe6262cf811ff40e54a4e02b36c733 -- tests/fixtures
+          test ! -e dist/html_dbms_cash_demo.html
+          test "$(git rev-parse 6cc2c401e1fe6262cf811ff40e54a4e02b36c733:dist/html_dbms_cash_demo.html)" = f6cdb52c84c8339d90591936effb6a1159209cff
       - name: N3 production golden, strict JSON, RFC oracle, atomicity and metrics
         run: |
           export NODE_V8_COVERAGE="$RUNNER_TEMP/n3-v8"
@@ -80,18 +82,18 @@ jobs:
           node-version: '24'
       - name: Prepare Chromium
         run: bash tools/ci-browser.sh
-      - run: python3 build.py && git diff --exit-code -- dist/html_dbms.html dist/html_dbms.xml
+      - run: python3 build.py && git diff --exit-code -- dist/html_dbms.html
       - name: Build and audit exact deliverable
         run: |
           mkdir -p "$RUNNER_TEMP/cash-delivery"
           node examples/cash/build-pages.cjs "$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html"
           node tests/cash-delivery.test.cjs "$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html"
           (cd "$RUNNER_TEMP/cash-delivery" && sha256sum html_dbms_cash_demo_v5.html > SHA256SUMS)
-      - name: Real native /5 HTML/XML, save/reopen, strict input, sandbox
+      - name: Real native /5 HTML, save/reopen, strict input, sandbox
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" .venv/bin/python tests/browser_n3.py
-      - name: Exact trusted preview in native HTML/XML
+      - name: Exact trusted preview in native HTML
         run: HDBMS_NATIVE_COVERAGE="$RUNNER_TEMP/native49-coverage" .venv/bin/python tests/browser_preview49.py
-      - name: System editor native HTML/XML and test HTTPS
+      - name: System editor native HTML and test HTTPS
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" HDBMS_EDITOR_SCREENSHOTS="$RUNNER_TEMP/editor60-screenshots" .venv/bin/python tests/browser_editor60.py
       - name: Wide-root collapsed open and bounded renderer A04
         run: .venv/bin/python tests/browser_editor60_wide.py

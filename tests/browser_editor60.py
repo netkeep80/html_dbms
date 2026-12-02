@@ -1,4 +1,4 @@
-"""U1 native editor witness, exact production HTML/XML, file and test HTTPS."""
+"""U1 native editor witness, exact production HTML, file and test HTTPS."""
 from functools import partial
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from pathlib import Path
@@ -11,11 +11,7 @@ from browser_editor_helpers import open_editor,close_editor,draft,fill_patch,sub
 
 ROOT=Path(__file__).resolve().parents[1]
 def input_json(page,name,raw):
-    # Playwright rejects lower-case XHTML tagName; use actual native FileList
-    # and change event, as the existing browser_n3 XML container-import witness.
-    if 'xml' in page.evaluate('document.contentType'):
-        page.locator('#json-file').evaluate("""(e,p)=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(p.raw)],p.name,{type:'application/json'}));e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));}""",{'name':name,'raw':list(raw)})
-    else:page.locator('#json-file').set_input_files({'name':name,'mimeType':'application/json','buffer':raw})
+    page.locator('#json-file').set_input_files({'name':name,'mimeType':'application/json','buffer':raw})
     page.wait_for_function("document.getElementById('json-file').value==='' ")
 def selected(page,pointer):
     page.locator('#ed-pointer').fill(pointer);page.locator('#ed-read').click()
@@ -72,7 +68,7 @@ with TemporaryDirectory(prefix='hdbms60-native-') as td,sync_playwright() as pw:
     block_service_workers(ctx,network)
     try:
         for transport in ['file','https']:
-            for kind in ['html','xml']:
+            for kind in ['html']:
                 page=ctx.new_page();errors=[];downloads=[];prompts=[];choices={'discard':True,'stop':True,'refuse':None}
                 page.on('pageerror',lambda e:errors.append(str(e)));page.on('download',lambda d:downloads.append(d))
                 def dialog(d):
