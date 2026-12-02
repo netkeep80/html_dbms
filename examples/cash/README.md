@@ -5,3 +5,5 @@
 # Поставка #64
 
 [Публичная демо-касса — GitHub Pages](https://netkeep80.github.io/html_dbms/). Pages обновляется только после отдельного разрешения. Актуальный HTML из успешного Subject tests and build доступен в архиве html-dbms-cash-demo (файл html_dbms_cash_demo_v5.html, SHA256SUMS). CI проверяет точный файл в native Chromium; исторический HTML не подменяется. Ссылка на CI и инструкция локальной сборки — в корневом README.
+
+При изменении control нельзя удалять DOM-цель уже начатого pointer gesture: сохраняется identity элемента до завершения взаимодействия (исправление G87); пересчёт зависимых полей не должен приводить к потере текущего click.
