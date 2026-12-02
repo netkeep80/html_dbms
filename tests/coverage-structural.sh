@@ -10,18 +10,15 @@ mkdir "$reports"
 "$python" -m pip install --disable-pip-version-check coverage==7.13.3
 "$python" "$root/tests/coverage-builder.test.py"
 labels=(base head)
-# The migration compares against the already measured immutable R0 BASE.
-# Use its original verified archive rather than re-running retired format tests.
-if ! git merge-base --is-ancestor 1dc68c5e6fb48c923cc8186559ad8852d02f4e89 "$base"; then
-  test "$base" = 5c624bb45e9affacf70ccc9edc0163af0898776f
-  archive=$(mktemp "$RUNNER_TEMP/historical-baseline-XXXXXX.zip")
-  curl --fail --silent --show-error --location \
-    -H "Authorization: Bearer ${GH_TOKEN:?historical baseline requires actions read}" \
-    -H 'Accept: application/vnd.github+json' \
-    "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/artifacts/15536563621/zip" -o "$archive"
-  echo "49d4ccea50195bfe56db6fe074573a87720053d2d0a3cc30518825f215f0ae87  $archive" | sha256sum --check
-  unzip -tq "$archive"
-  unzip -q "$archive" 'base/*' -d "$reports"
+# Reuse only the exact R0 baseline; future bases are measured normally.
+# The historical archive is pinned in Git, not an expiring Actions artifact.
+if [ "$base" = 5c624bb45e9affacf70ccc9edc0163af0898776f ]; then
+  archive=$(mktemp "$RUNNER_TEMP/historical-baseline-XXXXXX.tar.xz")
+  evidence=7723ea08320b04c10e46f65ca38aaad68c281dbe
+  git fetch --no-tags origin refs/heads/evidence/r0-5c624bb
+  git show "$evidence:r0-raw.tar.xz" > "$archive"
+  echo "f00341f23e741acc62ffc40690cffe2e558c273d011cf7252fb8f847f56d1d81  $archive" | sha256sum --check
+  tar -xJf "$archive" -C "$reports"
   "$python" -c 'import json,sys; assert json.load(open(sys.argv[1]))["ref"] == sys.argv[2]' "$reports/base/meta.json" "$base"
   rm "$archive"
   labels=(head)
