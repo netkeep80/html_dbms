@@ -1,8 +1,8 @@
 format: repo-guard/requirement-v1
 id: HDBMS-20
 normative: |
-  ### HDBMS-20 — Актуальная касса и постоянная ссылка Pages #64
-  Корневой README содержит кликабельную ссылку https://netkeep80.github.io/html_dbms/ и ссылку на скачиваемый актуальный CI cash demo. Для каждого успешного CI свежий автономный HTML из точного production-шаблона и утверждённой синтетики (720 операций, 10 справочников, entry), полный authenticated replay, exact shell except db-store, native CRUD на том же файле, upload файла и SHA256SUMS; отсутствие ссылки/артефакта/несовпадение shell блокирует CI. Исторический Excel-derived HTML и fixtures неизменны. Pages deployment только после отдельного разрешения протокола и fixture SHA, с HTTPS smoke и проверкой содержимого.
+  ### HDBMS-20 — Две воспроизводимые поставки, Pages и Releases #64/#51
+  Корневой README содержит кликабельную ссылку https://netkeep80.github.io/html_dbms/ и ссылку на скачиваемый актуальный CI cash demo. Для каждого успешного CI свежий автономный HTML из точного production-шаблона и утверждённой синтетики (720 операций, 10 справочников, entry), полный authenticated replay, exact shell except db-store, native CRUD на том же файле, upload файла и SHA256SUMS; отсутствие ссылки/артефакта/несовпадение shell блокирует CI. В dist ровно два актуальных файла: html_dbms.html (пустая СУБД) и html_dbms_cash_demo.html (синтетическая касса). CI независимо пересобирает оба и сравнивает байты с dist, включая точный пустой store; Python builder остаётся stdlib-only. Исторический Excel-derived HTML сохраняется в прежнем Git blob и не пересобирается; fixtures неизменны. Pages deployment только после отдельного разрешения протокола и fixture SHA, ровно два файла по HDBMS-13, с HTTPS smoke и проверкой содержимого. GitHub Release версии RELEASE_VERSION создаётся только для current main после exact Quality, RepoGuard и Pages PASS; тег фиксирует точный коммит, два HTML assets с теми же именами и байтами, SHA-256 в описании (автоматические source archives GitHub не assets). Повторный запуск проверяет существующий релиз и не перезаписывает опубликованный тег или assets; изменение байтов требует новой версии. Draft не публикуется до проверки обоих загруженных assets; после публикации оба публичных файла проверяются повторно. README содержит ссылки Pages для обеих поставок и постоянный Releases URL.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'examples/cash/build-pages.cjs'}
@@ -24,3 +24,13 @@ relations:
     target: {kind: artifact, path: 'examples/cash/README.md'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/browser_editor60.py'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms_cash_demo.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'RELEASE_VERSION'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'tools/publish-release.sh'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_pages.py'}

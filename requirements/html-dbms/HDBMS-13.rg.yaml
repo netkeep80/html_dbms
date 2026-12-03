@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-13
 normative: |
   ### HDBMS-13 — Синтетическая касса и запрет Pages до приёмки
-  Утверждённый synthetic-pages.cjs, fixture hash pages-approval.json, 720 операций; новая сборка строго synthetic, один verified genesis, exact data audit. Pages только current main с successful CI и отдельным явным approval protocol HTML_DBMS/5 и dataset hash, отсутствующее approval блокирует deploy. Права pages/id-token только deploy; post-deploy exact byte hash и real HTTPS native test остаются gate, не выполняются в N3.
+  Утверждённый synthetic-pages.cjs, fixture hash pages-approval.json, 720 операций; новая сборка строго synthetic, один verified genesis, exact data audit. Pages только current main с successful Quality и RepoGuard и отдельным явным approval protocol HTML_DBMS/5 и dataset hash, отсутствующее approval блокирует deploy. Ровно два файла: index.html (утверждённая касса) и html_dbms.html (пустая СУБД). Права pages/id-token только deploy; post-deploy exact byte hash обоих файлов и real HTTPS native test остаются gate; выпуск Releases только после этого gate по HDBMS-20.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'examples/cash/pages-approval.json'}

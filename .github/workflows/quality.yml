@@ -22,7 +22,14 @@ jobs:
           sha256sum dist/html_dbms.html
           git diff --exit-code -- dist/html_dbms.html
           git diff --exit-code 6cc2c401e1fe6262cf811ff40e54a4e02b36c733 -- tests/fixtures
-          test ! -e dist/html_dbms_cash_demo.html
+          test "$(find dist -mindepth 1 | LC_ALL=C sort)" = "$(printf '%s\n' dist/html_dbms.html dist/html_dbms_cash_demo.html)"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          node examples/cash/build-pages.cjs "$tmp/html_dbms_cash_demo.html"
+          cmp "$tmp/html_dbms_cash_demo.html" dist/html_dbms_cash_demo.html
+          sha256sum dist/html_dbms.html dist/html_dbms_cash_demo.html
+          bash -n tools/publish-release.sh
+          grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' RELEASE_VERSION
           test "$(git rev-parse 6cc2c401e1fe6262cf811ff40e54a4e02b36c733:dist/html_dbms_cash_demo.html)" = f6cdb52c84c8339d90591936effb6a1159209cff
       - name: N3 production golden, strict JSON, RFC oracle, atomicity and metrics
         run: |
@@ -87,6 +94,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/cash-delivery"
           node examples/cash/build-pages.cjs "$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html"
+          cmp "$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" dist/html_dbms_cash_demo.html
           node tests/cash-delivery.test.cjs "$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html"
           (cd "$RUNNER_TEMP/cash-delivery" && sha256sum html_dbms_cash_demo_v5.html > SHA256SUMS)
       - name: Real native /5 HTML, save/reopen, strict input, sandbox
