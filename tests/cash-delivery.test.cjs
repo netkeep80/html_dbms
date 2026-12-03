@@ -6,6 +6,9 @@ const root=path.resolve(__dirname,'..');
  const readme=fs.readFileSync(path.join(root,'README.md'),'utf8');
  assert.match(readme,/\[[^\]\n]+\]\(https:\/\/netkeep80\.github\.io\/html_dbms\/\)/,'visible Pages Markdown link is mandatory');
  assert.match(readme,/https:\/\/github\.com\/netkeep80\/html_dbms\/actions\/workflows\/quality\.yml/);
+ assert.match(readme,/\]\(https:\/\/netkeep80\.github\.io\/html_dbms\/html_dbms\.html\)/,'visible empty Pages link is mandatory');
+ assert.match(readme,/\]\(https:\/\/github\.com\/netkeep80\/html_dbms\/releases\/latest\)/,'visible Releases link is mandatory');
+ assert.match(fs.readFileSync(path.join(root,'RELEASE_VERSION'),'utf8'),/^v[0-9]+\.[0-9]+\.[0-9]+\n$/);
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cash-delivery-'));
  try{
   const out=process.argv[2]?path.resolve(process.argv[2]):path.join(dir,'html_dbms_cash_demo_v5.html');
