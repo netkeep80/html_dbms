@@ -34,3 +34,5 @@ relations:
     target: {kind: artifact, path: 'tools/publish-release.sh'}
   - predicates: [verified_by]
     target: {kind: artifact, path: 'tests/browser_pages.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/cash-money.test.cjs'}
