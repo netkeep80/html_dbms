@@ -159,6 +159,9 @@ jobs:
           retention-days: 90
   structural-coverage:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -175,9 +178,12 @@ jobs:
         run: bash tools/ci-browser.sh
       - name: Native PULL checkpoint validation selftest
         run: .venv/bin/python tests/coverage-browser.test.py
+      - name: Exact BASE evidence reuse selftest
+        run: python3 tests/coverage-reuse.test.py
       - name: Measure baseline and candidate, enforce changed code coverage
         env:
           COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: bash tests/coverage-structural.sh "$COVERAGE_BASE"
       - name: Preserve exact coverage maps and gaps
         if: always()
