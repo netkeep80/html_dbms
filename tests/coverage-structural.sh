@@ -1,6 +1,87 @@
 #!/usr/bin/env bash
 # Structural coverage on temporary copies of exact Git trees; no production changes.
 set -euo pipefail
+# Run both independent trees on the same runner. The caller must not test
+# this function in an if/|| condition: each worker needs ordinary errexit.
+run_pair() {
+  local worker="$1" bp hp bs=0 hs=0
+  "$worker" base & bp=$!
+  "$worker" head & hp=$!
+  wait "$bp" || bs=$?
+  wait "$hp" || hs=$?
+  printf 'COVERAGE PAIR STATUS base=%s head=%s\n' "$bs" "$hs"
+  (( bs == 0 && hs == 0 ))
+}
+
+# Exercise overlap and both individual failure paths with real child shells.
+if [ "${1:-}" = --parallel-probe ]; then
+  probe_dir="$2"; fail="$3"
+  probe() (
+    local label="$1" other=base
+    if [ "$label" = base ]; then other=head; fi
+    touch "$probe_dir/$label.started"
+    for ((i=0;i<200;i++)); do
+      if [ -f "$probe_dir/$other.started" ]; then break; fi
+      sleep 0.02
+    done
+    test -f "$probe_dir/$other.started"
+    if [ "$label" = "$fail" ]; then false; fi
+    touch "$probe_dir/$label.done"
+  )
+  run_pair probe
+  exit
+fi
+if [ "${1:-}" = --parallel-selftest ]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  for fail in none base head; do
+    mkdir "$tmp/$fail"
+    status=0
+    bash "$0" --parallel-probe "$tmp/$fail" "$fail" || status=$?
+    test -f "$tmp/$fail/base.started"
+    test -f "$tmp/$fail/head.started"
+    if [ "$fail" = none ]; then
+      test "$status" = 0
+      test -f "$tmp/$fail/base.done"
+      test -f "$tmp/$fail/head.done"
+    else
+      test "$status" != 0
+      test ! -e "$tmp/$fail/$fail.done"
+      if [ "$fail" = base ]; then test -f "$tmp/$fail/head.done"; else test -f "$tmp/$fail/base.done"; fi
+    fi
+  done
+  echo 'COVERAGE PAIR SELFTEST PASS: overlap and each failed worker block the report'
+  exit
+fi
+
+# Conservative admission for the GitHub-hosted Linux VM only. No test
+# timeouts or resource limits are enlarged; small/unknown runners stay serial.
+parallel_ready() {
+  local cpus mem quota period max current
+  [ "${COVERAGE_FORCE_SERIAL:-0}" != 1 ] || return 1
+  [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "${RUNNER_OS:-}" = Linux ] || return 1
+  cpus=$(nproc) || return 1
+  mem=$(awk '$1=="MemAvailable:" {print $2}' /proc/meminfo) || return 1
+  [[ "$cpus" =~ ^[0-9]+$ && "$mem" =~ ^[0-9]+$ ]] || return 1
+  (( cpus >= 4 && mem >= 8388608 )) || return 1
+  if [ -r /sys/fs/cgroup/cpu.max ]; then
+    read -r quota period </sys/fs/cgroup/cpu.max || return 1
+    if [ "$quota" != max ]; then
+      [[ "$quota" =~ ^[0-9]+$ && "$period" =~ ^[0-9]+$ ]] || return 1
+      (( period > 0 && quota >= 4 * period )) || return 1
+    fi
+  fi
+  if [ -r /sys/fs/cgroup/memory.max ]; then
+    read -r max </sys/fs/cgroup/memory.max || return 1
+    if [ "$max" != max ]; then
+      read -r current </sys/fs/cgroup/memory.current || return 1
+      [[ "$max" =~ ^[0-9]+$ && "$current" =~ ^[0-9]+$ ]] || return 1
+      (( max - current >= 8589934592 )) || return 1
+    fi
+  fi
+  printf 'COVERAGE PAIR ADMITTED cpus=%s availableKiB=%s\n' "$cpus" "$mem"
+}
+
 root=$(pwd)
 base="$1"
 head=$(git rev-parse HEAD)
@@ -9,6 +90,7 @@ reports="$RUNNER_TEMP/structural-coverage"
 mkdir "$reports"
 "$python" -m pip install --disable-pip-version-check coverage==7.13.3
 "$python" "$root/tests/coverage-builder.test.py"
+bash "$root/tests/coverage-structural.sh" --parallel-selftest
 labels=(base head)
 reuse_env=$(mktemp "$RUNNER_TEMP/coverage-inputs-XXXXXX.json")
 trap 'rm -f "$reuse_env"' EXIT
@@ -37,9 +119,13 @@ else
 fi
 # The read-only Actions token is needed only for evidence retrieval, not tests.
 unset GH_TOKEN
-for label in "${labels[@]}"; do
-  ref="$base"; if [ "$label" = head ]; then ref="$head"; fi
+measure_tree() (
+  local label="$1" ref="$base" work out tmp=""
+  if [ "$label" = head ]; then ref="$head"; fi
   work=$(mktemp -d "$RUNNER_TEMP/coverage-$label-XXXXXX")
+  trap 'rm -rf "$work"; if [ -n "$tmp" ]; then rm -rf "$tmp"; fi' EXIT
+  tmp=$(mktemp -d "/tmp/hdbms-$label-XXXXXX")
+  export TMPDIR="$tmp"
   out="$reports/$label"; mkdir "$out"
   printf 'O1 TREE START %s %s\n' "$label" "$(date -u +%FT%T.%NZ)"
   git archive "$ref" | tar -x -C "$work"
@@ -71,9 +157,15 @@ for label in "${labels[@]}"; do
     if [ -f tests/browser_editor60_boundaries.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60_boundaries.py; fi
     if [ -f tests/browser_compact58.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_compact58.py; fi
   )
-  rm -rf "$work"
   printf 'O1 TREE END %s %s\n' "$label" "$(date -u +%FT%T.%NZ)"
-done
+)
+if [ "${#labels[@]}" = 2 ] && parallel_ready; then
+  echo 'COVERAGE PAIR MODE parallel'
+  run_pair measure_tree
+else
+  echo 'COVERAGE PAIR MODE serial-or-restored'
+  for label in "${labels[@]}"; do measure_tree "$label"; done
+fi
 builder_status=0
 "$python" tests/coverage-builder.py report "$reports/base" "$reports/head" "$reports/builder-report.json" || builder_status=$?
 node "$root/tests/coverage-structural.cjs" report-outside "$reports/head" "$reports/outside-report.json"
