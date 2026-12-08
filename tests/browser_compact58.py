@@ -197,7 +197,7 @@ def sc2_rpc(ctx,tmp):
     }""")
     p.locator('#launch-entry').click();frame=p.frame_locator('#entry-area iframe')
     expect(frame.locator('#app')).to_have_text('SC2 ready')
-    expect(frame.locator('#app')).to_have_attribute('data-api','getHead,patch,read')
+    expect(frame.locator('#app')).to_have_attribute('data-api','exportJson,getHead,patch,read')
     attack=frame.locator('#app').evaluate("""()=>{
         const errors=[];
         for(const attack of [()=>parent.document.getElementById('compact').click(),()=>parent.HTML_DBMS.prepareCompact({},'')]){

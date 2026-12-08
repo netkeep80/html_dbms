@@ -52,6 +52,8 @@ def adapt(test,source,pull):
         assert label not in pull.expected;pull.expected[label]=n
     cash=",'src/sandbox.js','examples/cash/cash-entry.js'"
     if test=='browser_n3':
+        if 'def export79_witness(' in source:
+            at("        # Revoke the real session while awaiting confirmation.",'export79-before-revoke','child',1)
         at("        assert 'FORGED' not in read_value(page)",'initial-rpc','f',1,True)
         at("        n=len(probe_frames)",'before-navigation','child',1)
         at("        assert not {'stale','FORGED'} & read_value(page).keys()",'replacement-rpc','children[0]',1,True)
