@@ -908,7 +908,7 @@ def export79_witness(ctx,kind):
         child.evaluate("""()=>{window.__exportRaw.postMessage({kind:'html-dbms-rpc',id:9123,method:'exportJson',payload:{text:'null',filename:'project.json',extra:true}});}""")
         page.wait_for_function('__exportReplies.some(r=>r.id===9123)')
         assert page.evaluate('__exportReplies.find(r=>r.id===9123).ok') is False
-        for expr in ["'x'.repeat(8*1024*1024+1)","'\\"'+'я'.repeat(4*1024*1024)+'\\"'"]:
+        for expr in ["'x'.repeat(8*1024*1024+1)","String.fromCharCode(34)+'я'.repeat(4*1024*1024)+String.fromCharCode(34)"]:
             child.evaluate("()=>{window.__exportResult=null;__exportApi.exportJson("+expr+",'large.json').then(v=>window.__exportResult={ok:true},e=>window.__exportResult={ok:false,error:e.message});}")
             r=result();assert not r['ok'] and 'RESOURCE_LIMIT' in r['error'],r
         prefix='{"projects":{"P1":{"text":"'
