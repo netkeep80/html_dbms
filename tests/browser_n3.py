@@ -863,7 +863,22 @@ def export79_witness(ctx,kind):
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.on('dialog',lambda d:d.accept())
     page.on('download',lambda d:downloads.append(d.suggested_filename))
-    page.add_init_script("""(()=>{if(window===window.top)return;const Native=MessageChannel;window.MessageChannel=class extends Native{constructor(...a){super(...a);window.__exportRaw=this.port1;}};})()""")
+    # Install fault injection before the bootstrap binds its native send.
+    # Observe the actual pending Map; never clear it or synthesize RPC replies.
+    page.add_init_script("""(()=>{
+      if(window===window.top)return;
+      const Native=MessageChannel,post=MessagePort.prototype.postMessage,set=Map.prototype.set;
+      const fault=window.__exportFault={enabled:false,blocked:0,forwarded:0,error:Error('EXPORT79_SEND_FAULT'),pending:null};
+      window.MessageChannel=class extends Native{constructor(...a){super(...a);window.__exportRaw=this.port1;}};
+      Map.prototype.set=function(k,v){if(typeof k==='number'&&typeof v?.resolve==='function'&&typeof v?.reject==='function')fault.pending=this;return set.call(this,k,v);};
+      MessagePort.prototype.postMessage=function(m,...a){
+        if(m?.kind==='html-dbms-rpc'&&m.method==='exportJson'){
+          if(fault.enabled){fault.blocked++;throw fault.error;}
+          fault.forwarded++;
+        }
+        return post.call(this,m,...a);
+      };
+    })()""")
     try:
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
         source="""export function main(api,mount){window.__exportApi=api;const b=document.createElement('button');b.id='direct';b.textContent='direct';b.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['null'],{type:'application/json'}));a.download='direct.json';mount.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};mount.appendChild(b);}"""
@@ -896,6 +911,28 @@ def export79_witness(ctx,kind):
             ask(text,name);r=result();assert not r['ok'] and reason in r['error'],r
             expect(page.locator('#json-export-preview')).to_have_count(0)
             assert len(downloads)==n
+        # P2: valid export arguments, synchronous send failure, exact slot recovery.
+        assert child.evaluate("()=>__exportApi.getHead()")==h
+        replies=page.evaluate('__exportReplies.length')
+        observed=child.evaluate("""async()=>{
+          const s=window.__exportFault,initial=s.pending.size,errors=[],sizes=[];
+          s.enabled=true;
+          try{
+            for(let i=0;i<9;i++){
+              try{await __exportApi.exportJson('null','project.json');errors.push(false);}
+              catch(e){errors.push(e===s.error);}
+              sizes.push(s.pending.size);
+            }
+          }finally{s.enabled=false;}
+          return {initial,errors,sizes,blocked:s.blocked,forwarded:s.forwarded};
+        }""")
+        assert observed=={'initial':0,'errors':[True]*9,'sizes':[0]*9,'blocked':9,'forwarded':0},observed
+        assert page.evaluate('__exportReplies.length')==replies
+        expect(page.locator('#json-export-preview')).to_have_count(0)
+        assert len(downloads)==n
+        assert child.evaluate("()=>__exportApi.getHead()")==h
+        assert child.evaluate("()=>__exportFault.pending.size")==0
+        print('HDBMS-43 RPC SEND FAULT 9/9 / EXACT PENDING RESTORED / SAME SESSION PASS',flush=True)
         reject(42,'project.json','Требуются')
         reject('null',42,'Требуются')
         reject('null','../project.json','Недопустимое')
