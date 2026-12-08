@@ -856,6 +856,111 @@ def iframe_load_witness(ctx,kind):
             page.evaluate("()=>{if(window.__r2Loads)window.__r2Loads.cleanup();}")
             page.close()
 
+def export79_witness(ctx,kind):
+    # Actual production host and sandbox; no private store hooks or test RPC in runtime.
+    import re
+    page=ctx.new_page();errors=[];downloads=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.on('dialog',lambda d:d.accept())
+    page.on('download',lambda d:downloads.append(d.suggested_filename))
+    page.add_init_script("""(()=>{if(window===window.top)return;const Native=MessageChannel;window.MessageChannel=class extends Native{constructor(...a){super(...a);window.__exportRaw=this.port1;}};})()""")
+    try:
+        page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
+        source="""export function main(api,mount){window.__exportApi=api;const b=document.createElement('button');b.id='direct';b.textContent='direct';b.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['null'],{type:'application/json'}));a.download='direct.json';mount.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);};mount.appendChild(b);}"""
+        root={'entry':{'type':'application/javascript','source':source},'projects':{'P1':{'n':1.25},'P2':{'n':2}}}
+        create_database(page,json.dumps(root));close_editor(page)
+        h=page.locator('#current-root').text_content()
+        def snapshot():
+            with TemporaryDirectory(prefix='export79-store-') as tmp:
+                with page.expect_download() as d:page.locator('#save').click()
+                path=Path(tmp)/'copy.html';d.value.save_as(path)
+                raw=path.read_text('utf8')
+                assert 'id="json-export-preview"' not in raw and 'EXPORT79_ONLY_PAYLOAD' not in raw
+                return json.loads(re.search(r'<script id="db-store" type="application/json">(.*?)</script>',raw,re.S)[1])
+        initial=snapshot()
+        page.evaluate("""()=>{const native=MessagePort.prototype.postMessage;window.__exportReplies=[];MessagePort.prototype.postMessage=function(m,...a){const result=native.call(this,m,...a);if(m?.kind==='html-dbms-reply')__exportReplies.push(structuredClone(m));return result;};}""")
+        def launch():
+            page.locator('#launch-entry').click()
+            expect(page.frame_locator('iframe').locator('#direct')).to_be_visible()
+            assert page.locator('iframe').get_attribute('sandbox')=='allow-scripts'
+            return page.frames[1]
+        child=launch()
+        n=len(downloads)
+        child.locator('#direct').click();page.wait_for_timeout(350);assert len(downloads)==n
+        def ask(text,name):
+            child.evaluate("""a=>{window.__exportResult=null;__exportApi.exportJson(...a).then(v=>window.__exportResult={ok:true,value:v},e=>window.__exportResult={ok:false,error:e.message});}""",[text,name])
+        def result():
+            child.wait_for_function('__exportResult!==null')
+            return child.evaluate('__exportResult')
+        def reject(text,name,reason):
+            ask(text,name);r=result();assert not r['ok'] and reason in r['error'],r
+            expect(page.locator('#json-export-preview')).to_have_count(0)
+            assert len(downloads)==n
+        reject(42,'project.json','Требуются')
+        reject('null',42,'Требуются')
+        reject('null','../project.json','Недопустимое')
+        reject('null','CON.json','Недопустимое')
+        reject('null','project.html','Недопустимое')
+        reject('null','project.json\n','Недопустимое')
+        reject('{"a":1,"a":2}','project.json','INVALID_JSON')
+        reject('-0','project.json','INVALID_NUMBER')
+        reject('\ufeffnull','project.json','INVALID_JSON')
+        child.evaluate("""()=>{window.__exportRaw.postMessage({kind:'html-dbms-rpc',id:9123,method:'exportJson',payload:{text:'null',filename:'project.json',extra:true}});}""")
+        page.wait_for_function('__exportReplies.some(r=>r.id===9123)')
+        assert page.evaluate('__exportReplies.find(r=>r.id===9123).ok') is False
+        for expr in ["'x'.repeat(8*1024*1024+1)","'\\"'+'я'.repeat(4*1024*1024)+'\\"'"]:
+            child.evaluate("()=>{window.__exportResult=null;__exportApi.exportJson("+expr+",'large.json').then(v=>window.__exportResult={ok:true},e=>window.__exportResult={ok:false,error:e.message});}")
+            r=result();assert not r['ok'] and 'RESOURCE_LIMIT' in r['error'],r
+        prefix='{"projects":{"P1":{"text":"'
+        text=prefix+'a'*(4095-len(prefix))+'😀EXPORT79_ONLY_PAYLOAD","n":1.25}}}\n'
+        ask(text,'project-P1.json');expect(page.locator('#json-export-preview')).to_be_visible()
+        assert 'project-P1.json' in page.locator('#json-export-info').text_content()
+        assert str(len(text.encode('utf8'))) in page.locator('#json-export-info').text_content()
+        first=page.locator('#json-export-text').text_content()
+        page.locator('#json-export-next').click();second=page.locator('#json-export-text').text_content()
+        assert first+second==text
+        page.locator('#json-export-prev').click();assert page.locator('#json-export-text').text_content()==first
+        assert child.evaluate("()=>__exportApi.exportJson('null','other.json').catch(e=>e.message)")=='Операция уже выполняется'
+        assert child.evaluate("()=>__exportApi.patch([{op:'add',path:'/bad',value:true}]).catch(e=>e.message)")=='Запись уже выполняется'
+        assert child.evaluate("()=>__exportApi.getHead()")==h
+        assert child.evaluate("()=>__exportApi.read('/projects')")==root['projects']
+        old_yes=page.locator('#json-export-confirm').element_handle();old_no=page.locator('#json-export-cancel').element_handle()
+        page.locator('#json-export-cancel').click();r=result();assert not r['ok'] and 'CANCELLED' in r['error']
+        old_yes.evaluate('e=>e.onclick()');old_no.evaluate('e=>e.onclick()');old_yes.dispose();old_no.dispose()
+        assert len(downloads)==n
+        # A stale field without an input event is detected by guard at the host click.
+        ask('null','stale.json');expect(page.locator('#json-export-preview')).to_be_visible()
+        page.locator('#head').evaluate("e=>e.value='A'.repeat(64)")
+        page.locator('#json-export-confirm').click();r=result();assert not r['ok'] and 'STALE_TRANSACTION' in r['error']
+        page.locator('#head').evaluate('(e,h)=>e.value=h',h)
+        assert len(downloads)==n
+        # Simulated browser/DOM delivery faults exercise cleanup, not fake download success.
+        page.evaluate("""()=>{const main=document.querySelector('main'),old=main.insertBefore;main.insertBefore=function(n,...a){if(n.id==='json-export-preview')throw Error('EXPORT79_DOM_FAULT');return old.call(this,n,...a);};window.__restoreExport=()=>{main.insertBefore=old;};}""")
+        reject('null','fault.json','EXPORT79_DOM_FAULT');page.evaluate('__restoreExport()')
+        ask('null','fault.json');expect(page.locator('#json-export-preview')).to_be_visible()
+        page.evaluate("""()=>{const old=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download==='fault.json')throw Error('EXPORT79_ANCHOR_FAULT');return old.call(this);};window.__restoreExport=()=>{HTMLAnchorElement.prototype.click=old;};}""")
+        page.locator('#json-export-confirm').click();r=result();assert not r['ok'] and 'EXPORT79_ANCHOR_FAULT' in r['error'];page.evaluate('__restoreExport()')
+        assert len(downloads)==n
+        ask(text,'project-P1.json');expect(page.locator('#json-export-preview')).to_be_visible()
+        assert len(downloads)==n
+        with page.expect_download() as dl:page.locator('#json-export-confirm').click()
+        assert dl.value.suggested_filename=='project-P1.json' and dl.value.path().read_bytes()==text.encode('utf8')
+        r=result();assert r=={'ok':True,'value':{'filename':'project-P1.json','bytes':len(text.encode('utf8')),'initiated':True}},r
+        assert len(downloads)==n+1;n=len(downloads)
+        # Revoke the real session while awaiting confirmation.
+        ask('null','revoked.json');expect(page.locator('#json-export-preview')).to_be_visible()
+        old_yes=page.locator('#json-export-confirm').element_handle()
+        page.locator('#head').evaluate("e=>e.dispatchEvent(new Event('input',{bubbles:true}))")
+        expect(page.locator('#json-export-preview')).to_have_count(0);expect(page.locator('iframe')).to_have_count(0)
+        old_yes.evaluate('e=>e.onclick()');old_yes.dispose();assert len(downloads)==n
+        page.locator('#open-head').click();expect(page.locator('#current-root')).to_have_text(h)
+        child=launch();assert child.evaluate("()=>__exportApi.read('')")==root
+        assert child.evaluate("()=>__exportApi.getHead()")==h
+        assert snapshot()==initial
+        assert not errors,errors
+        print('HDBMS-43 EXACT DERIVED JSON / CANCEL / STALE / REVOKE / PHYSICAL STORE PASS',kind,flush=True)
+    finally:page.close()
+
 def raw_rpc_witness(ctx,kind):
     # Test-only capture of the actual bootstrap's native channel. The production
     # shell/bootstrap stay unchanged; the raw peer bypasses the public API limit.
@@ -1345,6 +1450,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         settled_core_delivery_witness(ctx,kind,tmp)
         shell_recovery_witness(ctx,kind,tmp)
         raw_rpc_witness(ctx,kind)
+        export79_witness(ctx,kind)
         handshake_witness(ctx,kind)
         iframe_load_witness(ctx,kind)
         page=ctx.new_page();errors=[];dialogs=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:(dialogs.append(d.message),d.accept()))
@@ -1392,7 +1498,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         other.locator('#head').fill(g);other.locator('#open-head').click();expect(other.locator('#current-root')).to_have_text(g)
         assert read_value(other)['a']==[1]
         other.close();assert not errors,errors
-        # Native whole-DB sandbox, only three methods, denied direct access and explicit launch.
+        # Native whole-DB sandbox, only four methods, denied direct access and explicit launch.
         code="export async function main(db,mount){let blocked=false;try{void parent.document}catch(e){blocked=true}let v=await db.read('/a');let r=await db.patch([{op:'add',path:'/a/-',value:3}]);mount.textContent=JSON.stringify({keys:Object.keys(db).sort(),blocked,v,head:r.head})}"
         fill_patch(page,json.dumps([{'op':'replace','path':'/entry','value':{'type':'application/javascript','source':code}}]))
         submit_patch(page);accept_preview();page.locator('#launch-entry').wait_for();assert page.locator('iframe').count()==0
@@ -1405,7 +1511,7 @@ with TemporaryDirectory(prefix='hdbms-n3-') as tmp,sync_playwright() as pw:
         f=children[0]
         accept_preview()
         expect(f.locator('#app')).to_contain_text('blocked',timeout=20000)
-        v=json.loads(f.locator('#app').inner_text());assert v['keys']==['getHead','patch','read'] and v['blocked'] and v['v']==[1,2]
+        v=json.loads(f.locator('#app').inner_text());assert v['keys']==['exportJson','getHead','patch','read'] and v['blocked'] and v['v']==[1,2]
         assert read_value(page)['a']==[1,2,3]
         assert not errors,errors
         # Active WindowProxy is not the document-bound MessagePort.

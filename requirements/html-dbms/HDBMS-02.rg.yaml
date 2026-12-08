@@ -2,7 +2,7 @@ format: repo-guard/requirement-v1
 id: HDBMS-02
 normative: |
   ### HDBMS-02 — Доверенная минимальная оболочка и sandbox
-  Один выбранный IDH, создание, открытие, чтение, global Patch, JSON import/export, publication, save, read-only debug, verify/anchor/external/recovery. Служебные панели и системный JSON-редактор свёрнуты при загрузке; единый полноэкранный редактор Данные/История/Отладка с ограниченным view и COW draft, Apply через HDBMS-21. Приложение занимает оставшийся viewport, без auto-run/relaunch; dirty Save требует явного выбора. Entry обычное поле, только явный sandbox запуск. MessagePort, epoch/rev, RPC8, read(pointer)/patch(ops)/getHead, подтверждение записи и отдельное occupied. При успешной записи ответ до отзыва сессии; нет прямого доступа к store,D,proof/DOM. Экспорт чистого шаблона без plaintext.
+  Один выбранный IDH, создание, открытие, чтение, global Patch, JSON import/export, publication, save, read-only debug, verify/anchor/external/recovery. Служебные панели и системный JSON-редактор свёрнуты при загрузке; единый полноэкранный редактор Данные/История/Отладка с ограниченным view и COW draft, Apply через HDBMS-21. Приложение занимает оставшийся viewport, без auto-run/relaunch; dirty Save требует явного выбора. Entry обычное поле, только явный sandbox запуск. MessagePort, epoch/rev, RPC8, read(pointer)/patch(ops)/getHead/exportJson(text,filename) по HDBMS-43, подтверждение записи и отдельное occupied. При успешной записи ответ до отзыва сессии; нет прямого доступа к store,D,proof/DOM. Экспорт чистого шаблона без plaintext.
 relations:
   - predicates: [implemented_by]
     target: {kind: artifact, path: 'src/app.js'}

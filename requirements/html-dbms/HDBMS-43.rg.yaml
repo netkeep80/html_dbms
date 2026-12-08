@@ -1,0 +1,33 @@
+format: repo-guard/requirement-v1
+id: HDBMS-43
+lifecycle: {accepted: false, current: false, published: false}
+normative: |
+  ### HDBMS-43 — Доверенная выдача производного JSON (#79)
+  Entry через существующий MessagePort вызывает exportJson(text,filename), где text — строгий JSON любой допустимой формы (N0, Unicode scalar, без BOM и дубликатов ключей), до 8MiB UTF-8 и существующих JSON/RPC ограничений. Хост проверяет данные и безопасный ASCII basename: 1–64 символа A-Z/a-z/0-9/_/-, первый буквенно-цифровой, точное расширение .json, без Windows reserved names. Один неизменяемый Blob точных UTF-8 байтов, MIME application/json;charset=utf-8, без нормализации или повторной сериализации. Один ожидающий export под существующим busy, точные ограниченные страницы текста в доверенном DOM, имя/байты и явное предупреждение plaintext. Выдача только из доверенного подтверждения при совпадении store/revision/IDH/epoch/session/field/hash; отмена или отзыв до подтверждения не инициируют загрузку, освобождают ресурсы. Успех {filename,bytes,initiated:true} означает только инициирование браузерной загрузки, не запись файла; отказ RPC. URL создаётся только по согласию и освобождается, без накопления нескольких активных экспортов. Не менять S/D/IDH/records/publication/revision/proof, не создавать stage/событие, не расширять sandbox, сеть, API файловой системы или MIME. Существующие методы, подтверждения Patch и ACK/revoke неизменны. Native offline witness, exact JSON bytes, отказ/отмена/stale/revoke, ресурсные границы, отсутствие plaintext в сохранённом HTML, неизменный физический store.
+relations:
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-02}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-17}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/app.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/sandbox.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/index.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms_cash_demo.html'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_n3.py'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/export-79.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/SRS.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/threat-model-5.md'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'src/architecture.txt'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'README.md'}
