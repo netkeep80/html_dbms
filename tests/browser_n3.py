@@ -866,7 +866,7 @@ def export79_witness(ctx,kind):
     page.add_init_script("""(()=>{if(window===window.top)return;const Native=MessageChannel;window.MessageChannel=class extends Native{constructor(...a){super(...a);window.__exportRaw=this.port1;}};})()""")
     try:
         page.goto((ROOT/'dist'/f'html_dbms.{kind}').as_uri())
-        source="""export function main(api,mount){window.__exportApi=api;const b=document.createElement('button');b.id='direct';b.textContent='direct';b.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['null'],{type:'application/json'}));a.download='direct.json';mount.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);};mount.appendChild(b);}"""
+        source="""export function main(api,mount){window.__exportApi=api;const b=document.createElement('button');b.id='direct';b.textContent='direct';b.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['null'],{type:'application/json'}));a.download='direct.json';mount.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);};mount.appendChild(b);}"""
         root={'entry':{'type':'application/javascript','source':source},'projects':{'P1':{'n':1.25},'P2':{'n':2}}}
         create_database(page,json.dumps(root));close_editor(page)
         h=page.locator('#current-root').text_content()
@@ -888,10 +888,10 @@ def export79_witness(ctx,kind):
         n=len(downloads)
         child.locator('#direct').click();page.wait_for_timeout(350);assert len(downloads)==n
         def ask(text,name):
-            child.evaluate("""a=>{window.__exportResult=null;__exportApi.exportJson(...a).then(v=>window.__exportResult={ok:true,value:v},e=>window.__exportResult={ok:false,error:e.message});}""",[text,name])
+            child.evaluate("""a=>{const done=document.getElementById('app');delete done.dataset.exportDone;const record=v=>{window.__exportResult=v;done.dataset.exportDone='yes';};__exportApi.exportJson(...a).then(v=>record({ok:true,value:v}),e=>record({ok:false,error:e.message}));}""",[text,name])
         def result():
-            child.wait_for_function('__exportResult!==null')
-            return child.evaluate('__exportResult')
+            expect(child.locator('#app')).to_have_attribute('data-export-done','yes')
+            return child.evaluate('()=>window.__exportResult')
         def reject(text,name,reason):
             ask(text,name);r=result();assert not r['ok'] and reason in r['error'],r
             expect(page.locator('#json-export-preview')).to_have_count(0)
@@ -909,7 +909,7 @@ def export79_witness(ctx,kind):
         page.wait_for_function('__exportReplies.some(r=>r.id===9123)')
         assert page.evaluate('__exportReplies.find(r=>r.id===9123).ok') is False
         for expr in ["'x'.repeat(8*1024*1024+1)","String.fromCharCode(34)+'я'.repeat(4*1024*1024)+String.fromCharCode(34)"]:
-            child.evaluate("()=>{window.__exportResult=null;__exportApi.exportJson("+expr+",'large.json').then(v=>window.__exportResult={ok:true},e=>window.__exportResult={ok:false,error:e.message});}")
+            child.evaluate("()=>{const done=document.getElementById('app');delete done.dataset.exportDone;const record=v=>{window.__exportResult=v;done.dataset.exportDone='yes';};__exportApi.exportJson("+expr+",'large.json').then(v=>record({ok:true}),e=>record({ok:false,error:e.message}));}")
             r=result();assert not r['ok'] and 'RESOURCE_LIMIT' in r['error'],r
         prefix='{"projects":{"P1":{"text":"'
         text=prefix+'a'*(4095-len(prefix))+'😀EXPORT79_ONLY_PAYLOAD","n":1.25}}}\n'
