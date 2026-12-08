@@ -197,7 +197,7 @@ def sc2_rpc(ctx,tmp):
     }""")
     p.locator('#launch-entry').click();frame=p.frame_locator('#entry-area iframe')
     expect(frame.locator('#app')).to_have_text('SC2 ready')
-    expect(frame.locator('#app')).to_have_attribute('data-api','getHead,patch,read')
+    expect(frame.locator('#app')).to_have_attribute('data-api','exportJson,getHead,patch,read')
     attack=frame.locator('#app').evaluate("""()=>{
         const errors=[];
         for(const attack of [()=>parent.document.getElementById('compact').click(),()=>parent.HTML_DBMS.prepareCompact({},'')]){
@@ -229,6 +229,51 @@ def sc2_rpc(ctx,tmp):
     after=save(p,tmp/'sc2-rpc-unchanged.html');assert after==before and extract(after,'html')['head'] is None
     result={'unknownRpc':reply,'directAccess':attack,'oldPortClosed':True,'oldGenuineEventDeliveredAfterRevoke':True,'oldEventReplies':0,'compactDownloads':len(downloads),'sourceSha256':hashlib.sha256(before).hexdigest(),'afterSha256':hashlib.sha256(after).hexdigest(),'publication':None}
     p.close();print('SC2 SANDBOX RPC PASS',json.dumps(result,ensure_ascii=False),flush=True);return result
+
+def export79_https(ctx,origin,tmp):
+    # Reuse the real loopback TLS server; no route fulfillment or modified HTML.
+    p=ctx.new_page();downloads=[];errors=[]
+    p.on('dialog',lambda d:d.accept());p.on('download',lambda d:downloads.append(d.suggested_filename))
+    p.on('pageerror',lambda e:errors.append(str(e)))
+    try:
+        url=origin+'html_dbms.html'
+        response=p.goto(url)
+        assert response.ok and response.url==url and response.body()==(ROOT/'dist'/'html_dbms.html').read_bytes()
+        assert p.evaluate("()=>location.protocol==='https:'&&isSecureContext&&!!crypto.subtle")
+        p.wait_for_function("document.getElementById('status').textContent.length>0")
+        project={'name':'Учебный 😀','n':1.25}
+        source="""export function main(db,mount){
+          mount.textContent='Export';mount.dataset.state='ready';
+          mount.onclick=async()=>{mount.dataset.state='pending';try{
+            const value=await db.read('/projects/P1');
+            const receipt=await db.exportJson(JSON.stringify({projects:{P1:value}},null,2)+'\\n','project-P1.json');
+            mount.dataset.receipt=JSON.stringify(receipt);mount.dataset.state='done';
+          }catch(e){mount.dataset.error=e.message;mount.dataset.state='cancelled';}};
+        }"""
+        root={'entry':{'type':'application/javascript','source':source},'projects':{'P1':project,'P2':{'n':2}}}
+        create_database(p,json.dumps(root,ensure_ascii=False));close_editor(p)
+        h=head(p);before=save(p,tmp/'export79-https-before.html');n=len(downloads)
+        p.locator('#launch-entry').click();frame=p.frame_locator('#entry-area iframe')
+        expect(frame.locator('#app')).to_have_attribute('data-state','ready')
+        assert p.locator('#entry-area iframe').get_attribute('sandbox')=='allow-scripts'
+        expected=(json.dumps({'projects':{'P1':project}},ensure_ascii=False,indent=2)+'\n').encode('utf8')
+        frame.locator('#app').click();expect(p.locator('#json-export-preview')).to_be_visible()
+        assert p.locator('#json-export-text').text_content().encode('utf8')==expected
+        p.locator('#json-export-cancel').click();expect(frame.locator('#app')).to_have_attribute('data-state','cancelled')
+        assert 'CANCELLED' in frame.locator('#app').get_attribute('data-error')
+        expect(p.locator('#json-export-preview')).to_have_count(0)
+        p.wait_for_timeout(350);assert len(downloads)==n
+        frame.locator('#app').click();expect(p.locator('#json-export-preview')).to_be_visible()
+        assert len(downloads)==n
+        with p.expect_download() as d:p.locator('#json-export-confirm').click()
+        assert d.value.suggested_filename=='project-P1.json' and d.value.path().read_bytes()==expected
+        expect(frame.locator('#app')).to_have_attribute('data-state','done')
+        assert json.loads(frame.locator('#app').get_attribute('data-receipt'))=={'filename':'project-P1.json','bytes':len(expected),'initiated':True}
+        assert len(downloads)==n+1 and head(p)==h
+        assert save(p,tmp/'export79-https-after.html')==before
+        assert not errors,errors
+        print('HDBMS-43 HTTPS EXACT DIST / CANCEL NO DOWNLOAD / EXACT UTF8 / UNCHANGED STORE PASS',len(expected),hashlib.sha256(expected).hexdigest(),flush=True)
+    finally:p.close()
 
 with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
     tmp=Path(td)
@@ -373,6 +418,7 @@ with TemporaryDirectory(prefix='hdbms58-') as td,sync_playwright() as pw:
             assert p.evaluate('c58.blobCount')==b+1 and not p.evaluate('c58.same')
             p.close();print('C1 MUTANT KILLED rebuild-Blob',flush=True)
         sc2_results={'dispatch':sc2_native(ctx,tmp),'rpc':sc2_rpc(ctx,tmp)}
+        export79_https(ctx,origin,tmp)
         assert not network,network
         out=os.environ.get('HDBMS_COMPACT_EVIDENCE')
         if out:

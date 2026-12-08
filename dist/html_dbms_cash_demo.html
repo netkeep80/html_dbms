@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HTML DBMS 5.0.0</title>
+<title>HTML DBMS 5.1.0</title>
 <style>
 
 [hidden]{display:none!important}
@@ -77,7 +77,7 @@ details#recovery-section summary{cursor:pointer}
 </style></head>
 <body>
 <header class="toolbar">
- <strong class="brand">HTML DBMS</strong><span class="version">5.0.0</span>
+ <strong class="brand">HTML DBMS</strong><span class="version">5.1.0</span>
  <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url">
  <button id="open-head">Открыть</button><button id="save">Сохранить</button><button id="compact" title="Компактифицировать и сохранить копию">Компактификация</button>
  <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button><button id="help-toggle">Помощь</button>
@@ -165,7 +165,14 @@ Genesis по умолчанию {"entry":null}; произвольный стр�
 операции, IDH, размер, occupied. Текстовый DOM вне iframe, ограниченные страницы;
 отмена при смене store/revision/IDH/epoch/session, commit того же stage.
 Локальный резерв ссылок COW и просмотра, без второй полной копии и повторного Patch.
-Изолированное приложение запускается явно, только read(pointer), patch(ops), getHead.
+Изолированное приложение запускается явно: read(pointer), patch(ops), getHead(),
+exportJson(text,filename) (#79): строгий JSON-текст N0, точный UTF-8 до 8MiB,
+без BOM, безопасный ASCII basename .json; префикс 1..64 букв/цифр/_/-, начинается
+с буквы/цифры; запрещены зарезервированные Windows имена. Один подготовленный Blob,
+точный постраничный preview и явная выдача plaintext в доверенном хосте. Контекст
+store/revision/IDH/epoch/session/field/hash; отмена и отзыв до выдачи не скачивают.
+Результат {filename,bytes,initiated:true} означает только запуск загрузки.
+Не создаёт событий, не меняет store, IDH, proof, словарь или полномочия sandbox.
 Доступ по IDH ко всей БД и её истории; head публикация не ACL. Не авторство,
 не доверенное время, возможны угадывание содержимого, утечки длины и chosen-input.
 Старый IDH обнаруживает перезаписанный successor; восстановление лишь при
@@ -1484,8 +1491,8 @@ const SANDBOX_DOCUMENT=`<!doctype html><html lang="ru">
 <div id="app"></div><script>
 
 (function(){'use strict';let sequence=0;const pending=new Map(),channel=new MessageChannel(),port=channel.port1,send=port.postMessage.bind(port),close=port.close.bind(port);
-const request=(method,payload)=>new Promise((resolve,reject)=>{if(pending.size>=8){reject(Error('RESOURCE_LIMIT: RPC concurrency limit exceeded'));return;}const id=++sequence;pending.set(id,{resolve,reject});send({kind:'html-dbms-rpc',id,method,payload});});
-const api=Object.freeze({read:(pointer='')=>request('read',{pointer}),patch:operations=>request('patch',{operations}),getHead:()=>request('getHead',{})});
+const request=(method,payload)=>new Promise((resolve,reject)=>{if(pending.size>=8){reject(Error('RESOURCE_LIMIT: RPC concurrency limit exceeded'));return;}const id=++sequence;pending.set(id,{resolve,reject});try{send({kind:'html-dbms-rpc',id,method,payload});}catch(e){pending.delete(id);reject(e);}});
+const api=Object.freeze({read:(pointer='')=>request('read',{pointer}),patch:operations=>request('patch',{operations}),getHead:()=>request('getHead',{}),exportJson:(text,filename)=>request('exportJson',{text,filename})});
 let started=false;
 port.onmessage=async event=>{const data=event.data;if(!data||typeof data!=='object')return;if(data.kind==='html-dbms-reply'){const p=pending.get(data.id);if(!p)return;pending.delete(data.id);data.ok?p.resolve(data.value):p.reject(new Error(data.error));queueMicrotask(()=>send({kind:'html-dbms-ack',id:data.id}));}
 if(data.kind==='html-dbms-start'&&!started){started=true;try{const blob=new Blob([data.source],{type:'text/javascript'});const url=URL.createObjectURL(blob);try{const module=await import(url);const main=module[data.exportName||'main'];if(typeof main!=='function')throw Error('Не найден export '+data.exportName);await main(api,document.getElementById('app'));}finally{URL.revokeObjectURL(url);}}catch(e){document.getElementById('app').textContent='Ошибка запуска entry: '+(e?.message||e);send({kind:'html-dbms-error',error:String(e?.message||e)});}}};
@@ -1494,8 +1501,8 @@ parent.postMessage({kind:'html-dbms-ready'},'*',[channel.port2]);})();<\/script>
 </body>
 </html>
 `;
-let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,lastReport={status:'unselected',head:null};
-const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes;
+let store,head=null,epoch=0,session=null,frame=null,listener=null,busy=false,pendingRpc=0,exportTemplate,templateBytes=0,compactTemplateNodes=0,pendingCompact=null,pendingPreview=null,pendingExport=null,lastReport={status:'unselected',head:null};
+const MAX_CONTAINER_BYTES=db.LIMITS.containerBytes,MAX_JSON_EXPORT_BYTES=8*1024*1024;
 function checkSize(n){if(n>MAX_CONTAINER_BYTES||3*n+db.LIMITS.proofBytes+16*db.LIMITS.proofNodes>db.LIMITS.temporaryBytes)throw Object.assign(Error('Размер контейнера'),{code:'RESOURCE_LIMIT'});}
 function notice(t,bad=false){$('status').textContent=t;$('status').className='notice '+(bad?'error':'good');}
 function err(e){notice((e.code?e.code+': ':'')+e.message,true);}
@@ -1507,7 +1514,7 @@ function needHead(){if(!head||$('head').value!==head)throw Error('Откройт
 function report(v){lastReport=v;$('validation-report').textContent=JSON.stringify(v,null,2);}
 function update(){const i=db.storeInfo(store);$('store-summary').textContent=i.count+' сообщений · '+i.bytes+' Б · '+(i.head?'опубликована':'не опубликована');$('current-root').textContent=head||'Не открыта';$('head').value=head||'';}
 function stopApp(){
- abortCompact();abortPreview();
+ abortCompact();abortPreview();abortExport();
  if(listener){window.removeEventListener('message',listener);listener=null;}
  if(session){session.port.close();session=null;}if(frame){frame.remove();frame=null;}
 }
@@ -1632,6 +1639,44 @@ async function create(raw=''){
  const res=await db.genesis(store,value,{publish:true});let ok=false;try{guard(c);checkSize(templateBytes+res.storeBytes);head=db.commit(store,res.stage);ok=true;}finally{if(!ok)db.cancel(res.stage);}
  update();syncUrl();renderEntry();notice('Genesis создан.');
 }
+function abortExport(){pendingExport?.(Object.assign(Error('Контекст экспорта изменился'),{code:'STALE_TRANSACTION'}));}
+async function exportJson(p,ctx){
+ if(typeof p.text!=='string'||typeof p.filename!=='string'||Object.keys(p).length!==2)throw Error('Требуются JSON-текст и имя файла');
+ const {text,filename}=p;
+ if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\.json(?![\s\S])/.test(filename)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\.json$/i.test(filename))throw Error('Недопустимое имя JSON-файла');
+ if(text.length>MAX_JSON_EXPORT_BYTES)throw Object.assign(Error('Размер JSON-экспорта'),{code:'RESOURCE_LIMIT'});
+ const blob=new Blob([text],{type:'application/json;charset=utf-8'});
+ if(blob.size>MAX_JSON_EXPORT_BYTES)throw Object.assign(Error('Размер JSON-экспорта'),{code:'RESOURCE_LIMIT'});
+ db.parseJson(text);guard(ctx);
+ let url=null;
+ try{
+  await new Promise((resolve,reject)=>{
+   const box=makeElement('section');box.id='json-export-preview';box.className='pane';box.setAttribute('role','dialog');box.setAttribute('aria-labelledby','json-export-title');
+   const finish=e=>{if(pendingExport!==finish)return;pendingExport=null;box.remove();if(e)reject(e);else resolve();};
+   pendingExport=finish;
+   try{
+    appendText(box,'h2','Экспорт JSON из приложения','json-export-title');
+    appendText(box,'p','Будет выдан незашифрованный файл '+filename+' ('+blob.size+' Б). Проверьте содержимое. БД и история не изменяются.','json-export-info');
+    const pre=appendText(box,'pre','','json-export-text');pre.className='diagnostic';
+    const nav=makeElement('div');nav.className='row';box.appendChild(nav);
+    const prev=appendText(nav,'button','← Фрагмент','json-export-prev'),next=appendText(nav,'button','Фрагмент →','json-export-next'),position=appendText(nav,'span','','json-export-position');
+    let offset=0;const step=4096,cut=at=>Math.min(text.length,at)-Number(/[\uDC00-\uDFFF]/.test(text.charAt(at)));
+    const draw=()=>{pre.textContent=text.slice(cut(offset),cut(offset+step));position.textContent=(cut(offset)+1)+'–'+cut(offset+step)+' / '+text.length+' (UTF-16)';prev.disabled=offset===0;next.disabled=offset+step>=text.length;};
+    prev.onclick=()=>{offset-=step;draw();};next.onclick=()=>{offset+=step;draw();};draw();
+    const yes=appendText(nav,'button','Скачать незашифрованный JSON','json-export-confirm'),no=appendText(nav,'button','Отмена','json-export-cancel');yes.className='primary';
+    yes.onclick=()=>{if(pendingExport!==finish)return;try{
+     guard(ctx);const a=makeElement('a');url=URL.createObjectURL(blob);a.href=url;a.download=filename;document.body.appendChild(a);
+     try{a.click();}finally{a.remove();}
+     finish();
+    }catch(e){finish(e);}};
+    no.onclick=()=>finish(Object.assign(Error('Экспорт отменён'),{code:'CANCELLED'}));
+    document.querySelector('main').insertBefore(box,$('status').nextSibling);box.scrollIntoView({block:'start'});no.focus();
+   }catch(e){finish(e);}
+  });
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  return {filename,bytes:blob.size,initiated:true};
+ }finally{if(url)URL.revokeObjectURL(url);}
+}
 function launch(entry){
  epoch++;db.invalidate(store);stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
  const revoke=()=>{if(frame===f){epoch++;db.invalidate(store);stopApp();renderEntry();}};
@@ -1648,20 +1693,23 @@ function launch(entry){
    if(m?.kind!=='html-dbms-rpc'||s.closing!==undefined)return;
    const reply=(ok,value)=>{if(session===s)port.postMessage({kind:'html-dbms-reply',id:m.id,ok,...(ok?{value}:{error:value})});};
    if(pendingRpc>=8){reply(false,'RESOURCE_LIMIT: RPC concurrency');return;}
-   pendingRpc++;let writing=false,committedChange=false;
+   pendingRpc++;let locked=false,committedChange=false;
    try{
     needHead();const c=context(),p=m.payload||{};db.assertJson(p);
     if(m.method==='read'){if(typeof p.pointer!=='string')throw Error('Pointer required');reply(true,db.readState(store,head,p.pointer));}
     else if(m.method==='getHead')reply(true,head);
     else if(m.method==='patch'){
-     if(busy)throw Error('Запись уже выполняется');busy=true;writing=true;
+     if(busy)throw Error('Запись уже выполняется');busy=true;locked=true;
      const result=await edit(p.operations,c);
      
      if(result.changed)s.closing=m.id;
      reply(true,{head:result.head});committedChange=result.changed;
+    }else if(m.method==='exportJson'){
+     if(busy)throw Error('Операция уже выполняется');busy=true;locked=true;
+     reply(true,await exportJson(p,c));
     }else throw Error('Неизвестный RPC');
    }catch(e){reply(false,(e.code?e.code+': ':'')+e.message);}
-   finally{pendingRpc--;if(writing)busy=false;if(committedChange&&session===s){setTimeout(()=>{if(session===s)revoke();},1000);}}
+   finally{pendingRpc--;if(locked)busy=false;if(committedChange&&session===s){setTimeout(()=>{if(session===s)revoke();},1000);}}
   };
   port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export});
  };
