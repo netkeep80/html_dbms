@@ -130,7 +130,6 @@ async function confirmEdit(res,ctx,historyMove){
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
   const info=db.previewInfo(res.stage);changed=info.entryChanged;
-  if(historyMove&&info.occupied)throw Object.assign(Error('История занята; компенсация запрещена'),{code:'SUCCESSOR_OCCUPIED'});
   if(!await trustedPreview(res.stage,ctx)){guard(ctx);throw Error('Отменено');}
   guard(ctx);db.previewInfo(res.stage);
   const overwrite=!historyMove&&info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
@@ -141,7 +140,7 @@ async function confirmEdit(res,ctx,historyMove){
  return {head,changed};
 }
 async function moveHistory(direction){
- needHead();if(editor.isOpen())throw Error('Закройте редактор');
+ needHead();
  const ctx=context(),res=await db.prepareHistoryMove(store,head,direction,{guard:()=>guard(ctx)});
  await confirmEdit(res,ctx,true);
  epoch++;renderEntry();
