@@ -68,7 +68,7 @@ function jsonView(parent,label,read,id,collapse){
  return details;
 }
 function abortPreview(e){if(pendingPreview)pendingPreview.finish(false,e);}
-function trustedPreview(stage,ctx){
+function trustedPreview(stage,ctx,historyMove){
  guard(ctx);const info=db.previewInfo(stage);
  
  return new Promise((resolve,reject)=>{
@@ -81,6 +81,7 @@ function trustedPreview(stage,ctx){
   pendingPreview={stage,finish};
   try{
    appendText(box,'h2','Точный предпросмотр атомарной транзакции','tx-title');
+   if(historyMove)appendText(box,'p','Подтверждение завершит приложение и может уничтожить несохранённый ввод. Отмена сохраняет текущую форму и сессию.','tx-history-warning').className='notice error';
    appendText(box,'button','Помощь','tx-help').onclick=toggleHelp;
    appendText(box,'p','Исходный IDH: '+info.sourceHead,'tx-source');
    appendText(box,'p','IDH кандидата: '+info.head,'tx-candidate');
@@ -130,7 +131,8 @@ async function confirmEdit(res,ctx,historyMove){
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
   const info=db.previewInfo(res.stage);changed=info.entryChanged;
-  if(!await trustedPreview(res.stage,ctx)){guard(ctx);throw Error('Отменено');}
+  if(info.occupied&&ctx.session)throw Object.assign(Error('Запись приложения не может перезаписать историю.'),{code:'SUCCESSOR_OCCUPIED'});
+  if(!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
   guard(ctx);db.previewInfo(res.stage);
   const overwrite=!historyMove&&info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;

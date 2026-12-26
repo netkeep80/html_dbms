@@ -50,6 +50,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
         page.locator('#history-'+direction).click()
         expect(page.locator('#tx-preview')).to_be_visible()
         assert head()==before
+        expect(page.locator('#tx-history-warning')).to_contain_text('несохранённый ввод')
         page.locator('#tx-confirm' if confirm else '#tx-cancel').click()
         expect(page.locator('#tx-preview')).to_have_count(0)
         if confirm:
@@ -90,6 +91,12 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     page.locator('#history-undo').click()
     expect(page.locator('#status')).to_contain_text('SUCCESSOR_OCCUPIED')
     assert save('historical')[1]==redone
+    # G152 D04: even ordinary sandbox patch cannot overwrite a successor.
+    f=launch(2);f.locator('#write').click()
+    expect(f.locator('#result')).to_contain_text('SUCCESSOR_OCCUPIED')
+    expect(page.locator('#tx-preview')).to_have_count(0)
+    assert head()==edited and save('historical-app-write')[1]==redone
+
     assert all(x.startswith('Запустить JavaScript приложения') for x in dialogs),dialogs
     assert not errors,errors
     ctx.close();browser.close()

@@ -65,6 +65,22 @@ const marker='html-dbms:history-move';
  const badBefore=db.snapshot(bad);
  await assert.rejects(db.prepareHistoryMove(bad,b3,'redo'),{code:'INVALID_HISTORY_MOVE'});
  assert.deepEqual(db.snapshot(bad),badBefore);
+ // G152 D02: a forged compensating event must not become trusted merely
+ // because an ordinary event is appended afterwards.
+ const b4=db.commit(bad,(await db.preparePatch(bad,b3,[{op:'replace',path:'/n',value:3}])).stage);
+ const badCold=db.parseStore(JSON.stringify(db.snapshot(bad)));
+ assert.equal((await db.openDatabase(badCold,b4)).status,'complete');
+ assert.deepEqual(db.readState(badCold,b4),{n:3});
+ const badInterior=db.snapshot(badCold);
+ await assert.rejects(db.prepareHistoryMove(badCold,b4,'undo'),{code:'INVALID_HISTORY_MOVE'});
+ assert.deepEqual(db.snapshot(badCold),badInterior);
+ const order=db.newStore(),o0=db.commit(order,(await db.genesis(order,{z:1,a:2,nested:{b:3,a:4},arr:[1,2]})).stage);
+ const o1=db.commit(order,(await db.preparePatch(order,o0,[{op:'replace',path:'/z',value:9}])).stage);
+ const o2=db.commit(order,(await db.preparePatch(order,o1,[{op:'replace',path:'',value:{arr:[1,2],nested:{a:4,b:3},a:2,z:1},[marker]:{direction:'undo',target:o0}}])).stage);
+ const o3=db.commit(order,(await db.prepareHistoryMove(order,o2,'redo')).stage);
+ assert.deepEqual(db.readState(order,o3),{z:9,a:2,nested:{b:3,a:4},arr:[1,2]});
+
+
  const unknown=db.newStore(),u0=db.commit(unknown,(await db.genesis(unknown,{n:0})).stage);
  const u1=db.commit(unknown,(await db.preparePatch(unknown,u0,[{op:'test',path:'/n',value:0,[marker]:{direction:'else',target:u0}}])).stage);
  await assert.rejects(db.prepareHistoryMove(unknown,u1,'undo'),{code:'INVALID_HISTORY_MOVE'});

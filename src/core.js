@@ -441,7 +441,10 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
    proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)+scratch}),head:v.head,revision:rev};D=nextD;
    if(observer){
-    if(observer.move)historyStep(observer.move,v.head,!!v.previous,p.value);
+    if(observer.move){
+     const digest=await historyDigest(proof,local,retained+reverse+proofReservation(proof)+3*U+2*W+debugBytes+16*debugNodes);
+     check();historyStep(observer.move,v.head,!!v.previous,p.value,digest);
+    }
     if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
     if(observer.ordinal===steps-1){
      const size={payloadBytes:B.length,messageBytes:v.M.length,nodes:p.nodes};
@@ -510,13 +513,26 @@ const HISTORY_MOVE='html-dbms:history-move';
 function rejectHistoryMove(ops){
  if(Array.isArray(ops))ensure(!ops.some(op=>plain(op)&&own(op,HISTORY_MOVE)),'INVALID_PATCH','History move marker reserved for trusted host');
 }
-function historyStep(cursor,head,hasPrevious,payload){
+// Fingerprints are transient replay evidence, not stored records or snapshots.
+// KVM key order is immaterial; array order remains significant. Charge every
+// state traversal and the actual key comparisons against this scan's budget.
+async function historyDigest(proof,local,retained){
+ const size=proof.size;
+ temporary(retained,4*size.bytes,64*size.nodes);
+ spend(local,3*units(size));
+ const text=JSON.stringify(proof.S,(_,v)=>plain(v)?Object.fromEntries(Object.keys(v).sort((a,b)=>{
+  spend(local,a.length+b.length+1);return Number(a>b)-Number(a<b);
+ }).map(k=>[k,v[k]])):v);
+ return encode64(await sha(encoder.encode(text)));
+}
+function historyStep(cursor,head,hasPrevious,payload,digest){
  const marks=hasPrevious?payload.filter(op=>own(op,HISTORY_MOVE)):[];
- if(!marks.length){cursor.ids.length=++cursor.index;cursor.ids.push(head);return;}
+ if(!marks.length){cursor.events.length=++cursor.index;cursor.events.push({head,digest});return;}
  const mark=marks[0][HISTORY_MOVE];
  ensure(marks.length===1&&marks[0]===payload[0]&&plain(mark)&&Object.keys(mark).length===2&&own(mark,'direction')&&own(mark,'target'),'INVALID_HISTORY_MOVE','Malformed native history move');
  const next=cursor.index+(mark.direction==='undo'?-1:mark.direction==='redo'?1:0);
- ensure(next!==cursor.index&&next>=0&&next<cursor.ids.length&&cursor.ids[next]===mark.target,'INVALID_HISTORY_MOVE','Invalid native history target');
+ ensure(next!==cursor.index&&next>=0&&next<cursor.events.length&&cursor.events[next].head===mark.target,'INVALID_HISTORY_MOVE','Invalid native history target');
+ ensure(cursor.events[next].digest===digest,'INVALID_HISTORY_MOVE','Compensating event does not match its native target');
  cursor.index=next;
 }
 function compensationOps(before,after,retained){
@@ -551,20 +567,15 @@ async function prepareHistoryMove(s,head,direction,{guard=()=>{}}={}){
   const check=()=>{ticketCheck(s,rev,ticket);guard();};
   check();const slot=await successorId(head);check();
   ensure(!own(meta(s).raw,slot),'SUCCESSOR_OCCUPIED','History move must preserve every physical record');
-  const cursor={ids:[],index:-1};
+  const cursor={events:[],index:-1};
   const scan=await detached(s,head,{guard:check,extra:EDITOR_LIMITS.historyBytes,observer:{move:cursor}});
   check();ensure(scan.report.status==='complete',scan.report.code,'History replay incomplete');
-  const target=cursor.ids[cursor.index+(direction==='undo'?-1:1)];
-  ensure(target!==undefined,'NO_HISTORY_MOVE','No '+direction+' available');
-  // Drop the replay proof before the second replay; only the authenticated IDHs remain.
+  const event=cursor.events[cursor.index+(direction==='undo'?-1:1)];
+  ensure(event!==undefined,'NO_HISTORY_MOVE','No '+direction+' available');
+  const target=event.head;
+  // All marked transitions were checked during replay. Release that proof
+  // before reconstructing the single destination.
   scan.proof=null;
-  const logicalCurrent=cursor.ids[cursor.index];
-  if(logicalCurrent!==head){
-   const logical=await detached(s,logicalCurrent,{guard:check,extra:EDITOR_LIMITS.historyBytes});
-   check();ensure(logical.report.status==='complete',logical.report.code,'Logical current replay incomplete');
-   temporary(proofReservation(prior),proofReservation(logical.proof),EDITOR_LIMITS.historyBytes);
-   ensure(jsonEqual(prior.S,logical.proof.S),'INVALID_HISTORY_MOVE','Compensating tail does not match its native target');
-  }
   const historical=await detached(s,target,{guard:check,extra:EDITOR_LIMITS.historyBytes});
   check();ensure(historical.report.status==='complete',historical.report.code,'Target replay incomplete');
   const retained=proofReservation(prior)+proofReservation(historical.proof)+EDITOR_LIMITS.historyBytes;

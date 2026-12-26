@@ -14,8 +14,7 @@ the existing authenticated Patch, not a document, RPC, event format or journal.
 Its shape and target adjacency are checked when deriving the path. Ordinary
 host writes reject that reserved member. Imported /5 Patch extensions still
 replay as before; malformed/conflicting history metadata limits navigation,
-not normal historical reading. The tail's logical state is checked against its
-native target before a subsequent compensation. The marker is not a signature
+not normal historical reading. Every marked event's resulting state is checked against its logical target during authenticated replay, using transient SHA-256 fingerprints of JSON values with recursively sorted object keys. No state snapshots or additional persisted structures. A forged interior marker fails navigation even after a later ordinary event. The marker is not a signature
 of a particular human or host; a party able to construct an authenticated
 container can choose its own history. The trusted preview remains authoritative.
 
@@ -25,10 +24,10 @@ order is insignificant. A no-op is recorded with a native test. No execution of
 entry code is used. Stage, preview, confirmation, context lease and commit
 are the standard host path. An occupied physical successor is refused before
 preparing; compensation never requests overwrite. Old ciphertext bytes and
-IDHs survive. On success the sandbox is revoked and explicit relaunch reads the
+IDHs survive. An ordinary sandbox write also refuses an occupied successor; the separate administrative overwrite policy retains its explicit confirmation as approved by the owner after G152. Before compensation, the trusted preview explicitly warns that confirming revokes the app and may discard unsaved input. On success the sandbox is revoked and explicit relaunch reads the
 new root; cancellation retains the live session. The sandbox API is unchanged.
 
-Existing per-replay and Patch resource budgets apply. Worst-case navigation
+The fingerprint scan charges each state traversal and key comparison to existing local replay work and reserves temporary memory. Existing per-replay and Patch resource budgets apply. Worst-case navigation
 requires repeated authenticated replay and can reject before writing when
 limits are exceeded. This is intentionally not an incremental cache or journal.
 Compaction into a separate container still discards preceding history by its
