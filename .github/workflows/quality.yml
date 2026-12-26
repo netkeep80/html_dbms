@@ -37,6 +37,7 @@ jobs:
           node tests/numeric47.test.cjs
           node tests/n3.test.cjs
           node tests/preview49.test.cjs
+          node tests/history-move.test.cjs
           node tests/editor60.test.cjs
           node tests/editor60-mixed.test.cjs
           node tests/editor60-mutation.test.cjs
@@ -101,6 +102,8 @@ jobs:
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" .venv/bin/python tests/browser_n3.py
       - name: Exact trusted preview in native HTML
         run: HDBMS_NATIVE_COVERAGE="$RUNNER_TEMP/native49-coverage" .venv/bin/python tests/browser_preview49.py
+      - name: Trusted native compensating Undo/Redo
+        run: .venv/bin/python tests/browser_history_move.py
       - name: System editor native HTML and test HTTPS
         run: HDBMS_CASH_DEMO="$RUNNER_TEMP/cash-delivery/html_dbms_cash_demo_v5.html" HDBMS_EDITOR_SCREENSHOTS="$RUNNER_TEMP/editor60-screenshots" .venv/bin/python tests/browser_editor60.py
       - name: Wide-root collapsed open and bounded renderer A04

@@ -141,7 +141,7 @@ measure_tree() (
     node examples/cash/build-pages.cjs "$work/coverage-cash.html"
     export HDBMS_CASH_DEMO="$work/coverage-cash.html" HDBMS_COVERAGE_BROWSER="$out"
     "$python" "$root/tests/coverage-browser.py" tests/browser_n3.py
-    for test in numeric47.test n3.test preview49.test editor60.test editor60-mixed.test compact58.test cash-money.test pages-data.test cash-delivery.test; do
+    for test in numeric47.test n3.test preview49.test history-move.test editor60.test editor60-mixed.test compact58.test cash-money.test pages-data.test cash-delivery.test; do
       if [ -f "tests/$test.cjs" ]; then node --max-old-space-size=1024 "tests/$test.cjs"; fi
     done
     for mode in bytes nodes codec; do node --max-old-space-size=1024 tests/n3-resources.cjs "$mode"; done
@@ -150,6 +150,7 @@ measure_tree() (
     fi
     if [ -f tests/compact58.test.cjs ]; then node --max-old-space-size=1024 tests/compact58.test.cjs resources; fi
     node --max-old-space-size=1024 tests/n3-cash.cjs
+    if [ -f tests/browser_history_move.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_history_move.py; fi
     if [ -f tests/browser_preview49.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_preview49.py; fi
     if [ -f tests/browser_editor60.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60.py; fi
     if [ -f tests/browser_editor60_wide.py ]; then "$python" "$root/tests/coverage-browser.py" tests/browser_editor60_wide.py; fi

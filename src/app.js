@@ -121,21 +121,30 @@ function trustedPreview(stage,ctx){
  });
 }
 async function edit(ops,ctx){
- needHead();guard(ctx);
+ needHead();guard(ctx);db.rejectHistoryMove(ops);
  const prepared=db.preparePatch(ctx.store,ctx.head,ops,{preview:true});ops=null;
- const res=await prepared;
+ return confirmEdit(await prepared,ctx,false);
+}
+async function confirmEdit(res,ctx,historyMove){
  let committed=false,changed=false;
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
   const info=db.previewInfo(res.stage);changed=info.entryChanged;
+  if(historyMove&&info.occupied)throw Object.assign(Error('История занята; компенсация запрещена'),{code:'SUCCESSOR_OCCUPIED'});
   if(!await trustedPreview(res.stage,ctx)){guard(ctx);throw Error('Отменено');}
   guard(ctx);db.previewInfo(res.stage);
-  const overwrite=info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
+  const overwrite=!historyMove&&info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  
  try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed};
+}
+async function moveHistory(direction){
+ needHead();if(editor.isOpen())throw Error('Закройте редактор');
+ const ctx=context(),res=await db.prepareHistoryMove(store,head,direction,{guard:()=>guard(ctx)});
+ await confirmEdit(res,ctx,true);
+ epoch++;renderEntry();
 }
 async function create(raw=''){
  if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML.');
@@ -344,6 +353,8 @@ $('new-db').onclick=()=>run(()=>create());
 $('open-head').onclick=()=>open($('head').value).catch(err);
 $('head').addEventListener('input',()=>{editor.reset();epoch++;if(store)db.invalidate(store);stopApp();});
 $('save').onclick=()=>run(save);
+$('history-undo').onclick=()=>run(()=>moveHistory('undo'));
+$('history-redo').onclick=()=>run(()=>moveHistory('redo'));
 $('compact').onclick=()=>{if(!pendingRpc)run(compactCopy);};
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();

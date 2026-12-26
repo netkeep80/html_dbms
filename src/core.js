@@ -441,6 +441,7 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
    proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)+scratch}),head:v.head,revision:rev};D=nextD;
    if(observer){
+    if(observer.move)historyStep(observer.move,v.head,!!v.previous,p.value);
     if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
     if(observer.ordinal===steps-1){
      const size={payloadBytes:B.length,messageBytes:v.M.length,nodes:p.nodes};
@@ -503,6 +504,77 @@ async function prepare(s,head,payload,opts){return exclusive(()=>prepareInternal
 function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
 
+
+// Only native Patch payloads record compensation provenance. No cursor is persisted.
+const HISTORY_MOVE='html-dbms:history-move';
+function rejectHistoryMove(ops){
+ if(Array.isArray(ops))ensure(!ops.some(op=>plain(op)&&own(op,HISTORY_MOVE)),'INVALID_PATCH','History move marker reserved for trusted host');
+}
+function historyStep(cursor,head,hasPrevious,payload){
+ const marks=hasPrevious?payload.filter(op=>own(op,HISTORY_MOVE)):[];
+ if(!marks.length){cursor.ids.length=++cursor.index;cursor.ids.push(head);return;}
+ const mark=marks[0][HISTORY_MOVE];
+ ensure(marks.length===1&&marks[0]===payload[0]&&plain(mark)&&Object.keys(mark).length===2&&own(mark,'direction')&&own(mark,'target'),'INVALID_HISTORY_MOVE','Malformed native history move');
+ const next=cursor.index+(mark.direction==='undo'?-1:mark.direction==='redo'?1:0);
+ ensure(next!==cursor.index&&next>=0&&next<cursor.ids.length&&cursor.ids[next]===mark.target,'INVALID_HISTORY_MOVE','Invalid native history target');
+ cursor.index=next;
+}
+function compensationOps(before,after,retained){
+ const ops=[];let overhead=0;
+ function add(op,path,value){
+  resource(ops.length<MAX_PATCH,'History move operation count');
+  overhead+=256+2*path.length;temporary(retained,overhead);
+  ops.push(op==='remove'?{op,path}:{op,path,value});
+ }
+ function diff(a,b,path){
+  if(plain(a)&&plain(b)){
+   for(const k of Object.keys(a))if(!own(b,k))add('remove',path+'/'+escapePtr(k));
+   for(const k of Object.keys(b)){
+    const dest=path+'/'+escapePtr(k);
+    if(own(a,k))diff(a[k],b[k],dest);else add('add',dest,b[k]);
+   }
+  }else if(!jsonEqual(a,b))add('replace',path,b);
+ }
+ diff(before,after,'');
+ // A native no-op event remains a logical event; a test preserves its value.
+ if(!ops.length){
+  let value=before,path='';
+  while(plain(value)||Array.isArray(value)){const key=Object.keys(value)[0];if(key===undefined)break;path+='/'+escapePtr(key);value=value[key];}
+  add('test',path,value);
+ }
+ return {ops,overhead};
+}
+async function prepareHistoryMove(s,head,direction,{guard=()=>{}}={}){
+ return exclusive(async()=>{
+  ensure(direction==='undo'||direction==='redo','INVALID_HISTORY_MOVE','Unknown direction');
+  const prior=currentProof(s,head),rev=revision(s),ticket=meta(s).openSeq||0;
+  const check=()=>{ticketCheck(s,rev,ticket);guard();};
+  check();const slot=await successorId(head);check();
+  ensure(!own(meta(s).raw,slot),'SUCCESSOR_OCCUPIED','History move must preserve every physical record');
+  const cursor={ids:[],index:-1};
+  const scan=await detached(s,head,{guard:check,extra:EDITOR_LIMITS.historyBytes,observer:{move:cursor}});
+  check();ensure(scan.report.status==='complete',scan.report.code,'History replay incomplete');
+  const target=cursor.ids[cursor.index+(direction==='undo'?-1:1)];
+  ensure(target!==undefined,'NO_HISTORY_MOVE','No '+direction+' available');
+  // Drop the replay proof before the second replay; only the authenticated IDHs remain.
+  scan.proof=null;
+  const logicalCurrent=cursor.ids[cursor.index];
+  if(logicalCurrent!==head){
+   const logical=await detached(s,logicalCurrent,{guard:check,extra:EDITOR_LIMITS.historyBytes});
+   check();ensure(logical.report.status==='complete',logical.report.code,'Logical current replay incomplete');
+   temporary(proofReservation(prior),proofReservation(logical.proof),EDITOR_LIMITS.historyBytes);
+   ensure(jsonEqual(prior.S,logical.proof.S),'INVALID_HISTORY_MOVE','Compensating tail does not match its native target');
+  }
+  const historical=await detached(s,target,{guard:check,extra:EDITOR_LIMITS.historyBytes});
+  check();ensure(historical.report.status==='complete',historical.report.code,'Target replay incomplete');
+  const retained=proofReservation(prior)+proofReservation(historical.proof)+EDITOR_LIMITS.historyBytes;
+  temporary(retained);
+  const {ops,overhead}=compensationOps(prior.S,historical.proof.S,retained);
+  ops[0][HISTORY_MOVE]={direction,target};
+  const res=await prepareInternal(s,head,ops,{preview:true},retained-proofReservation(prior)+overhead,guard);
+  return {...res,target,direction};
+ });
+}
 
 function previewStage(stage){
  const t=stages.get(stage);
@@ -1022,4 +1094,4 @@ function cancelCompact(candidate){
  compactions.delete(candidate);compactLease=null;
 }
 
-export {prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+export {prepareHistoryMove,rejectHistoryMove,prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
