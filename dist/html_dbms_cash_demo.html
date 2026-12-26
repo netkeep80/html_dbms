@@ -780,7 +780,7 @@ function compensationOps(before,after,retained){
 async function prepareHistoryMove(s,head,direction,{guard=()=>{}}={}){
  return exclusive(async()=>{
   ensure(direction==='undo'||direction==='redo','INVALID_HISTORY_MOVE','Unknown direction');
-  const prior=currentProof(s,head),rev=revision(s),ticket=meta(s).openSeq||0;
+  const prior=currentProof(s,head),rev=revision(s),ticket=meta(s).openSeq;
   const check=()=>{ticketCheck(s,rev,ticket);guard();};
   check();const slot=await successorId(head);check();
   ensure(!own(meta(s).raw,slot),'SUCCESSOR_OCCUPIED','History move must preserve every physical record');

@@ -48,10 +48,40 @@ const marker='html-dbms:history-move';
  let guarded=0;
  await assert.rejects(db.prepareHistoryMove(s,h,'undo',{guard:()=>{if(++guarded===4)throw Object.assign(Error('stale'),{code:'STALE_TRANSACTION'});}}),{code:'STALE_TRANSACTION'});
  assert.deepEqual(db.snapshot(s),old);
+ const stale=await db.prepareHistoryMove(s,h,'undo');
+ db.invalidate(s);
+ assert.throws(()=>db.commit(s,stale.stage),{code:'STALE_TRANSACTION'});
+ assert.deepEqual(db.snapshot(s),old);
  // Imported arbitrary patch extension cannot break native replay, but malformed
  // history-move metadata fails closed for navigation.
  await append([{op:'test',path:'/a/x~1~0',value:2,[marker]:{direction:'undo',target:'invalid'}}]);
  assert.equal((await db.verifyDatabase(s,h)).status,'complete');
  await assert.rejects(db.prepareHistoryMove(s,h,'undo'),{code:'INVALID_HISTORY_MOVE'});
+ // Valid-looking imported metadata alone must not make an incorrect tail trusted.
+ const bad=db.newStore(),b0=db.commit(bad,(await db.genesis(bad,{n:0},{publish:true})).stage);
+ const b1=db.commit(bad,(await db.preparePatch(bad,b0,[{op:'replace',path:'/n',value:1}])).stage);
+ const b2=db.commit(bad,(await db.preparePatch(bad,b1,[{op:'replace',path:'/n',value:2}])).stage);
+ const b3=db.commit(bad,(await db.preparePatch(bad,b2,[{op:'replace',path:'/n',value:99,[marker]:{direction:'undo',target:b1}}])).stage);
+ const badBefore=db.snapshot(bad);
+ await assert.rejects(db.prepareHistoryMove(bad,b3,'redo'),{code:'INVALID_HISTORY_MOVE'});
+ assert.deepEqual(db.snapshot(bad),badBefore);
+ const unknown=db.newStore(),u0=db.commit(unknown,(await db.genesis(unknown,{n:0})).stage);
+ const u1=db.commit(unknown,(await db.preparePatch(unknown,u0,[{op:'test',path:'/n',value:0,[marker]:{direction:'else',target:u0}}])).stage);
+ await assert.rejects(db.prepareHistoryMove(unknown,u1,'undo'),{code:'INVALID_HISTORY_MOVE'});
+ db.rejectHistoryMove([null]);
+ // An empty state and no-op must still be navigable without recording a snapshot.
+ const empty=db.newStore(),e0=db.commit(empty,(await db.genesis(empty,{})).stage);
+ const e1=db.commit(empty,(await db.preparePatch(empty,e0,[{op:'test',path:'',value:{}}])).stage);
+ const e2=db.commit(empty,(await db.prepareHistoryMove(empty,e1,'undo')).stage);
+ assert.deepEqual(db.readState(empty,e2),{});
+ const e3=db.commit(empty,(await db.prepareHistoryMove(empty,e2,'redo')).stage);
+ assert.deepEqual(db.readState(empty,e3),{});
+ // Resource refusal before staging a diff with too many native operations.
+ const wide=db.newStore(),data=Object.fromEntries(Array.from({length:10001},(_,i)=>['k'+i,i]));
+ const w0=db.commit(wide,(await db.genesis(wide,data)).stage);
+ const w1=db.commit(wide,(await db.preparePatch(wide,w0,[{op:'replace',path:'',value:{}}])).stage);
+ const wbefore=db.snapshot(wide);
+ await assert.rejects(db.prepareHistoryMove(wide,w1,'undo'),{code:'RESOURCE_LIMIT'});
+ assert.deepEqual(db.snapshot(wide),wbefore);
  console.log('Native compensating history PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});

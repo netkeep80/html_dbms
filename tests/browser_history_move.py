@@ -14,9 +14,13 @@ SOURCE="""export async function main(api,root){
 with sync_playwright() as pw,TemporaryDirectory() as tmp:
     browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
     ctx=browser.new_context(offline=True,accept_downloads=True)
-    page=ctx.new_page();errors=[]
+    page=ctx.new_page();errors=[];dialogs=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
-    page.on('dialog',lambda d:d.accept())
+    def on_dialog(d):
+        dialogs.append(d.message)
+        if d.message.startswith('Запустить JavaScript приложения'):d.accept()
+        else:d.dismiss()
+    page.on('dialog',on_dialog)
     page.goto(HTML.as_uri())
     expect(page.locator('#status')).to_contain_text('Пустой')
     root={'entry':{'type':'application/javascript','source':SOURCE},'n':1}
@@ -73,12 +77,20 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     page.goto(path.as_uri());expect(page.locator('#launch-entry')).to_be_visible()
     preview('redo',True);_,redone=save('redone');retained(undone,redone)
     launch(2)
+    tip=head()
+    page.locator('#history-undo').click();expect(page.locator('#tx-preview')).to_be_visible()
+    # Actual head field transition revokes the staged transaction.
+    page.locator('#head').fill(edited);expect(page.locator('#tx-preview')).to_have_count(0)
+    page.locator('#head').fill(tip);page.locator('#open-head').click()
+    expect(page.locator('#current-root')).to_have_text(tip)
+    assert save('stale')[1]==redone
     # No destructive overwrite of a historical successor.
     page.locator('#head').fill(edited);page.locator('#open-head').click()
     expect(page.locator('#current-root')).to_have_text(edited)
     page.locator('#history-undo').click()
     expect(page.locator('#status')).to_contain_text('SUCCESSOR_OCCUPIED')
     assert save('historical')[1]==redone
+    assert all(x.startswith('Запустить JavaScript приложения') for x in dialogs),dialogs
     assert not errors,errors
     ctx.close();browser.close()
     print('Native host compensation: cancel, exact append, relaunch, reopen, occupied refusal PASS')
