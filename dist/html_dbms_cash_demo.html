@@ -1278,7 +1278,7 @@ function entryInfo(s,head){
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
  const key=v?.editCollection;
  const collection=typeof key==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,62}$/.test(key)&&key!=='entry'&&own(p.S,key)&&plain(p.S[key])?key:null;
- return {collection,available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
+ return {...(collection?{collection}:{}),available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
 }
 function entryLaunch(s,head){compactIdle();
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
