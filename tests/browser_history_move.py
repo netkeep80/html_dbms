@@ -99,5 +99,68 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
 
     assert all(x.startswith('Запустить JavaScript приложения') for x in dialogs),dialogs
     assert not errors,errors
+    # The optional grant is made in the parent and is never saved.
+    script="""export async function main(api,mount){
+      const out=document.createElement('p');out.id='result';mount.append(out);
+      async function show(){
+        const h=await api.getHead(),v=await api.read('/items');
+        mount.dispatchEvent(new CustomEvent('dbview',{detail:h}));
+        out.textContent=JSON.stringify(v);
+      }
+      mount.addEventListener('dbchange',show);
+      window.dirty=()=>mount.dispatchEvent(new CustomEvent('dbview',{detail:null}));
+      window.report=show;
+      window.patch=async ops=>{try{await api.patch(ops);await show();}catch(e){out.textContent=e.message;}};
+      await show();
+    }"""
+    data={'entry':{'type':'application/javascript','source':script,'editCollection':'items'},'items':{},'other':{}}
+    packed=page.evaluate("""async root=>{const db=HTML_DBMS,s=db.newStore();db.commit(s,(await db.genesis(s,root,{publish:true})).stage);return JSON.stringify(db.snapshot(s))}""",data)
+    scoped=Path(tmp)/'scope.html'
+    scoped.write_text(re.sub(r'<script id="db-store" type="application/json">[\s\S]*?</script>',lambda _: '<script id="db-store" type="application/json">'+packed.replace('<','\\u003c')+'</script>',HTML.read_text('utf8')),encoding='utf8')
+    page.goto(scoped.as_uri())
+    grant=page.locator('#launch-session');expect(grant).to_be_visible()
+    grant.evaluate('b=>window.oldGrant=b')
+    grant.click()
+    f=page.frame_locator('#entry-area iframe')
+    result=f.locator('#result')
+    expect(result).to_have_text('{}')
+    page.evaluate('oldGrant.click()')
+    expect(page.locator('#status')).to_contain_text('STALE_TRANSACTION')
+    def send(ops):result.evaluate("(e,ops)=>{e.textContent='pending';window.patch(ops)}",ops)
+    a={'op':'test','path':'/items','value':{}}
+    b={'op':'add','path':'/items/a~1b','value':{'n':1}}
+    send([a,b]);expect(result).to_have_text('{"a/b":{"n":1}}')
+    base=head()
+    result.evaluate('()=>window.dirty()')
+    page.locator('#history-undo').click()
+    expect(page.locator('#status')).to_contain_text('Сначала завершите')
+    assert head()==base
+    result.evaluate('()=>window.report()')
+    page.locator('#history-undo').click();expect(result).to_have_text('{}')
+    page.locator('#history-redo').click();expect(result).to_have_text('{"a/b":{"n":1}}')
+    assert head()!=base and not page.locator('#tx-preview').count()
+    base=head()
+    for path in ['/other/x','/entry/source']:
+        send([{**a,'value':{'a/b':{'n':1}}},{**b,'path':path}])
+        expect(page.locator('#tx-preview')).to_be_visible()
+        page.locator('#tx-cancel').click();expect(result).to_contain_text('Отменено')
+        assert head()==base
+    remove=[{**a,'value':{'a/b':{'n':1}}},{'op':'remove','path':b['path']}]
+    send(remove);page.wait_for_function("document.querySelector('#head').value.length===64")
+    expect(result).to_contain_text('Отменено')
+    assert head()==base and 'a/b' in dialogs[-1]
+    page.remove_listener('dialog',on_dialog)
+    page.once('dialog',lambda d:d.accept())
+    send(remove);expect(result).to_have_text('{}')
+    assert head()!=base
+    path,_=save('scope-cold')
+    page.goto(path.as_uri());expect(grant).to_be_visible()
+    assert not page.locator('#entry-area iframe').count()
+    page.on('dialog',on_dialog);page.locator('#launch-entry').click()
+    expect(result).to_have_text('{}')
+    send([a,b]);expect(page.locator('#tx-preview')).to_be_visible()
+    page.locator('#tx-cancel').click();expect(result).to_contain_text('Отменено')
+    assert not errors,errors
+    print('Scoped collection native writes, clean history, dirty guard, consent and cold revocation PASS')
     ctx.close();browser.close()
     print('Native host compensation: cancel, exact append, relaunch, reopen, occupied refusal PASS')

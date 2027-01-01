@@ -592,9 +592,24 @@ function previewStage(stage){
  ensure(t&&!t.closed&&t.preview&&meta(t.s).activeStage===stage&&t.rev===revision(t.s)&&t.prior===meta(t.s).proof,'STALE_TRANSACTION','Preview stage no longer current');
  return t;
 }
-function previewInfo(stage){
+// The collection is selected by the host. Classify only the prepared Patch.
+// A test followed by one direct child write is the complete automatic surface.
+function collectionAction(t,collection){
+ const ops=t.preview.ops,base='/'+collection,first=ops[0].op;
+ if(!plain(t.prior.S[collection]))return null;
+ if(own(first,HISTORY_MOVE))return ops.every(({op})=>op.path.startsWith(base+'/'))?'history':null;
+ if(ops.length!==2||first.op!=='test')return null;
+ const {op,effects}=ops[1];
+ if(!op.path.startsWith(base+'/')||op.path.length>1024||op.path.includes('/',base.length+1))return null;
+ if(op.op==='replace'&&first.path===op.path&&plain(op.value))return 'write';
+ if(first.path!==base)return null;
+ if(op.op==='add'&&effects[0].kind==='add'&&plain(op.value))return 'write';
+ if(op.op==='remove')return {remove:parts(op.path)[1]};
+ return null;
+}
+function previewInfo(stage,collection){
  const t=previewStage(stage),m=meta(t.s),p=t.preview,beforeBytes=storeBytes(m),afterBytes=envelopeBytes(t.publication)+t.sizeStore.bytes+Math.max(0,t.sizeStore.count-1);
- return {sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
+ return {...(collection?{action:collectionAction(t,collection)}:{}),sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
 }
 function previewItem(t,index){ensure(Number.isSafeInteger(index)&&index>=0&&index<t.preview.ops.length,'INVALID_PREVIEW','Operation index');return t.preview.ops[index];}
 function previewOperation(stage,index){
@@ -1007,7 +1022,9 @@ function beginDiagnostic(s,report){compactIdle();
 }
 function entryInfo(s,head){
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
- return {available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
+ const key=v?.editCollection;
+ const collection=typeof key==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,62}$/.test(key)&&key!=='entry'&&own(p.S,key)&&plain(p.S[key])?key:null;
+ return {collection,available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
 }
 function entryLaunch(s,head){compactIdle();
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;

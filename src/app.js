@@ -28,9 +28,16 @@ function fragment(){if(!location.hash)return null;const m=/^#head=([A-Za-z0-9_-]
 function syncUrl(){if(location.hash){const u=new URL(location.href);u.hash=head?'head='+head:'';history.replaceState(null,'',u.href);}}
 function renderEntry(){
  stopApp();const host=$('entry-area');host.replaceChildren();if(!head)return;
- const {available}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
+ const {available,collection}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(available){
-  const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
+  if(collection){
+   p.textContent='Приложение сможет читать всю базу. До конца сеанса оно сможет добавлять и изменять записи в /'+collection+' без вопросов. Для удаления потребуется подтверждение.';
+   const allow=appendText(host,'button','Запустить и разрешить правку /'+collection,'launch-session');
+   allow.className='primary';
+   const selected=context();
+   allow.onclick=()=>{try{guard(selected);needHead();launch(db.entryLaunch(store,head),collection);}catch(e){err(e);}};
+  }
+  const button=makeElement('button');button.textContent=collection?'Запустить с проверкой каждой записи':'Запустить приложение';button.id='launch-entry';host.appendChild(button);
   button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
  }
 }
@@ -127,25 +134,38 @@ async function edit(ops,ctx){
  return confirmEdit(await prepared,ctx,false);
 }
 async function confirmEdit(res,ctx,historyMove){
- let committed=false,changed=false;
+ let committed=false,changed=false,keep=false;
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
-  const info=db.previewInfo(res.stage);changed=info.entryChanged;
+  const info=db.previewInfo(res.stage,ctx.session?.collection);changed=info.entryChanged;
   if(info.occupied&&ctx.session)throw Object.assign(Error('Запись приложения не может перезаписать историю.'),{code:'SUCCESSOR_OCCUPIED'});
-  if(!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
+  if(info.action?.remove!==undefined){
+   if(!confirm('Удалить запись '+JSON.stringify(info.action.remove)+' из /'+ctx.session.collection+'?'))throw Error('Отменено');
+  }else if(!info.action&&!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
+  keep=historyMove&&info.action==='history';
+  if(keep)requireClean(ctx);
   guard(ctx);db.previewInfo(res.stage);
   const overwrite=!historyMove&&info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  
  try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
- return {head,changed};
+ return {head,changed,keep};
+}
+function requireClean(ctx){
+ if(ctx.session?.collection&&ctx.session.cleanHead!==ctx.head)throw Error('Сначала завершите или отмените правку в приложении.');
 }
 async function moveHistory(direction){
  needHead();
- const ctx=context(),res=await db.prepareHistoryMove(store,head,direction,{guard:()=>guard(ctx)});
- await confirmEdit(res,ctx,true);
- epoch++;renderEntry();
+ const ctx=context(),active=frame;
+ requireClean(ctx);
+ if(active)active.inert=true;
+ try{
+  const res=await db.prepareHistoryMove(store,head,direction,{guard:()=>guard(ctx)});
+  const result=await confirmEdit(res,ctx,true);
+  if(result.keep)ctx.session.port.postMessage({kind:'html-dbms-changed'});
+  else{epoch++;renderEntry();}
+ }finally{if(active)active.inert=false;}
 }
 async function create(raw=''){
  if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML.');
@@ -192,17 +212,18 @@ async function exportJson(p,ctx){
   return {filename,bytes:blob.size,initiated:true};
  }finally{if(url)URL.revokeObjectURL(url);}
 }
-function launch(entry){
+function launch(entry,collection){
  epoch++;db.invalidate(store);stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
  const revoke=()=>{if(frame===f){epoch++;db.invalidate(store);stopApp();renderEntry();}};
  f.addEventListener('load',()=>{if(++loads>1)revoke();});
  listener=e=>{
   if(frame!==f||e.source!==f.contentWindow||e.data?.kind!=='html-dbms-ready'||e.ports.length!==1)return;
   window.removeEventListener('message',listener);listener=null;
-  const port=e.ports[0],s={port,epoch};session=s;
+  const port=e.ports[0],s={port,epoch,collection};session=s;
   port.onmessage=async event=>{
    if(session!==s||s.epoch!==epoch)return;const m=event.data;
    if(m?.kind==='html-dbms-ack'&&s.closing===m.id){revoke();return;}
+   if(m?.kind==='html-dbms-view'){s.cleanHead=m.cleanHead;return;}
    if(m?.kind==='html-dbms-revoke'){revoke();return;}
    if(m?.kind==='html-dbms-error'){notice('entry: '+m.error,true);return;}
    if(m?.kind!=='html-dbms-rpc'||s.closing!==undefined)return;
@@ -226,7 +247,7 @@ function launch(entry){
    }catch(e){reply(false,(e.code?e.code+': ':'')+e.message);}
    finally{pendingRpc--;if(locked)busy=false;if(committedChange&&session===s){setTimeout(()=>{if(session===s)revoke();},1000);}}
   };
-  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export});
+  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export,collection});
  };
  window.addEventListener('message',listener);f.srcdoc=SANDBOX_DOCUMENT;$('entry-area').appendChild(f);
 }

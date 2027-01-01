@@ -99,5 +99,35 @@ const marker='html-dbms:history-move';
  const wbefore=db.snapshot(wide);
  await assert.rejects(db.prepareHistoryMove(wide,w1,'undo'),{code:'RESOURCE_LIMIT'});
  assert.deepEqual(db.snapshot(wide),wbefore);
+ // Collection decisions are made against the immutable stage, never caller hints.
+ const col=db.newStore(),key='/items/a~1~0',one={n:1},two={n:2},items={'a/~':one};
+ const initial={items,items2:{},entry:{type:'application/javascript',source:'',editCollection:'items'}};
+ let ch=db.commit(col,(await db.genesis(col,initial)).stage);
+ assert.equal(db.entryInfo(col,ch).collection,'items');
+ const test={op:'test',path:key,value:one},all={op:'test',path:'/items',value:items};
+ const put={op:'replace',path:key,value:two},add={op:'add',path:'/items/__proto__',value:one};
+ async function decision(ops,want=null,scope='items'){
+  const {stage}=await db.preparePatch(col,ch,ops,{preview:true});
+  assert.deepEqual(db.previewInfo(stage,scope).action,want);
+  assert(!('action' in db.previewInfo(stage)));db.cancel(stage);
+ }
+ await decision([test,put],'write');await decision([all,add],'write');
+ await decision([all,{op:'remove',path:key}],{remove:'a/~'});
+ await decision([put]);await decision([put,put]);await decision([test,put,add]);
+ await decision([test,put],null,'missing');
+ await decision([all,{...add,path:key}]);await decision([all,{...add,value:0}]);
+ await decision([test,{...put,value:0}]);await decision([all,put]);
+ await decision([all,{...add,path:'/items2/x'}]);await decision([all,{...put,path:'/items'}]);
+ await decision([test,{...put,path:key+'/n'}]);await decision([all,{...add,path:'/items/'+'x'.repeat(1024)}]);
+ await decision([all,{op:'copy',from:key,path:'/items/b'}]);
+ await decision([all,{op:'move',from:'/items2',path:'/items/b'}]);
+ await decision([test,{op:'remove',path:key}]);await decision([all,{...put,path:'/entry'}]);
+ await decision([all,{...put,path:'',value:{}}]);
+ for(const ops of [[test,put],[{...add,path:'/items2/y'}]]){
+  ch=db.commit(col,(await db.preparePatch(col,ch,ops)).stage);
+  const {stage}=await db.prepareHistoryMove(col,ch,'undo');
+  assert.equal(db.previewInfo(stage,'items').action,ops.length===2?'history':null);db.cancel(stage);
+ }
+ console.log('Collection stage scope, escaped keys, occupied add, mixed writes and compensation PASS');
  console.log('Native compensating history PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});
