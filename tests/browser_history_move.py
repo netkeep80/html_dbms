@@ -181,7 +181,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     page.wait_for_function("document.getElementById('input-html').value===''")
     keep_draft();assert len(dialogs)==n+2
     page.evaluate("h=>location.hash='head='+h",base)
-    page.wait_for_function("h=>location.hash==='#head='+h",current)
+    page.wait_for_function("h=>location.hash==='#head='+h",arg=current)
     keep_draft();assert len(dialogs)==n+3
     page.evaluate("location.hash='bad'")
     expect(page.locator('#status')).to_contain_text('Некорректный IDH')
@@ -221,6 +221,14 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     expect(grant).to_be_enabled();expect(launchers).to_be_enabled()
     grant.click();expect(result).to_have_text('{}')
     print('F05 strict and scoped launch interlock during compact delivery PASS')
+    # A rejected container has no store or draft. Typing in the IDH field
+    # must leave it rejected without a secondary invalidation exception.
+    invalid=Path(tmp)/'invalid-store.html'
+    invalid.write_text(HTML.read_text('utf8').replace('{"format":"HTML_DBMS/5","head":null,"records":{}}','null',1),encoding='utf8')
+    page.goto(invalid.as_uri())
+    expect(page.locator('#status')).to_have_class('notice error')
+    field.fill('A');field.press('Escape')
+    assert not page.locator('iframe').count()
     assert not errors,errors
     print('Scoped collection native writes, clean history, dirty guard, consent and cold revocation PASS')
     ctx.close();browser.close()
