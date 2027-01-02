@@ -80,6 +80,7 @@ details#recovery-section summary{cursor:pointer}
  <strong class="brand">HTML DBMS</strong><span class="version">5.1.0</span>
  <button id="new-db">Новая</button><label for="head">IDH</label><input id="head" autocomplete="off" spellcheck="false" placeholder="64 символа Base64url">
  <button id="open-head">Открыть</button><button id="save">Сохранить</button><button id="compact" title="Компактифицировать и сохранить копию">Компактификация</button>
+ <button id="history-undo" title="Добавить компенсирующую транзакцию">Undo</button><button id="history-redo" title="Добавить компенсирующую транзакцию">Redo</button>
  <button id="info-toggle">Инфо</button><button id="validation-toggle">Валидация</button><button id="debug-toggle">Отладка</button><button id="editor-toggle">JSON-редактор</button><button id="help-toggle">Помощь</button>
  <input id="input-html" type="file" accept=".html,text/html" hidden>
 </header>
@@ -184,6 +185,53 @@ store/revision/IDH/epoch/session/field/hash; отмена и отзыв до в�
 новый словарь от empty(), проверка обычным replay, точный immutable Blob до
 подтверждения. Исходный store не меняется. Приватная копия по умолчанию;
 непубликация IDH не отзывает доступ. Размер и IDH могут не измениться.
+
+Компенсирующая история (кандидат).
+Undo/Redo выполняются только доверенным host, если выбранный IDH проверен
+и его физический successor свободен. Genesis не отменяется. Обычная
+запись после Undo закрывает логический путь Redo, сохраняя физические
+записи. Текущая логическая позиция восстанавливается из аутентифицированной
+цепочки IDH. Каждая компенсирующая запись проверяется по SHA-256
+канонического JSON состояния своего целевого IDH; ключи объектов сортируются,
+порядок массивов сохраняется. Отпечатки существуют только во время replay.
+Дополнительное поле html-dbms:history-move первой операции
+Patch содержит direction и target (исторический IDH). Для обычных записей
+через host это поле зарезервировано. На чтение старых /5 контейнеров
+поле не влияет. Новая запись создаётся штатным Patch, а не перемещением
+публикации/удалением или перезаписью физического слота. В режиме проверки каждой записи перед commit
+показывается обычный точный предпросмотр. Отмена ничего не записывает.
+Предпросмотр предупреждает о потере несохранённого ввода при подтверждении.
+Записи приложения отклоняют занятый successor; административная политика
+перезаписи остаётся отдельной и требует явного согласия. В этом режиме компенсация отзывает сессию запущенного приложения; повторный
+запуск явный. Новых методов sandbox API нет. Ограничения replay, Patch,
+preview и контейнера сохраняются. Компактификация, как и прежде, создаёт
+отдельный Genesis-контейнер без предшествующей истории.
+
+Право на сеанс (исследовательский вариант). Приложение может предложить
+entry.editCollection, имя словаря верхнего уровня из 1–63 латинских букв,
+цифр, дефисов и подчёркиваний, начиная с буквы, кроме entry. Только отдельная
+кнопка host даёт право на эту коллекцию до завершения сессии. Чтение всей БД
+сохраняется. Разрешена замена объекта по ключу после test этого объекта
+или добавление нового объекта после test словаря. Каждый Patch ограничен
+ровно этими двумя операциями, путём до 1024 единиц UTF-16 и одним ключом.
+Замена может изменить всё содержимое записи. Удаление после test словаря
+требует отдельного краткого согласия. Прочие записи проходят полный просмотр.
+История общая для всей БД. Для одной записи в разрешённой коллекции
+Undo/Redo оставляют приложение открытым. При исчезновении записи хост
+показывает направление, коллекцию и ключ и запрашивает согласие.
+Изменения нескольких записей требуют полного просмотра. Приложение сообщает
+через событие dbview элемента app текущий IDH без черновика или null. До
+синхронизации переход заблокирован. После компенсации приложение получает
+dbchange и обновляется штатным чтением. Это односторонние уведомления
+html-dbms-view и html-dbms-changed через порт сессии, без новых RPC.
+Сигнал приложения не определяет полномочий. В HTML разрешение не сохраняется.
+Для приложения с editCollection в обоих режимах ввод IDH только меняет
+предлагаемый выбор. Esc возвращает текущий IDH. Пока поле отличается от
+открытой ревизии, приложение не может писать. Открытие того же IDH
+оставляет приложение и ввод на месте. При переходе к другому IDH или
+файлу host запрашивает согласие, если приложение сообщило о черновике
+или чистота текущей ревизии неизвестна. Отзыв сессии остаётся доступен.
+Обе кнопки запуска недоступны до окончания выдачи компактной копии.
 
 ЛИЦЕНЗИЯ (оригинал):
 This is free and unencumbered software released into the public domain.
@@ -657,6 +705,10 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
    proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)+scratch}),head:v.head,revision:rev};D=nextD;
    if(observer){
+    if(observer.move){
+     const digest=await historyDigest(proof,local,retained+reverse+proofReservation(proof)+3*U+2*W+debugBytes+16*debugNodes);
+     check();historyStep(observer.move,v.head,!!v.previous,p.value,digest);
+    }
     if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
     if(observer.ordinal===steps-1){
      const size={payloadBytes:B.length,messageBytes:v.M.length,nodes:p.nodes};
@@ -720,14 +772,120 @@ function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
 
 
+// Only native Patch payloads record compensation provenance. No cursor is persisted.
+const HISTORY_MOVE='html-dbms:history-move';
+function rejectHistoryMove(ops){
+ if(Array.isArray(ops))ensure(!ops.some(op=>plain(op)&&own(op,HISTORY_MOVE)),'INVALID_PATCH','History move marker reserved for trusted host');
+}
+// Fingerprints are transient replay evidence, not stored records or snapshots.
+// KVM key order is immaterial; array order remains significant. Charge every
+// state traversal and the actual key comparisons against this scan's budget.
+async function historyDigest(proof,local,retained){
+ const size=proof.size;
+ temporary(retained,4*size.bytes,64*size.nodes);
+ spend(local,3*units(size));
+ const text=JSON.stringify(proof.S,(_,v)=>plain(v)?Object.fromEntries(Object.keys(v).sort((a,b)=>{
+  spend(local,a.length+b.length+1);return Number(a>b)-Number(a<b);
+ }).map(k=>[k,v[k]])):v);
+ return encode64(await sha(encoder.encode(text)));
+}
+function historyStep(cursor,head,hasPrevious,payload,digest){
+ const marks=hasPrevious?payload.filter(op=>own(op,HISTORY_MOVE)):[];
+ if(!marks.length){cursor.events.length=++cursor.index;cursor.events.push({head,digest});return;}
+ const mark=marks[0][HISTORY_MOVE];
+ ensure(marks.length===1&&marks[0]===payload[0]&&plain(mark)&&Object.keys(mark).length===2&&own(mark,'direction')&&own(mark,'target'),'INVALID_HISTORY_MOVE','Malformed native history move');
+ const next=cursor.index+(mark.direction==='undo'?-1:mark.direction==='redo'?1:0);
+ ensure(next!==cursor.index&&next>=0&&next<cursor.events.length&&cursor.events[next].head===mark.target,'INVALID_HISTORY_MOVE','Invalid native history target');
+ ensure(cursor.events[next].digest===digest,'INVALID_HISTORY_MOVE','Compensating event does not match its native target');
+ cursor.index=next;
+}
+function compensationOps(before,after,retained){
+ const ops=[];let overhead=0;
+ function add(op,path,value){
+  resource(ops.length<MAX_PATCH,'History move operation count');
+  overhead+=256+2*path.length;temporary(retained,overhead);
+  ops.push(op==='remove'?{op,path}:{op,path,value});
+ }
+ function diff(a,b,path){
+  if(plain(a)&&plain(b)){
+   for(const k of Object.keys(a))if(!own(b,k))add('remove',path+'/'+escapePtr(k));
+   for(const k of Object.keys(b)){
+    const dest=path+'/'+escapePtr(k);
+    if(own(a,k))diff(a[k],b[k],dest);else add('add',dest,b[k]);
+   }
+  }else if(!jsonEqual(a,b))add('replace',path,b);
+ }
+ diff(before,after,'');
+ // A native no-op event remains a logical event; a test preserves its value.
+ if(!ops.length){
+  let value=before,path='';
+  while(plain(value)||Array.isArray(value)){const key=Object.keys(value)[0];if(key===undefined)break;path+='/'+escapePtr(key);value=value[key];}
+  add('test',path,value);
+ }
+ return {ops,overhead};
+}
+async function prepareHistoryMove(s,head,direction,{guard=()=>{}}={}){
+ return exclusive(async()=>{
+  ensure(direction==='undo'||direction==='redo','INVALID_HISTORY_MOVE','Unknown direction');
+  const prior=currentProof(s,head),rev=revision(s),ticket=meta(s).openSeq;
+  const check=()=>{ticketCheck(s,rev,ticket);guard();};
+  check();const slot=await successorId(head);check();
+  ensure(!own(meta(s).raw,slot),'SUCCESSOR_OCCUPIED','History move must preserve every physical record');
+  const cursor={events:[],index:-1};
+  const scan=await detached(s,head,{guard:check,extra:EDITOR_LIMITS.historyBytes,observer:{move:cursor}});
+  check();ensure(scan.report.status==='complete',scan.report.code,'History replay incomplete');
+  const event=cursor.events[cursor.index+(direction==='undo'?-1:1)];
+  ensure(event!==undefined,'NO_HISTORY_MOVE','No '+direction+' available');
+  const target=event.head;
+  // All marked transitions were checked during replay. Release that proof
+  // before reconstructing the single destination.
+  scan.proof=null;
+  const historical=await detached(s,target,{guard:check,extra:EDITOR_LIMITS.historyBytes});
+  check();ensure(historical.report.status==='complete',historical.report.code,'Target replay incomplete');
+  const retained=proofReservation(prior)+proofReservation(historical.proof)+EDITOR_LIMITS.historyBytes;
+  temporary(retained);
+  const {ops,overhead}=compensationOps(prior.S,historical.proof.S,retained);
+  ops[0][HISTORY_MOVE]={direction,target};
+  const res=await prepareInternal(s,head,ops,{preview:true},retained-proofReservation(prior)+overhead,guard);
+  return {...res,target,direction};
+ });
+}
+
 function previewStage(stage){
  const t=stages.get(stage);
  ensure(t&&!t.closed&&t.preview&&meta(t.s).activeStage===stage&&t.rev===revision(t.s)&&t.prior===meta(t.s).proof,'STALE_TRANSACTION','Preview stage no longer current');
  return t;
 }
-function previewInfo(stage){
+// The collection is selected by the host. Classify only the prepared Patch.
+// A test followed by one direct child write is the complete automatic surface.
+function collectionAction(t,collection){
+ const ops=t.preview.ops,base='/'+collection,first=ops[0].op;
+ if(!plain(t.prior.S[collection]))return null;
+ if(own(first,HISTORY_MOVE)){
+  // All effects must belong to one direct child. Compare encoded tokens,
+  // then test membership in the prepared result, including a null value.
+  const token=first.path.split('/',3)[2];
+  if(token===undefined||token.length>1024)return null;
+  const path=base+'/'+token;
+  if(!ops.every(({op})=>op.path===path||op.path.startsWith(path+'/')))return null;
+  const key=parts(path)[1];
+  return own(t.proof.S[collection],key)?'history':{remove:key};
+ }
+ if(ops.length!==2||first.op!=='test')return null;
+ const {op,effects}=ops[1];
+ if(!op.path.startsWith(base+'/')||op.path.length>1024||op.path.includes('/',base.length+1))return null;
+ if(op.op==='replace'&&first.path===op.path&&plain(op.value))return 'write';
+ if(first.path!==base)return null;
+ if(op.op==='add'&&effects[0].kind==='add'&&plain(op.value))return 'write';
+ if(op.op==='remove')return {remove:parts(op.path)[1]};
+ return null;
+}
+function previewInfo(stage,collection){
  const t=previewStage(stage),m=meta(t.s),p=t.preview,beforeBytes=storeBytes(m),afterBytes=envelopeBytes(t.publication)+t.sizeStore.bytes+Math.max(0,t.sizeStore.count-1);
- return {sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
+ const action=collection&&collectionAction(t,collection);
+ // In an ordinary write the first operation may test the whole collection.
+ const recordKey=action?parts(p.ops.at(-1).op.path)[1]:undefined;
+ return {...(collection?{action,recordKey}:{}),sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
 }
 function previewItem(t,index){ensure(Number.isSafeInteger(index)&&index>=0&&index<t.preview.ops.length,'INVALID_PREVIEW','Operation index');return t.preview.ops[index];}
 function previewOperation(stage,index){
@@ -1140,7 +1298,9 @@ function beginDiagnostic(s,report){compactIdle();
 }
 function entryInfo(s,head){
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
- return {available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
+ const key=v?.editCollection;
+ const collection=typeof key==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,62}$/.test(key)&&key!=='entry'&&own(p.S,key)&&plain(p.S[key])?key:null;
+ return {...(collection?{collection}:{}),available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
 }
 function entryLaunch(s,head){compactIdle();
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
@@ -1239,7 +1399,7 @@ function cancelCompact(candidate){
 }
 
 
-globalThis.HTML_DBMS=Object.freeze({prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
+globalThis.HTML_DBMS=Object.freeze({prepareHistoryMove,rejectHistoryMove,prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,assertJson,parseJson,escapePtr,validHead,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,debugDatabase,publish,unpublish,recover});
 
 })();</script>
 <script id="app-source">(function(){
@@ -1495,7 +1655,13 @@ const request=(method,payload)=>new Promise((resolve,reject)=>{if(pending.size>=
 const api=Object.freeze({read:(pointer='')=>request('read',{pointer}),patch:operations=>request('patch',{operations}),getHead:()=>request('getHead',{}),exportJson:(text,filename)=>request('exportJson',{text,filename})});
 let started=false;
 port.onmessage=async event=>{const data=event.data;if(!data||typeof data!=='object')return;if(data.kind==='html-dbms-reply'){const p=pending.get(data.id);if(!p)return;pending.delete(data.id);data.ok?p.resolve(data.value):p.reject(new Error(data.error));queueMicrotask(()=>send({kind:'html-dbms-ack',id:data.id}));}
-if(data.kind==='html-dbms-start'&&!started){started=true;try{const blob=new Blob([data.source],{type:'text/javascript'});const url=URL.createObjectURL(blob);try{const module=await import(url);const main=module[data.exportName||'main'];if(typeof main!=='function')throw Error('Не найден export '+data.exportName);await main(api,document.getElementById('app'));}finally{URL.revokeObjectURL(url);}}catch(e){document.getElementById('app').textContent='Ошибка запуска entry: '+(e?.message||e);send({kind:'html-dbms-error',error:String(e?.message||e)});}}};
+if(data.kind==='html-dbms-changed')document.getElementById('app').dispatchEvent(new Event('dbchange'));
+if(data.kind==='html-dbms-start'&&!started){started=true;try{const blob=new Blob([data.source],{type:'text/javascript'});const url=URL.createObjectURL(blob);try{const module=await import(url);const main=module[data.exportName||'main'];if(typeof main!=='function')throw Error('Не найден export '+data.exportName);const mount=document.getElementById('app');
+if(data.collection){
+ mount.dataset.editCollection=data.collection;
+ mount.addEventListener('dbview',e=>send({kind:'html-dbms-view',cleanHead:e.detail}));
+}
+await main(api,mount);}finally{URL.revokeObjectURL(url);}}catch(e){document.getElementById('app').textContent='Ошибка запуска entry: '+(e?.message||e);send({kind:'html-dbms-error',error:String(e?.message||e)});}}};
 window.addEventListener('pagehide',()=>{send({kind:'html-dbms-revoke'});close();},{once:true});
 parent.postMessage({kind:'html-dbms-ready'},'*',[channel.port2]);})();<\/script>
 </body>
@@ -1523,10 +1689,17 @@ function fragment(){if(!location.hash)return null;const m=/^#head=([A-Za-z0-9_-]
 function syncUrl(){if(location.hash){const u=new URL(location.href);u.hash=head?'head='+head:'';history.replaceState(null,'',u.href);}}
 function renderEntry(){
  stopApp();const host=$('entry-area');host.replaceChildren();if(!head)return;
- const {available}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
+ const {available,collection}=db.entryInfo(store,head),p=makeElement('p');p.textContent=available?'Приложение доступно. Запуск только явно, в sandbox.':'Entry отсутствует или является обычным JSON-значением.';host.appendChild(p);
  if(available){
-  const button=makeElement('button');button.textContent='Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
+  if(collection){
+   p.textContent='Приложение сможет читать всю базу. До конца сеанса оно сможет добавлять и изменять записи в /'+collection+' без вопросов. Для удаления потребуется подтверждение.';
+   const allow=appendText(host,'button','Запустить и разрешить правку /'+collection,'launch-session');
+   allow.className='primary';
+   const selected=context();
+   allow.onclick=()=>{try{guard(selected);needHead();launch(db.entryLaunch(store,head),collection,true);}catch(e){err(e);}};
+  }
+  const button=makeElement('button');button.textContent=collection?'Запустить с проверкой каждой записи':'Запустить приложение';button.id='launch-entry';host.appendChild(button);
+  button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head),collection);}catch(e){err(e);}};
  }
 }
 async function open(h){
@@ -1563,7 +1736,7 @@ function jsonView(parent,label,read,id,collapse){
  return details;
 }
 function abortPreview(e){if(pendingPreview)pendingPreview.finish(false,e);}
-function trustedPreview(stage,ctx){
+function trustedPreview(stage,ctx,historyMove){
  guard(ctx);const info=db.previewInfo(stage);
  
  return new Promise((resolve,reject)=>{
@@ -1576,6 +1749,7 @@ function trustedPreview(stage,ctx){
   pendingPreview={stage,finish};
   try{
    appendText(box,'h2','Точный предпросмотр атомарной транзакции','tx-title');
+   if(historyMove)appendText(box,'p','Подтверждение завершит приложение и может уничтожить несохранённый ввод. Отмена сохраняет текущую форму и сессию.','tx-history-warning').className='notice error';
    appendText(box,'button','Помощь','tx-help').onclick=toggleHelp;
    appendText(box,'p','Исходный IDH: '+info.sourceHead,'tx-source');
    appendText(box,'p','IDH кандидата: '+info.head,'tx-candidate');
@@ -1616,21 +1790,49 @@ function trustedPreview(stage,ctx){
  });
 }
 async function edit(ops,ctx){
- needHead();guard(ctx);
+ needHead();guard(ctx);db.rejectHistoryMove(ops);
  const prepared=db.preparePatch(ctx.store,ctx.head,ops,{preview:true});ops=null;
- const res=await prepared;
- let committed=false,changed=false;
+ return confirmEdit(await prepared,ctx,false);
+}
+async function confirmEdit(res,ctx,historyMove){
+ let committed=false,changed=false,keep=false,label='';
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
-  const info=db.previewInfo(res.stage);changed=info.entryChanged;
-  if(!await trustedPreview(res.stage,ctx)){guard(ctx);throw Error('Отменено');}
+  const info=db.previewInfo(res.stage,ctx.session?.collection);changed=info.entryChanged;
+  if(info.occupied&&ctx.session)throw Object.assign(Error('Запись приложения не может перезаписать историю.'),{code:'SUCCESSOR_OCCUPIED'});
+  if(info.action){
+   const key=JSON.stringify(info.recordKey),scope='/'+ctx.session.collection;
+   const command=res.direction==='redo'?'Redo':'Undo';
+   label=(historyMove?command:'Цель Undo')+' · '+scope+' · '+key+'. ';
+   if(info.action.remove!==undefined){
+    const prefix=historyMove?command+' — ':'';
+    if(!confirm(prefix+'Удалить запись '+key+' из '+scope+'?'))throw Error('Отменено');
+   }
+  }else if(!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
+  keep=historyMove&&!!info.action;
+  if(keep)requireClean(ctx);
   guard(ctx);db.previewInfo(res.stage);
-  const overwrite=info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
+  const overwrite=!historyMove&&info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  
- try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
- return {head,changed};
+ try{update();syncUrl();notice('Записано. '+label+'Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
+ return {head,changed,keep};
+}
+function requireClean(ctx){
+ if(ctx.session?.collection&&ctx.session.cleanHead!==ctx.head)throw Error('Сначала завершите или отмените правку в приложении.');
+}
+async function moveHistory(direction){
+ needHead();
+ const ctx=context(),active=frame;
+ requireClean(ctx);
+ if(active)active.inert=true;
+ try{
+  const res=await db.prepareHistoryMove(store,head,direction,{guard:()=>guard(ctx)});
+  const result=await confirmEdit(res,ctx,true);
+  if(result.keep)ctx.session.port.postMessage({kind:'html-dbms-changed'});
+  else{epoch++;renderEntry();}
+ }finally{if(active)active.inert=false;}
 }
 async function create(raw=''){
  if(db.storeInfo(store).count)throw Error('Genesis только в новом пустом контейнере. Откройте чистый HTML.');
@@ -1677,17 +1879,21 @@ async function exportJson(p,ctx){
   return {filename,bytes:blob.size,initiated:true};
  }finally{if(url)URL.revokeObjectURL(url);}
 }
-function launch(entry){
+function launch(entry,scope,grant=false){
+ // The proposed collection identifies a view-aware app in either launch mode.
+ // Only the explicit host grant confers write privileges.
+ const collection=grant?scope:undefined;
  epoch++;db.invalidate(store);stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
  const revoke=()=>{if(frame===f){epoch++;db.invalidate(store);stopApp();renderEntry();}};
  f.addEventListener('load',()=>{if(++loads>1)revoke();});
  listener=e=>{
   if(frame!==f||e.source!==f.contentWindow||e.data?.kind!=='html-dbms-ready'||e.ports.length!==1)return;
   window.removeEventListener('message',listener);listener=null;
-  const port=e.ports[0],s={port,epoch};session=s;
+  const port=e.ports[0],s={port,epoch,scope,collection};session=s;
   port.onmessage=async event=>{
    if(session!==s||s.epoch!==epoch)return;const m=event.data;
    if(m?.kind==='html-dbms-ack'&&s.closing===m.id){revoke();return;}
+   if(m?.kind==='html-dbms-view'){s.cleanHead=m.cleanHead;return;}
    if(m?.kind==='html-dbms-revoke'){revoke();return;}
    if(m?.kind==='html-dbms-error'){notice('entry: '+m.error,true);return;}
    if(m?.kind!=='html-dbms-rpc'||s.closing!==undefined)return;
@@ -1711,7 +1917,7 @@ function launch(entry){
    }catch(e){reply(false,(e.code?e.code+': ':'')+e.message);}
    finally{pendingRpc--;if(locked)busy=false;if(committedChange&&session===s){setTimeout(()=>{if(session===s)revoke();},1000);}}
   };
-  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export});
+  port.postMessage({kind:'html-dbms-start',source:entry.source,exportName:entry.export,collection});
  };
  window.addEventListener('message',listener);f.srcdoc=SANDBOX_DOCUMENT;$('entry-area').appendChild(f);
 }
@@ -1757,6 +1963,8 @@ async function compactCopy(){
  const choice=new Promise(resolve=>{resolveChoice=resolve;});
  const control={done:new Promise(resolve=>{settled=resolve;}),abort:()=>{if(delivering)return;cancelled=true;box.remove();resolveChoice(null);if(resolveConfirm)resolveConfirm(false);}};
  pendingCompact=control;
+ const launchers=$('entry-area').querySelectorAll('button');
+ for(const b of launchers){b.disabled=true;b.title='Дождитесь окончания подготовки и выдачи копии.';}
  const check=()=>{guard(ctx);if(cancelled||pendingCompact!==control)throw Object.assign(Error('Компактификация отменена'),{code:'STALE_TRANSACTION'});};
  try{
   priv.onclick=()=>resolveChoice(false);pub.onclick=()=>resolveChoice(true);no.onclick=control.abort;
@@ -1792,7 +2000,9 @@ async function compactCopy(){
  }finally{
   try{if(url)URL.revokeObjectURL(url);}finally{
    blob=null;box.remove();if(candidate)db.cancelCompact(candidate);
-   pendingCompact=null;settled();
+   pendingCompact=null;
+   for(const b of launchers){b.disabled=false;b.removeAttribute('title');}
+   settled();
   }
  }
 }
@@ -1836,13 +2046,36 @@ async function openEditor(mode='data'){
 $('help-toggle').onclick=$('ed-help').onclick=$('help-close').onclick=toggleHelp;
 $('editor-toggle').onclick=()=>run(()=>openEditor());
 $('new-db').onclick=()=>run(()=>create());
-$('open-head').onclick=()=>open($('head').value).catch(err);
-$('head').addEventListener('input',()=>{editor.reset();epoch++;if(store)db.invalidate(store);stopApp();});
+// An IDH being typed is a proposed selection, not consent to discard a draft.
+// Unknown view state (including strict review mode) is never treated as clean.
+function canLeaveView(){
+ return !session?.scope||session.collection&&session.cleanHead===head||
+  confirm('Закрыть приложение и отбросить несохранённый ввод? Отмена сохранит текущий сеанс.');
+}
+function selectHead(h){
+ if(session?.scope&&h===head){$('head').value=head;notice('Эта ревизия уже открыта.');return;}
+ if(!canLeaveView()){$('head').value=head;syncUrl();return;}
+ return open(h).catch(err);
+}
+$('open-head').onclick=()=>selectHead($('head').value);
+$('head').addEventListener('input',()=>{
+ editor.reset();
+ if(store)db.invalidate(store);
+ if(session?.scope){
+  abortPreview();abortExport();
+  notice('Нажмите «Открыть» для перехода или Esc для возврата к текущей ревизии.');
+  return;
+ }
+ epoch++;stopApp();
+});
+$('head').addEventListener('keydown',e=>{if(e.key==='Escape'&&session?.scope)selectHead(head);});
 $('save').onclick=()=>run(save);
+$('history-undo').onclick=()=>run(()=>moveHistory('undo'));
+$('history-redo').onclick=()=>run(()=>moveHistory('redo'));
 $('compact').onclick=()=>{if(!pendingRpc)run(compactCopy);};
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
-$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});
+$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);if(!canLeaveView())return;clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});
 $('publish').onclick=()=>run(()=>{if(editor.isOpen()&&!editor.close())return;needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){const i=db.storeInfo(store);checkSize(templateBytes+i.bytes+(i.head===null?62:0));db.publish(store,head);update();}});
 $('hide-head').onclick=()=>run(()=>{if(editor.isOpen()&&!editor.close())return;if(confirm('Снять публикацию? Сохраните IDH.')){db.unpublish(store);update();}});
 $('copy-head').onclick=()=>run(async()=>{needHead();try{await navigator.clipboard.writeText(head);}catch{prompt('IDH',head);}});
@@ -1855,7 +2088,11 @@ $('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
 $('debug-toggle').onclick=()=>run(()=>openEditor('debug'));
-window.addEventListener('hashchange',()=>{epoch++;stopApp();openInitial().catch(err);});
+window.addEventListener('hashchange',()=>{
+ if(session?.scope){
+  try{selectHead(fragment()||db.storeInfo(store).head);}catch(e){syncUrl();err(e);}
+ }else{epoch++;stopApp();openInitial().catch(err);}
+});
 init().catch(err);
 })();</script>
 </body></html>

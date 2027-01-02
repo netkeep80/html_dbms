@@ -441,6 +441,10 @@ async function detached(s,head,{anchor=null,debug=false,guard,extra=0,observer=n
    const p=strictBytes(B,{...RECORD,nodes:Math.min(RECORD.nodes,remainingNodes)},x=>resource(baseWork(v.M.length,U,x.nodes,x.keys,v.A.length,v.C.length)<=remainingWork,'Forward work budget'));
    proof={...eventApply(proof,nextD,v,B,p,v.M.length,{work:0,limit:LIMITS.patchWork,parent:local,retained:retained+reverse+3*U+2*W+debugBytes+16*debugNodes+proofReservation(proof)+scratch}),head:v.head,revision:rev};D=nextD;
    if(observer){
+    if(observer.move){
+     const digest=await historyDigest(proof,local,retained+reverse+proofReservation(proof)+3*U+2*W+debugBytes+16*debugNodes);
+     check();historyStep(observer.move,v.head,!!v.previous,p.value,digest);
+    }
     if(observer.metadata)observer.metadata.push({ordinal:steps-1,head:v.head,previous:v.previous?encode64(v.previous):null,timestamp:v.stamp,kind:v.previous?'patch':'genesis'});
     if(observer.ordinal===steps-1){
      const size={payloadBytes:B.length,messageBytes:v.M.length,nodes:p.nodes};
@@ -504,14 +508,120 @@ function genesis(s,S={},opts){return prepare(s,null,S,opts);}
 function preparePatch(s,head,ops,opts){return prepare(s,head,ops,opts);}
 
 
+// Only native Patch payloads record compensation provenance. No cursor is persisted.
+const HISTORY_MOVE='html-dbms:history-move';
+function rejectHistoryMove(ops){
+ if(Array.isArray(ops))ensure(!ops.some(op=>plain(op)&&own(op,HISTORY_MOVE)),'INVALID_PATCH','History move marker reserved for trusted host');
+}
+// Fingerprints are transient replay evidence, not stored records or snapshots.
+// KVM key order is immaterial; array order remains significant. Charge every
+// state traversal and the actual key comparisons against this scan's budget.
+async function historyDigest(proof,local,retained){
+ const size=proof.size;
+ temporary(retained,4*size.bytes,64*size.nodes);
+ spend(local,3*units(size));
+ const text=JSON.stringify(proof.S,(_,v)=>plain(v)?Object.fromEntries(Object.keys(v).sort((a,b)=>{
+  spend(local,a.length+b.length+1);return Number(a>b)-Number(a<b);
+ }).map(k=>[k,v[k]])):v);
+ return encode64(await sha(encoder.encode(text)));
+}
+function historyStep(cursor,head,hasPrevious,payload,digest){
+ const marks=hasPrevious?payload.filter(op=>own(op,HISTORY_MOVE)):[];
+ if(!marks.length){cursor.events.length=++cursor.index;cursor.events.push({head,digest});return;}
+ const mark=marks[0][HISTORY_MOVE];
+ ensure(marks.length===1&&marks[0]===payload[0]&&plain(mark)&&Object.keys(mark).length===2&&own(mark,'direction')&&own(mark,'target'),'INVALID_HISTORY_MOVE','Malformed native history move');
+ const next=cursor.index+(mark.direction==='undo'?-1:mark.direction==='redo'?1:0);
+ ensure(next!==cursor.index&&next>=0&&next<cursor.events.length&&cursor.events[next].head===mark.target,'INVALID_HISTORY_MOVE','Invalid native history target');
+ ensure(cursor.events[next].digest===digest,'INVALID_HISTORY_MOVE','Compensating event does not match its native target');
+ cursor.index=next;
+}
+function compensationOps(before,after,retained){
+ const ops=[];let overhead=0;
+ function add(op,path,value){
+  resource(ops.length<MAX_PATCH,'History move operation count');
+  overhead+=256+2*path.length;temporary(retained,overhead);
+  ops.push(op==='remove'?{op,path}:{op,path,value});
+ }
+ function diff(a,b,path){
+  if(plain(a)&&plain(b)){
+   for(const k of Object.keys(a))if(!own(b,k))add('remove',path+'/'+escapePtr(k));
+   for(const k of Object.keys(b)){
+    const dest=path+'/'+escapePtr(k);
+    if(own(a,k))diff(a[k],b[k],dest);else add('add',dest,b[k]);
+   }
+  }else if(!jsonEqual(a,b))add('replace',path,b);
+ }
+ diff(before,after,'');
+ // A native no-op event remains a logical event; a test preserves its value.
+ if(!ops.length){
+  let value=before,path='';
+  while(plain(value)||Array.isArray(value)){const key=Object.keys(value)[0];if(key===undefined)break;path+='/'+escapePtr(key);value=value[key];}
+  add('test',path,value);
+ }
+ return {ops,overhead};
+}
+async function prepareHistoryMove(s,head,direction,{guard=()=>{}}={}){
+ return exclusive(async()=>{
+  ensure(direction==='undo'||direction==='redo','INVALID_HISTORY_MOVE','Unknown direction');
+  const prior=currentProof(s,head),rev=revision(s),ticket=meta(s).openSeq;
+  const check=()=>{ticketCheck(s,rev,ticket);guard();};
+  check();const slot=await successorId(head);check();
+  ensure(!own(meta(s).raw,slot),'SUCCESSOR_OCCUPIED','History move must preserve every physical record');
+  const cursor={events:[],index:-1};
+  const scan=await detached(s,head,{guard:check,extra:EDITOR_LIMITS.historyBytes,observer:{move:cursor}});
+  check();ensure(scan.report.status==='complete',scan.report.code,'History replay incomplete');
+  const event=cursor.events[cursor.index+(direction==='undo'?-1:1)];
+  ensure(event!==undefined,'NO_HISTORY_MOVE','No '+direction+' available');
+  const target=event.head;
+  // All marked transitions were checked during replay. Release that proof
+  // before reconstructing the single destination.
+  scan.proof=null;
+  const historical=await detached(s,target,{guard:check,extra:EDITOR_LIMITS.historyBytes});
+  check();ensure(historical.report.status==='complete',historical.report.code,'Target replay incomplete');
+  const retained=proofReservation(prior)+proofReservation(historical.proof)+EDITOR_LIMITS.historyBytes;
+  temporary(retained);
+  const {ops,overhead}=compensationOps(prior.S,historical.proof.S,retained);
+  ops[0][HISTORY_MOVE]={direction,target};
+  const res=await prepareInternal(s,head,ops,{preview:true},retained-proofReservation(prior)+overhead,guard);
+  return {...res,target,direction};
+ });
+}
+
 function previewStage(stage){
  const t=stages.get(stage);
  ensure(t&&!t.closed&&t.preview&&meta(t.s).activeStage===stage&&t.rev===revision(t.s)&&t.prior===meta(t.s).proof,'STALE_TRANSACTION','Preview stage no longer current');
  return t;
 }
-function previewInfo(stage){
+// The collection is selected by the host. Classify only the prepared Patch.
+// A test followed by one direct child write is the complete automatic surface.
+function collectionAction(t,collection){
+ const ops=t.preview.ops,base='/'+collection,first=ops[0].op;
+ if(!plain(t.prior.S[collection]))return null;
+ if(own(first,HISTORY_MOVE)){
+  // All effects must belong to one direct child. Compare encoded tokens,
+  // then test membership in the prepared result, including a null value.
+  const token=first.path.split('/',3)[2];
+  if(token===undefined||token.length>1024)return null;
+  const path=base+'/'+token;
+  if(!ops.every(({op})=>op.path===path||op.path.startsWith(path+'/')))return null;
+  const key=parts(path)[1];
+  return own(t.proof.S[collection],key)?'history':{remove:key};
+ }
+ if(ops.length!==2||first.op!=='test')return null;
+ const {op,effects}=ops[1];
+ if(!op.path.startsWith(base+'/')||op.path.length>1024||op.path.includes('/',base.length+1))return null;
+ if(op.op==='replace'&&first.path===op.path&&plain(op.value))return 'write';
+ if(first.path!==base)return null;
+ if(op.op==='add'&&effects[0].kind==='add'&&plain(op.value))return 'write';
+ if(op.op==='remove')return {remove:parts(op.path)[1]};
+ return null;
+}
+function previewInfo(stage,collection){
  const t=previewStage(stage),m=meta(t.s),p=t.preview,beforeBytes=storeBytes(m),afterBytes=envelopeBytes(t.publication)+t.sizeStore.bytes+Math.max(0,t.sizeStore.count-1);
- return {sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
+ const action=collection&&collectionAction(t,collection);
+ // In an ordinary write the first operation may test the whole collection.
+ const recordKey=action?parts(p.ops.at(-1).op.path)[1]:undefined;
+ return {...(collection?{action,recordKey}:{}),sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
 }
 function previewItem(t,index){ensure(Number.isSafeInteger(index)&&index>=0&&index<t.preview.ops.length,'INVALID_PREVIEW','Operation index');return t.preview.ops[index];}
 function previewOperation(stage,index){
@@ -924,7 +1034,9 @@ function beginDiagnostic(s,report){compactIdle();
 }
 function entryInfo(s,head){
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
- return {available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
+ const key=v?.editCollection;
+ const collection=typeof key==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,62}$/.test(key)&&key!=='entry'&&own(p.S,key)&&plain(p.S[key])?key:null;
+ return {...(collection?{collection}:{}),available:plain(v)&&own(v,'type')&&v.type==='application/javascript'&&own(v,'source')&&typeof v.source==='string'};
 }
 function entryLaunch(s,head){compactIdle();
  editorIdle();const p=currentProof(s,head),v=own(p.S,'entry')?p.S.entry:null;
@@ -1022,4 +1134,4 @@ function cancelCompact(candidate){
  compactions.delete(candidate);compactLease=null;
 }
 
-export {prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};
+export {prepareHistoryMove,rejectHistoryMove,prepareCompact,compactInfo,compactExport,finishCompact,cancelCompact,admitDraftInput,clearDraftClipboard,searchView,cancelRead,historyOpen,historyPage,historyEvent,endHistory,beginDiagnostic,entryInfo,entryLaunch,EDITOR_LIMITS,beginDraft,draftInfo,appendDraft,discardDraft,takeDraft,beginView,endView,nodeInfo,children,releaseNode,resolvePointer,nodePointer,viewTextPage,viewReadText,VERSION,LIMITS,W,assertJson,parseJson,validNumber,classify,measureJson,patch,escapePtr,packHead,unpackHead,validHead,physicalId,rootId,successorId,newStore,adoptStore,parseStore,validateStore,snapshot,storeInfo,revision,readCipher,writePhysical,genesis,preparePatch,previewInfo,previewOperation,previewText,commit,cancel,invalidate,openDatabase,verifyDatabase,readState,readText,proofInfo,debugDatabase,publish,unpublish,recover,measureOperations,dictionaryDelta,applyDelta,compress,decompress,message,header};

@@ -95,7 +95,7 @@ def adapt(test,source,pull):
         at('    # Trusted user starts candidate with publication choice but never confirms.','compact-rpc','p.frames[1]',1)
         at("        decisions['stop']=True;p.locator('#compact').click();expect(p.locator('#compact-preview')).to_be_visible()",'compact-stop','p.frames[1]',1)
         pull.expected.update({'sc2-before':1,'sc2-after':1})
-    else:assert test in ('browser_editor60_wide','browser_editor60_boundaries'),test
+    else:assert test in ('browser_editor60_wide','browser_editor60_boundaries','browser_history_move'),test
     return source
 
 def run(test,dest):

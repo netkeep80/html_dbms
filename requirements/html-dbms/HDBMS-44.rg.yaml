@@ -1,0 +1,42 @@
+format: repo-guard/requirement-v1
+id: HDBMS-44
+lifecycle: {accepted: true, current: false, published: false}
+normative: |
+  ### HDBMS-44 — Кандидат компенсирующей истории доверенного host (AES Studio M2-B)
+  Undo/Redo должны воспроизводить целевое состояние аутентифицированной нативной истории обычным Patch с точным доверенным предпросмотром и явным подтверждением. Не менять существующие сообщения, не перезаписывать successor, не добавлять RPC, постоянный cursor или журнал. Восстанавливать логический путь из физической цепочки; обычная запись после Undo закрывает логический путь Redo без удаления сообщений. Отмена, отказ ограничения ресурса, устаревший контекст и занятый successor не изменяют хранилище. После commit отозвать sandbox и требовать явный запуск. Genesis — граница. Каждая компенсирующая запись, в том числе внутри истории, должна соответствовать целевому состоянию; недостоверная метка блокирует навигацию без изменения штатного чтения. Перед подтверждением предупреждать о потере несохранённого ввода приложения. Запись приложения при занятом successor запрещена; отдельная административная операция перезаписи остаётся явно подтверждаемой (решение владельца после G152). Кандидатное требование согласовано заданием владельца AES Studio M2-B; реализация, upstream release и production pin требуют отдельной приёмки.
+  Уточнение кандидата от 02.01.2027 по решению автора AES Studio. В явно разрешённой пользователем сессии действует исключение из пооперационного подтверждения HDBMS-02/21/44. Host проверяет подготовленный stage. Один test и замена соответствующей записи или test словаря и добавление по свободному ключу внутри выбранной коллекции разрешены без дополнительных вопросов. Удаление требует краткого подтверждения. Остальные записи требуют полного просмотра. Для чистого синхронизированного приложения компенсация только внутри области выполняется по кнопке host с обновлением работающего приложения. Черновик блокирует переход. Вне сессии и области сохраняется полный прежний режим. Новые RPC запрещены. Разрешение не переносится в файл или следующую сессию.
+relations:
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/sandbox.js'}
+  - predicates: [derives_from]
+    target: {kind: requirement, id: HDBMS-02}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-22}
+  - predicates: [requires]
+    target: {kind: requirement, id: HDBMS-33}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/core.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/browser-core.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/app.js'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'src/index.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'dist/html_dbms_cash_demo.html'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: '.github/workflows/quality.yml'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'tests/coverage-structural.sh'}
+  - predicates: [implemented_by]
+    target: {kind: artifact, path: 'tests/coverage-browser.py'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/history-move.test.cjs'}
+  - predicates: [verified_by]
+    target: {kind: artifact, path: 'tests/browser_history_move.py'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'src/architecture.txt'}
+  - predicates: [documents]
+    target: {kind: artifact, path: 'docs/history-move-candidate.md'}
