@@ -160,6 +160,67 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     expect(result).to_have_text('{}')
     send([a,b]);expect(page.locator('#tx-preview')).to_be_visible()
     page.locator('#tx-cancel').click();expect(result).to_contain_text('Отменено')
+    # F03: live strict session. An unknown view is not proof of no draft.
+    current=head()
+    field=page.locator('#head')
+    launchers=page.locator('#launch-entry')
+    def reopen():
+        page.locator('#open-head').click()
+    def keep_draft():
+        assert head()==current and page.frames[1]==active
+        expect(result).to_have_text('Черновик')
+    active=page.frames[1]
+    result.evaluate("e=>e.textContent='Черновик'")
+    n=len(dialogs)
+    reopen();keep_draft()
+    field.fill('A');field.press('End');field.press('Escape');keep_draft()
+    assert len(dialogs)==n
+    field.fill(base);reopen();keep_draft()
+    assert len(dialogs)==n+1 and 'отбросить' in dialogs[-1]
+    page.locator('#input-html').set_input_files(scoped)
+    page.wait_for_function("document.getElementById('input-html').value===''")
+    keep_draft();assert len(dialogs)==n+2
+    page.evaluate("h=>location.hash='head='+h",base)
+    page.wait_for_function("h=>location.hash==='#head='+h",current)
+    keep_draft();assert len(dialogs)==n+3
+    page.evaluate("location.hash='bad'")
+    expect(page.locator('#status')).to_contain_text('Некорректный IDH')
+    keep_draft()
+    page.evaluate("location.hash=''")
+    expect(page.locator('#status')).to_contain_text('уже открыта')
+    keep_draft()
+    page.remove_listener('dialog',on_dialog)
+    page.once('dialog',lambda d:d.accept())
+    field.fill(base);reopen()
+    expect(grant).to_be_visible()
+    assert head()==base and active.is_detached()
+    grant.click()
+    expect(result).to_contain_text('a/b')
+    page.on('dialog',on_dialog)
+    result.evaluate("()=>window.dirty()")
+    field.fill(current);reopen()
+    assert head()==base and 'отбросить' in dialogs[-1]
+    result.evaluate('()=>window.report()')
+    expect(result).to_contain_text('a/b')
+    n=len(dialogs)
+    field.fill(current);reopen()
+    expect(grant).to_be_visible()
+    assert len(dialogs)==n and head()==current
+    print('F03 same revision, partial IDH, file, hash, strict and scoped draft retention PASS')
+
+    # F05: both buttons remain locked through delivery, then recover.
+    page.locator('#compact').click()
+    expect(grant).to_be_disabled();expect(launchers).to_be_disabled()
+    page.locator('#compact-cancel').click()
+    expect(grant).to_be_enabled();expect(launchers).to_be_enabled()
+    page.locator('#compact').click()
+    page.locator('#compact-public').click()
+    with page.expect_download() as downloaded:page.locator('#compact-confirm').click()
+    assert page.evaluate("['launch-entry','launch-session'].every(k=>document.getElementById(k).disabled)")
+    downloaded.value.save_as(Path(tmp)/'compact-view.html')
+    expect(grant).to_be_enabled();expect(launchers).to_be_enabled()
+    grant.click();expect(result).to_have_text('{}')
+    print('F05 strict and scoped launch interlock during compact delivery PASS')
     assert not errors,errors
     print('Scoped collection native writes, clean history, dirty guard, consent and cold revocation PASS')
     ctx.close();browser.close()

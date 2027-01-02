@@ -35,10 +35,10 @@ function renderEntry(){
    const allow=appendText(host,'button','Запустить и разрешить правку /'+collection,'launch-session');
    allow.className='primary';
    const selected=context();
-   allow.onclick=()=>{try{guard(selected);needHead();launch(db.entryLaunch(store,head),collection);}catch(e){err(e);}};
+   allow.onclick=()=>{try{guard(selected);needHead();launch(db.entryLaunch(store,head),collection,true);}catch(e){err(e);}};
   }
   const button=makeElement('button');button.textContent=collection?'Запустить с проверкой каждой записи':'Запустить приложение';button.id='launch-entry';host.appendChild(button);
-  button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head));}catch(e){err(e);}};
+  button.onclick=()=>{try{if(pendingCompact||editor.isOpen())return;needHead();if(confirm('Запустить JavaScript приложения в изолированном iframe? Доступ ко всей открытой БД.'))launch(db.entryLaunch(store,head),collection);}catch(e){err(e);}};
  }
 }
 async function open(h){
@@ -212,14 +212,17 @@ async function exportJson(p,ctx){
   return {filename,bytes:blob.size,initiated:true};
  }finally{if(url)URL.revokeObjectURL(url);}
 }
-function launch(entry,collection){
+function launch(entry,scope,grant=false){
+ // The proposed collection identifies a view-aware app in either launch mode.
+ // Only the explicit host grant confers write privileges.
+ const collection=grant?scope:undefined;
  epoch++;db.invalidate(store);stopApp();$('entry-area').replaceChildren();const f=makeElement('iframe');f.title='Изолированное приложение';f.setAttribute('sandbox','allow-scripts');frame=f;let loads=0;
  const revoke=()=>{if(frame===f){epoch++;db.invalidate(store);stopApp();renderEntry();}};
  f.addEventListener('load',()=>{if(++loads>1)revoke();});
  listener=e=>{
   if(frame!==f||e.source!==f.contentWindow||e.data?.kind!=='html-dbms-ready'||e.ports.length!==1)return;
   window.removeEventListener('message',listener);listener=null;
-  const port=e.ports[0],s={port,epoch,collection};session=s;
+  const port=e.ports[0],s={port,epoch,scope,collection};session=s;
   port.onmessage=async event=>{
    if(session!==s||s.epoch!==epoch)return;const m=event.data;
    if(m?.kind==='html-dbms-ack'&&s.closing===m.id){revoke();return;}
@@ -293,6 +296,8 @@ async function compactCopy(){
  const choice=new Promise(resolve=>{resolveChoice=resolve;});
  const control={done:new Promise(resolve=>{settled=resolve;}),abort:()=>{if(delivering)return;cancelled=true;box.remove();resolveChoice(null);if(resolveConfirm)resolveConfirm(false);}};
  pendingCompact=control;
+ const launchers=$('entry-area').querySelectorAll('button');
+ for(const b of launchers){b.disabled=true;b.title='Дождитесь окончания подготовки и выдачи копии.';}
  const check=()=>{guard(ctx);if(cancelled||pendingCompact!==control)throw Object.assign(Error('Компактификация отменена'),{code:'STALE_TRANSACTION'});};
  try{
   priv.onclick=()=>resolveChoice(false);pub.onclick=()=>resolveChoice(true);no.onclick=control.abort;
@@ -328,7 +333,9 @@ async function compactCopy(){
  }finally{
   try{if(url)URL.revokeObjectURL(url);}finally{
    blob=null;box.remove();if(candidate)db.cancelCompact(candidate);
-   pendingCompact=null;settled();
+   pendingCompact=null;
+   for(const b of launchers){b.disabled=false;b.removeAttribute('title');}
+   settled();
   }
  }
 }
@@ -372,15 +379,36 @@ async function openEditor(mode='data'){
 $('help-toggle').onclick=$('ed-help').onclick=$('help-close').onclick=toggleHelp;
 $('editor-toggle').onclick=()=>run(()=>openEditor());
 $('new-db').onclick=()=>run(()=>create());
-$('open-head').onclick=()=>open($('head').value).catch(err);
-$('head').addEventListener('input',()=>{editor.reset();epoch++;if(store)db.invalidate(store);stopApp();});
+// An IDH being typed is a proposed selection, not consent to discard a draft.
+// Unknown view state (including strict review mode) is never treated as clean.
+function canLeaveView(){
+ return !session?.scope||session.collection&&session.cleanHead===head||
+  confirm('Закрыть приложение и отбросить несохранённый ввод? Отмена сохранит текущий сеанс.');
+}
+function selectHead(h){
+ if(session?.scope&&h===head){$('head').value=head;notice('Эта ревизия уже открыта.');return;}
+ if(!canLeaveView()){$('head').value=head;syncUrl();return;}
+ open(h).catch(err);
+}
+$('open-head').onclick=()=>selectHead($('head').value);
+$('head').addEventListener('input',()=>{
+ editor.reset();
+ if(store)db.invalidate(store);
+ if(session?.scope){
+  abortPreview();abortExport();
+  notice('Нажмите «Открыть» для перехода или Esc для возврата к текущей ревизии.');
+  return;
+ }
+ epoch++;stopApp();
+});
+$('head').addEventListener('keydown',e=>{if(e.key==='Escape'&&session?.scope)selectHead(head);});
 $('save').onclick=()=>run(save);
 $('history-undo').onclick=()=>run(()=>moveHistory('undo'));
 $('history-redo').onclick=()=>run(()=>moveHistory('redo'));
 $('compact').onclick=()=>{if(!pendingRpc)run(compactCopy);};
 $('publish-site').onclick=()=>run(()=>save(true));
 $('import').onclick=()=>$('input-html').click();
-$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});
+$('input-html').onchange=()=>run(async()=>{const f=$('input-html').files[0];if(!f)return;const c=context();try{const raw=await containerText(f);guard(c);const candidate=readStoreFromDocument(raw);checkSize(templateBytes+db.storeInfo(candidate).bytes);if(!canLeaveView())return;clear();store=candidate;await openInitial();}finally{$('input-html').value='';}});
 $('publish').onclick=()=>run(()=>{if(editor.isOpen()&&!editor.close())return;needHead();if(confirm('Опубликовать IDH (доступ ко всей БД и истории)?')){const i=db.storeInfo(store);checkSize(templateBytes+i.bytes+(i.head===null?62:0));db.publish(store,head);update();}});
 $('hide-head').onclick=()=>run(()=>{if(editor.isOpen()&&!editor.close())return;if(confirm('Снять публикацию? Сохраните IDH.')){db.unpublish(store);update();}});
 $('copy-head').onclick=()=>run(async()=>{needHead();try{await navigator.clipboard.writeText(head);}catch{prompt('IDH',head);}});
@@ -393,6 +421,10 @@ $('recover').onclick=()=>run(async()=>{const source=$('head').value,recovery=$('
 $('info-toggle').onclick=()=>toggle('info');
 $('validation-toggle').onclick=()=>toggle('validation');
 $('debug-toggle').onclick=()=>run(()=>openEditor('debug'));
-window.addEventListener('hashchange',()=>{epoch++;stopApp();openInitial().catch(err);});
+window.addEventListener('hashchange',()=>{
+ if(session?.scope){
+  try{selectHead(fragment()||db.storeInfo(store).head);}catch(e){syncUrl();err(e);}
+ }else{epoch++;stopApp();openInitial().catch(err);}
+});
 init().catch(err);
 })();
