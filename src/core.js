@@ -597,7 +597,16 @@ function previewStage(stage){
 function collectionAction(t,collection){
  const ops=t.preview.ops,base='/'+collection,first=ops[0].op;
  if(!plain(t.prior.S[collection]))return null;
- if(own(first,HISTORY_MOVE))return ops.every(({op})=>op.path.startsWith(base+'/'))?'history':null;
+ if(own(first,HISTORY_MOVE)){
+  // All effects must belong to one direct child. Compare encoded tokens,
+  // then test membership in the prepared result, including a null value.
+  const token=first.path.split('/',3)[2];
+  if(token===undefined||token.length>1024)return null;
+  const path=base+'/'+token;
+  if(!ops.every(({op})=>op.path===path||op.path.startsWith(path+'/')))return null;
+  const key=parts(path)[1];
+  return own(t.proof.S[collection],key)?'history':{remove:key};
+ }
  if(ops.length!==2||first.op!=='test')return null;
  const {op,effects}=ops[1];
  if(!op.path.startsWith(base+'/')||op.path.length>1024||op.path.includes('/',base.length+1))return null;
@@ -609,7 +618,10 @@ function collectionAction(t,collection){
 }
 function previewInfo(stage,collection){
  const t=previewStage(stage),m=meta(t.s),p=t.preview,beforeBytes=storeBytes(m),afterBytes=envelopeBytes(t.publication)+t.sizeStore.bytes+Math.max(0,t.sizeStore.count-1);
- return {...(collection?{action:collectionAction(t,collection)}:{}),sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
+ const action=collection&&collectionAction(t,collection);
+ // In an ordinary write the first operation may test the whole collection.
+ const recordKey=action?parts(p.ops.at(-1).op.path)[1]:undefined;
+ return {...(collection?{action,recordKey}:{}),sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
 }
 function previewItem(t,index){ensure(Number.isSafeInteger(index)&&index>=0&&index<t.preview.ops.length,'INVALID_PREVIEW','Operation index');return t.preview.ops[index];}
 function previewOperation(stage,index){

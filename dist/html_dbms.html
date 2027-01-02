@@ -216,7 +216,10 @@ entry.editCollection, имя словаря верхнего уровня из 1
 ровно этими двумя операциями, путём до 1024 единиц UTF-16 и одним ключом.
 Замена может изменить всё содержимое записи. Удаление после test словаря
 требует отдельного краткого согласия. Прочие записи проходят полный просмотр.
-Undo/Redo внутри коллекции оставляют приложение открытым. Приложение сообщает
+История общая для всей БД. Для одной записи в разрешённой коллекции
+Undo/Redo оставляют приложение открытым. При исчезновении записи хост
+показывает направление, коллекцию и ключ и запрашивает согласие.
+Изменения нескольких записей требуют полного просмотра. Приложение сообщает
 через событие dbview элемента app текущий IDH без черновика или null. До
 синхронизации переход заблокирован. После компенсации приложение получает
 dbchange и обновляется штатным чтением. Это односторонние уведомления
@@ -858,7 +861,16 @@ function previewStage(stage){
 function collectionAction(t,collection){
  const ops=t.preview.ops,base='/'+collection,first=ops[0].op;
  if(!plain(t.prior.S[collection]))return null;
- if(own(first,HISTORY_MOVE))return ops.every(({op})=>op.path.startsWith(base+'/'))?'history':null;
+ if(own(first,HISTORY_MOVE)){
+  // All effects must belong to one direct child. Compare encoded tokens,
+  // then test membership in the prepared result, including a null value.
+  const token=first.path.split('/',3)[2];
+  if(token===undefined||token.length>1024)return null;
+  const path=base+'/'+token;
+  if(!ops.every(({op})=>op.path===path||op.path.startsWith(path+'/')))return null;
+  const key=parts(path)[1];
+  return own(t.proof.S[collection],key)?'history':{remove:key};
+ }
  if(ops.length!==2||first.op!=='test')return null;
  const {op,effects}=ops[1];
  if(!op.path.startsWith(base+'/')||op.path.length>1024||op.path.includes('/',base.length+1))return null;
@@ -870,7 +882,10 @@ function collectionAction(t,collection){
 }
 function previewInfo(stage,collection){
  const t=previewStage(stage),m=meta(t.s),p=t.preview,beforeBytes=storeBytes(m),afterBytes=envelopeBytes(t.publication)+t.sizeStore.bytes+Math.max(0,t.sizeStore.count-1);
- return {...(collection?{action:collectionAction(t,collection)}:{}),sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
+ const action=collection&&collectionAction(t,collection);
+ // In an ordinary write the first operation may test the whole collection.
+ const recordKey=action?parts(p.ops.at(-1).op.path)[1]:undefined;
+ return {...(collection?{action,recordKey}:{}),sourceHead:t.prior.head,head:t.sealed.head,revision:t.rev,slot:t.sealed.id,occupied:t.occupied,beforeBytes,afterBytes,deltaBytes:afterBytes-beforeBytes,publicationBefore:m.head,publicationAfter:t.publication,operations:p.ops.length,rootReplacement:p.rootReplacement,entryTouched:p.entryTouched,entryChanged:p.entryChanged,deletion:p.deletion};
 }
 function previewItem(t,index){ensure(Number.isSafeInteger(index)&&index>=0&&index<t.preview.ops.length,'INVALID_PREVIEW','Operation index');return t.preview.ops[index];}
 function previewOperation(stage,index){
@@ -1780,22 +1795,28 @@ async function edit(ops,ctx){
  return confirmEdit(await prepared,ctx,false);
 }
 async function confirmEdit(res,ctx,historyMove){
- let committed=false,changed=false,keep=false;
+ let committed=false,changed=false,keep=false,label='';
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
   const info=db.previewInfo(res.stage,ctx.session?.collection);changed=info.entryChanged;
   if(info.occupied&&ctx.session)throw Object.assign(Error('Запись приложения не может перезаписать историю.'),{code:'SUCCESSOR_OCCUPIED'});
-  if(info.action?.remove!==undefined){
-   if(!confirm('Удалить запись '+JSON.stringify(info.action.remove)+' из /'+ctx.session.collection+'?'))throw Error('Отменено');
-  }else if(!info.action&&!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
-  keep=historyMove&&info.action==='history';
+  if(info.action){
+   const key=JSON.stringify(info.recordKey),scope='/'+ctx.session.collection;
+   const command=res.direction==='redo'?'Redo':'Undo';
+   label=(historyMove?command:'Цель Undo')+' · '+scope+' · '+key+'. ';
+   if(info.action.remove!==undefined){
+    const prefix=historyMove?command+' — ':'';
+    if(!confirm(prefix+'Удалить запись '+key+' из '+scope+'?'))throw Error('Отменено');
+   }
+  }else if(!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
+  keep=historyMove&&!!info.action;
   if(keep)requireClean(ctx);
   guard(ctx);db.previewInfo(res.stage);
   const overwrite=!historyMove&&info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  
- try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
+ try{update();syncUrl();notice('Записано. '+label+'Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed,keep};
 }
 function requireClean(ctx){

@@ -24,8 +24,16 @@ order is insignificant. A no-op is recorded with a native test. No execution of
 entry code is used. Stage, preview, confirmation, context lease and commit
 are the standard host path. An occupied physical successor is refused before
 preparing; compensation never requests overwrite. Old ciphertext bytes and
-IDHs survive. An ordinary sandbox write also refuses an occupied successor; the separate administrative overwrite policy retains its explicit confirmation as approved by the owner after G152. Before compensation, the trusted preview explicitly warns that confirming revokes the app and may discard unsaved input. On success the sandbox is revoked and explicit relaunch reads the
+IDHs survive. An ordinary sandbox write also refuses an occupied successor; the separate administrative overwrite policy retains its explicit confirmation as approved by the owner after G152. In strict review, the trusted preview explicitly warns that confirming revokes the app and may discard unsaved input. On success the sandbox is revoked and explicit relaunch reads the
 new root; cancellation retains the live session. The sandbox API is unchanged.
+
+With an explicit session grant, the host classifies the prepared compensation
+against the verified scope. Every effect must refer to the same direct record
+or its descendants. The host displays the decoded key, checks membership
+in the resulting dictionary, and asks for consent if that record disappears.
+Refusal cancels the stage. A successful scoped move keeps the synchronized
+application open. Multiple records, ambiguous targets and effects outside
+the grant follow the full review path. A live draft blocks session navigation.
 
 The fingerprint scan charges each state traversal and key comparison to existing local replay work and reserves temporary memory. Existing per-replay and Patch resource budgets apply. Worst-case navigation
 requires repeated authenticated replay and can reject before writing when

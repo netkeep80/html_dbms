@@ -136,8 +136,28 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     expect(page.locator('#status')).to_contain_text('Сначала завершите')
     assert head()==base
     result.evaluate('()=>window.report()')
-    page.locator('#history-undo').click();expect(result).to_have_text('{}')
+    # F04. Undo of an addition and Redo of a deletion both remove a
+    # record. A refusal must keep the original frame and exact store.
+    before=save('before-undo')[1]
+    def removal(direction,revision):
+        prior=len(dialogs)
+        old_frame=page.frames[1]
+        control=page.locator('#history-'+direction)
+        control.click()
+        expect(page.locator('#status')).to_contain_text('Отменено')
+        assert len(dialogs)==prior+1 and direction.title() in dialogs[-1]
+        assert '"a/b"' in dialogs[-1] and '/items' in dialogs[-1]
+        assert not page.locator('#tx-preview').count()
+        assert save('cancel-'+direction)[1]==revision and page.frames[1]==old_frame
+        page.remove_listener('dialog',on_dialog)
+        page.once('dialog',lambda d:d.accept() if d.message==dialogs[-1] else d.dismiss())
+        control.click();expect(result).to_have_text('{}')
+        page.on('dialog',on_dialog)
+        assert page.frames[1]==old_frame
+    removal('undo',before)
     page.locator('#history-redo').click();expect(result).to_have_text('{"a/b":{"n":1}}')
+    expect(page.locator('#status')).to_contain_text('Redo')
+    expect(page.locator('#status')).to_contain_text('"a/b"')
     assert head()!=base and not page.locator('#tx-preview').count()
     base=head()
     for path in ['/other/x','/entry/source']:
@@ -153,6 +173,13 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     page.once('dialog',lambda d:d.accept())
     send(remove);expect(result).to_have_text('{}')
     assert head()!=base
+    page.on('dialog',on_dialog)
+    prior=len(dialogs)
+    page.locator('#history-undo').click();expect(result).to_have_text('{"a/b":{"n":1}}')
+    assert len(dialogs)==prior
+    removal('redo',save('before-redo')[1])
+    page.remove_listener('dialog',on_dialog)
+    print('F04 short confirmation only on disappearance, exact cancellation and same frame PASS')
     path,_=save('scope-cold')
     page.goto(path.as_uri());expect(grant).to_be_visible()
     assert not page.locator('#entry-area iframe').count()

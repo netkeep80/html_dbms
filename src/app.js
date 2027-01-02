@@ -134,22 +134,28 @@ async function edit(ops,ctx){
  return confirmEdit(await prepared,ctx,false);
 }
 async function confirmEdit(res,ctx,historyMove){
- let committed=false,changed=false,keep=false;
+ let committed=false,changed=false,keep=false,label='';
  try{
   guard(ctx);checkSize(templateBytes+res.storeBytes);
   const info=db.previewInfo(res.stage,ctx.session?.collection);changed=info.entryChanged;
   if(info.occupied&&ctx.session)throw Object.assign(Error('Запись приложения не может перезаписать историю.'),{code:'SUCCESSOR_OCCUPIED'});
-  if(info.action?.remove!==undefined){
-   if(!confirm('Удалить запись '+JSON.stringify(info.action.remove)+' из /'+ctx.session.collection+'?'))throw Error('Отменено');
-  }else if(!info.action&&!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
-  keep=historyMove&&info.action==='history';
+  if(info.action){
+   const key=JSON.stringify(info.recordKey),scope='/'+ctx.session.collection;
+   const command=res.direction==='redo'?'Redo':'Undo';
+   label=(historyMove?command:'Цель Undo')+' · '+scope+' · '+key+'. ';
+   if(info.action.remove!==undefined){
+    const prefix=historyMove?command+' — ':'';
+    if(!confirm(prefix+'Удалить запись '+key+' из '+scope+'?'))throw Error('Отменено');
+   }
+  }else if(!await trustedPreview(res.stage,ctx,historyMove)){guard(ctx);throw Error('Отменено');}
+  keep=historyMove&&!!info.action;
   if(keep)requireClean(ctx);
   guard(ctx);db.previewInfo(res.stage);
   const overwrite=!historyMove&&info.occupied;if(overwrite&&!confirm('ВНИМАНИЕ: successor '+info.slot+' занят. Перезапись может разрушить последующую историю всей БД и словаря. Подтвердить физическую перезапись?'))throw Error('Перезапись отменена');
   guard(ctx);head=db.commit(ctx.store,res.stage,{overwrite});committed=true;
  }finally{if(!committed)db.cancel(res.stage);}
  
- try{update();syncUrl();notice('Записано. Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
+ try{update();syncUrl();notice('Записано. '+label+'Сохраните контейнер.');}catch(e){notice('Записано; ошибка отображения: '+e.message,true);}
  return {head,changed,keep};
 }
 function requireClean(ctx){

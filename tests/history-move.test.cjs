@@ -128,6 +128,26 @@ const marker='html-dbms:history-move';
   const {stage}=await db.prepareHistoryMove(col,ch,'undo');
   assert.equal(db.previewInfo(stage,'items').action,ops.length===2?'history':null);db.cancel(stage);
  }
+ // F04. Derive a single record from the proved transition. No hint
+ // supplied by the app, no ambiguity between prefix keys and descendants.
+ async function checkMove(before,ops,expected,recordKey){
+  const s=db.newStore(),h=db.commit(s,(await db.genesis(s,{items:before,other:{}})).stage);
+  const end=db.commit(s,(await db.preparePatch(s,h,ops)).stage);
+  const prior=db.snapshot(s),u=await db.prepareHistoryMove(s,end,'undo');
+  const view=db.previewInfo(u.stage,'items');
+  assert.deepEqual(view.action,expected);
+  assert.equal(view.recordKey,recordKey);
+  db.cancel(u.stage);assert.deepEqual(db.snapshot(s),prior);
+ }
+ await checkMove({},[add],{remove:'__proto__'},'__proto__');
+ await checkMove({},[{...add,path:key}],{remove:'a/~'},'a/~');
+ await checkMove({},[{...add,path:'/items/'}],{remove:''},'');
+ await checkMove(items,[{op:'remove',path:key}],'history','a/~');
+ await checkMove(items,[{...put,value:{n:2,x:3}}],'history','a/~');
+ await checkMove(items,[{...add,path:key+'x'},put],null);
+ await checkMove({},[{...add,path:'/items/'+'a'.repeat(1025)}],null);
+ await checkMove({},[{op:'replace',path:'',value:{items:{},other:{},k:3}}],null);
+ console.log('F04 authenticated collection identity, removal, restore, escaped and mixed targets PASS');
  console.log('Collection stage scope, escaped keys, occupied add, mixed writes and compensation PASS');
  console.log('Native compensating history PASS');
 })().catch(e=>{console.error(e);process.exitCode=1;});
