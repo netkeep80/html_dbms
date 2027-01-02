@@ -388,7 +388,7 @@ function canLeaveView(){
 function selectHead(h){
  if(session?.scope&&h===head){$('head').value=head;notice('Эта ревизия уже открыта.');return;}
  if(!canLeaveView()){$('head').value=head;syncUrl();return;}
- open(h).catch(err);
+ return open(h).catch(err);
 }
 $('open-head').onclick=()=>selectHead($('head').value);
 $('head').addEventListener('input',()=>{
